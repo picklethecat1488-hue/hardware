@@ -1,11 +1,15 @@
 {
     "python.testing.pytestArgs": [
-        "src"
+        "-o",
+        "addopts=-v --maxfail=1",
+        "tests",
+        "projects/tests"
     ],
     "python.testing.unittestEnabled": false,
     "python.testing.pytestEnabled": true,
     "python.analysis.extraPaths": [
-        "./src"
+        ".",
+        "./tools"
     ],
     "workbench.browser.openLocalhostLinks": true,
     "workbench.externalUriOpeners": [
