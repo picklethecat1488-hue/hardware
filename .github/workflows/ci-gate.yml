@@ -1,7 +1,11 @@
 name: CI Gate Validation
 on:
   pull_request:
-    types: [opened, synchronize, reopened]
+    types: [opened, synchronize, reopened, ready_for_review]
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: true
 
 jobs:
   validate:
@@ -24,7 +28,7 @@ jobs:
 
       - name: Install Linting Tools
         shell: bash -el {0}
-        run: pip install ruff
+        run: pip install ruff oxlint
 
       - name: Check Python Syntax Errors
         shell: bash -el {0}
@@ -42,21 +46,34 @@ jobs:
         shell: bash -el {0}
         run: ruff check .
 
+      - name: Check JavaScript Syntax & Lint Rules
+        shell: bash -el {0}
+        run: python tools/validate_js.py
+
+      - name: Run JavaScript Unit Tests
+        shell: bash -el {0}
+        run: node --test --test-concurrency=2 tests/js/*.test.mjs
+
       - name: Run Fast Tests
         shell: bash -el {0}
         env:
-          PYTHONPATH: src
+          PYTHONPATH: .:tools
         run: |
           set -o pipefail
-          pytest -n 2 src/tests/ -m "not slow"
+          pytest -n 2 tests/ -m "not slow"
 
       - name: Run Smoke Tests
         shell: bash -el {0}
         env:
-          PYTHONPATH: src
+          PYTHONPATH: .:tools
         run: |
           set -o pipefail
-          python src/smoke.py
+          python tools/smoke.py
+
+      - name: Stop Build Daemon
+        if: always()
+        shell: bash -el {0}
+        run: python tools/daemon.py stop || true
 
       - name: Upload Daemon Logs
         if: always()

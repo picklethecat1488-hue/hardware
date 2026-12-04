@@ -2,26 +2,31 @@
 
 ## Source Paths
 
- - **src/build.py** - Orchestrates the generation and export of 3D-printable geometry.
- - **src/config.py** - Automated utility for part placement and geometry optimization.
- - **src/view.py** - Interactive CAD visualization tool for inspection and debugging.
- - **src/model/** - Core application data models and configuration schemas.
- - **src/provider/** - Framework for geometry generation and build orchestration.
- - **src/projects/** - Specific geometry provider implementations.
- - **src/projects_config/** - Configuration models specific to individual projects.
+ - **tools/build.py** - Orchestrates the generation and export of 3D-printable geometry.
+ - **tools/config.py** - Automated utility for part placement and geometry optimization.
+ - **tools/scope.py** - Interactive CAD/PCB Scope workstation for 3D inspection and debugging.
+ - **tools/forge.py** - Unified Quake-themed workstation integrating VCS Diff Viewer, Smartlog DAG tree, Code Review, and Bug Tracker.
+ - **tools/verify.py** - Automated pre-commit verification script running Python compilation, Ruff formatting/linting, JS zero-globals validation, parallel `node --test` suites, and parallel `pytest`.
+ - **tools/validate_js.py** - Oxlint-backed JavaScript zero-globals linter, Jinja2 HTML template verifier, and parallel JS test validator.
+ - **js/** - Canonical zero-globals ES modules (`core/`, `scope/`, `diff/`, `vcs/`, `review/`, `tracker/`) and unminified vendor Three.js engine (`js/static/vendor/three/`). See [docs/javascript_style_architecture.md](docs/javascript_style_architecture.md).
+ - **tests/js/** - Isolated Node (`node --test`) behavioral unit test suites (`*.test.mjs`).
+ - **model/** - Core application data models and configuration schemas.
+ - **provider/** - Framework for geometry generation and build orchestration.
+ - **projects/** - Specific geometry provider implementations.
+ - **projects_config/** - Configuration models specific to individual projects.
 
  ## Creating Projects
 
-Projects are self-contained packages located in `src/projects/`. They define how specific geometry is built, configured, and visualized. To add a new project, follow these steps:
+Projects are self-contained packages located in `projects/`. They define how specific geometry is built, configured, and visualized. To add a new project, follow these steps:
 
 ### 1. Create the Project Directory
-Create a new directory under `src/projects/` (e.g., `src/projects/exhaust_manifolds/`).
+Create a new directory under `projects/` (e.g., `projects/exhaust_manifolds/`).
 
 ### 2. Define the Manifest
 Create a `manifest.yaml` file in your project folder. This file tells the orchestrator what parts are available and what actions (part, diagram, config, view) they support.
 
 ```yaml
-# src/projects/bracket/manifest.yaml
+# projects/bracket/manifest.yaml
 main_plate:
   part:
     modes: [default]
@@ -37,7 +42,7 @@ main_plate:
 If your geometry depends on raw coordinates, store them in a `measurements.yaml` file.
 
 ```yaml
-# src/projects/bracket/measurements.yaml
+# projects/bracket/measurements.yaml
 hole_center: [100, 50, 0]
 support_point: [120, 60, 10]
 ```
@@ -46,7 +51,7 @@ support_point: [120, 60, 10]
 The provider acts as the interface between your builder and the application's orchestrator. Decorate it with `@discover_provider` so the ProviderManager can find it. 
 
 ```python
-# src/projects/bracket/provider.py
+# projects/bracket/provider.py
 from functools import cached_property
 from build123d import *
 from pathlib import Path
@@ -94,7 +99,7 @@ class BracketProvider(Provider):
 Ensure the provider is accessible at the package level so the discovery mechanism can import it.
 
 ```python
-# src/projects/bracket/__init__.py
+# projects/bracket/__init__.py
 from .provider import BracketProvider
 ```
 
@@ -102,7 +107,7 @@ from .provider import BracketProvider
 Finally, add the import to the top-level projects init file.
 
 ```python
-# src/projects/__init__.py
+# projects/__init__.py
 from .exhaust_manifolds import ExhaustManifoldsProvider
 from .bracket import BracketProvider
 ```
@@ -111,27 +116,39 @@ from .bracket import BracketProvider
 If your project supports physical simulation (`Mode.SIMULATE`), you should register custom simulation callbacks to manage initialization, joint control, and fluid behavior:
 
 ```python
-# src/projects/bracket/provider.py
-def get_simulate_hooks_impl(self, sim_name: str) -> dict[Simulate, Callable[..., Any]]:
+# projects/bracket/provider.py
+def get_simulate_hooks_impl(self, sim_name: str) -> SimulateHooks:
     """Return simulation callbacks mapped to execution hooks."""
     from .simulate_hooks import get_simulate_hooks_impl as impl
 
     return impl(self, sim_name)
 ```
 
-Create a `simulate_hooks.py` file within your project package to specify hooks for `Simulate.INIT`, `Simulate.PRE_STEP`, etc.:
+Create a `simulate_hooks.py` file within your project package to specify hooks for `Simulate.SETUP` and `Simulate.STEP`:
 
 ```python
-# src/projects/bracket/simulate_hooks.py
-from provider import Simulate, Room, Bullet, Fluid
+# projects/bracket/simulate_hooks.py
+from typing import Any, Optional
+from model import SimulationStepResult
+from provider import Simulate, SimulateHooks
 
 
-def get_simulate_hooks_impl(provider, sim_name: str) -> dict[Simulate, Callable[..., Any]]:
-    def on_init(bullet: Bullet, fluid: Fluid) -> None:
-        bullet.set_motor_velocity("motor_joint", velocity=10.0)
+def get_simulate_hooks_impl(provider: Any, sim_name: str) -> SimulateHooks:
+    def setup_simulation(
+        body_id: int,
+        client: int,
+        name: str,
+        boundaries: dict[str, Any],
+        state_tracker: Optional[Any] = None,
+    ) -> None:
+        pass
+
+    def step_simulation(body_id: int, client: int, step_idx: int, name: str) -> SimulationStepResult:
+        return SimulationStepResult(metrics={"active_step": step_idx})
 
     return {
-        Simulate.INIT: on_init,
+        Simulate.SETUP: setup_simulation,
+        Simulate.STEP: step_simulation,
     }
 ```
 
@@ -243,30 +260,131 @@ When designing parts or writing simulation hooks, adhere to these dynamic stabil
 - **Test Markers**:
   - Heavy PyBullet and JAX fluid tests should be marked with `@pytest.mark.slow` so they are excluded from the fast CLI validation pass.
 
+## PCB Design & KiCad Toolchain
+
+The repository incorporates an end-to-end PCB design, simulation, and manufacturing pipeline:
+
+### 1. Declarative Pipeline Flow
+```
+pcb_materials.yaml imports -> manifest.yaml -> .kicad_pcb / .kicad_sch targets -> kicad_cli -> board and schematic files
+```
+- **Materials Library**: Physical and electrical properties (dielectric constants, loss tangents, copper thickness, solder mask) are declared in `projects/pcb_materials.yaml` and imported into project manifests.
+- **Manifest Integration**: PCB targets are registered in the project's `manifest.yaml` under `pcb:`.
+- **Native KiCad Generation**: Board geometry and schematics are generated directly into canonical `.kicad_pcb` and `.kicad_sch` formats via clean Jinja templates (`provider/templates/kicad_pcb.j2`).
+- **Headless CAM Compilation**: Manufacturing files (RS-274X Gerbers, Excellon NC drills, Gerber job files) are compiled strictly by `kicad-cli` rather than hand-rolled custom formatters.
+
+### 2. KiCad Dependency & Multi-Platform Support
+- **Local Installation**: Install KiCad (v7+ or v8+) locally via Homebrew on macOS (`brew install --cask kicad`), apt on Linux (`sudo apt-get install -y kicad`), or the Windows installer from [kicad.org](https://www.kicad.org/).
+- **Discovery & Binary Override**: `KiCadCLI` automatically discovers standard installation paths across macOS, Linux, and Windows, and respects PATH and the `KICAD_CLI_BIN` environment variable override. Remote execution can be dispatched via `tools/anvil run`.
+
+### 3. Viewing & Inspecting Board Files
+- **In VS Code (KiCode)**: Install the recommended [KiCode](https://marketplace.visualstudio.com/items?itemName=SajadGhorbani.KiCode) (`sajadghorbani.kicode`) extension (powered by KiCanvas). Opening any `.kicad_pcb` or `.kicad_sch` file opens an interactive webview tab with layer toggling, zoom/pan, net highlighting, and component inspection directly in VS Code.
+- **Interactive Scope Workstation (`tools/scope.py`)**:
+  ```bash
+  # View PCB target in Scope workstation:
+  python tools/scope.py carrier_board/carrier_board:pcb
+  ```
+- **In-Browser Gerber Viewers**: Drag the `build/board/<project>/` folder into open-source [tracespace.io/view](https://tracespace.io/view/) or online fab viewers (JLCPCB, PCBWay).
+- **Vector Schematics**: Open `build/schematics/<project>/<project>_schematic.svg` in any browser or SVG editor.
+
 ## Testing
-Add validation tests in `src/projects/tests/`. Your tests should:
+Add validation tests in `projects/tests/`. Your tests should:
 - Verify geometry volumes are non-zero.
 - Ensure mirrored parts do not intersect unexpectedly.
 - Validate that configuration updates correctly modify the `settings` model.
 
 Run tests for your provider from the repo root using:
 ```bash
-pytest src/projects/tests/test_your_project.py
+pytest projects/tests/test_your_project.py
 ```
 
-After updating, these commands should be run to ensure proper formatting:
-```
-ruff format build.py
-ruff check build.py
+Before committing or opening a pull request, run the automated pre-commit verification script (which checks Python syntax compilation, Ruff formatting & linting, JavaScript zero-globals & template rules, parallel `node --test` suites, and parallel `pytest`):
+```bash
+./tools/verify.py
+./tools/verify.py --fix       # Auto-format & auto-fix Ruff lint issues first
 ```
 
-This will run unit tests, then build all project files, simulating a release:
+To build all project files, simulating a release:
+```bash
+python tools/build.py
 ```
-pytest
-python build.py
+
+### Remote Cloud Execution (`tools/anvil` / Vast.ai)
+For offloading heavy simulation grids, parameter sweeps, and full test suites to the cloud server:
+```bash
+tools/anvil provision                # Rent Vast.ai Ubuntu instance and configure ~/.anvil.env
+tools/anvil bootstrap                # Install build tools, Rust, Miniforge, and cq conda env on remote VM
+tools/anvil status                   # Check instance health, IP/port, GPU, and lock state
+tools/anvil sync                     # Sync repository to cloud container (/workspace/hardware)
+tools/anvil verify [args...]         # Run full ./tools/verify.py pre-commit verification remotely
+tools/anvil pytest [args...]         # Run pytest remotely in the cq conda environment
+tools/anvil simulate [args...]       # Run simulation on remote GPU and auto-download results
+tools/anvil stages                   # Sync staged .rrd checkpoint recordings
+tools/anvil smoke                    # Run integration smoke tests remotely
+tools/anvil auto-release             # Release instance if idle or past Close of Business (COB)
+tools/anvil release                  # Destroy rented instance and clean up ~/.anvil.env
+tools/anvil stop                     # Clean up remote processes on anvil
 ```
 
 **Note:** All CI gates (tests, linting, and build checks) must pass successfully in the GitHub Actions workflow before a pull request can be merged.
+
+## Interactive Code Review
+
+Before submitting or approving pull requests, you can audit commits and staged changes using the interactive Quake-styled code review tool:
+
+## Interactive VCS Workstation, Code Review & Bug Tracker (`tools/forge.py`)
+
+Inspect commits, branches, working tree states, ancestors, code review findings, and bug reports using the unified Quake-styled engineering workstation:
+
+```bash
+# Launch interactive forge web workstation (Diff View at /, Code Review at /review, Bugs at /bugs)
+python tools/forge.py
+
+# Print the smartlog ancestor tree (sl) and working tree status directly to the terminal
+python tools/forge.py --list
+
+# Inspect a specific branch or jump to a commit
+python tools/forge.py --branch main
+python tools/forge.py --goto 75d5f92
+
+# Download latest changes from remote repository
+python tools/forge.py --sync
+
+# Launch on custom port
+python tools/forge.py --port 8767
+
+# Bug tracking via CLI
+python tools/forge.py --bugs
+python tools/forge.py --bugs --open
+python tools/forge.py --add-bug "Antenna on Q1" --severity HIGH --category PCB --component carrier_board
+python tools/forge.py --resolve-bug BUG-014 --notes "Fixed trace routing"
+
+# Code review via CLI
+python tools/forge.py --reviews
+python tools/forge.py --reviews --open
+python tools/forge.py --add-comment "Check crystal routing" --file tools/forge.py --line 10 --severity MUST_FIX
+python tools/forge.py --resolve-comment abc123
+python tools/forge.py --verdict APPROVED
+```
+
+### Dashboard Features & Workflow
+- **Unified Quake Retro Console UI**: CRT scanlines, stone bevel plaques, embossed buttons, and instant top navigation between VCS Diff Viewer (`/`), Code Review (`/review`), and Bug Tracker (`/bugs`) on a single port (`8767`).
+- **Smartlog DAG Ancestor Tree (`sl`)**: Visualizes topological git commit ancestry with graph columns (`@` for HEAD, `o` for commits, `|`), branch labels, and PR status tags.
+- **Agent Feedback Integration**:
+  - Multi-commit selection (`[ ]`) with one-click **"Review Selected"** opening directly in Code Review.
+  - Commit bug badges (`[BUG-XXX: STATUS]`) with one-click navigation to Bug Tracker.
+  - **"+ Bug"** button to create a new bug report with the commit hash prefilled.
+  - Agent feedback files (`feedback/` directory and review state files) are greyed-out and displayed in their own collapsible group (`opacity: 0.6`).
+- **Working Tree Operations**:
+  - Live categorization into **Staged Changes**, **Unstaged Changes**, **Untracked Files**, and **Merge Conflicts**.
+  - One-click file actions: **Stage** (`git add`), **Unstage** (`git reset HEAD`), **Discard** (`git checkout` / delete untracked).
+  - Dedicated commit box with message input and **"Commit Staged"** button.
+- **Commit Manipulation**:
+  - **Split Commit**: Resets `HEAD~1` so its changes return to the working tree for selective restaging and granular committing.
+  - **Combine Commits**: Squashes two or more selected contiguous commits into a single commit with a custom commit message.
+  - **Merge Conflict Resolution**: Detects conflicted files (`UU`, `AA`, etc.), displays conflict marker counts, and offers instant resolution buttons: **Ours**, **Theirs**, or **Mark Resolved**.
+- **Interactive Code Review (`/review`)**: 3-column layout displaying the revision stream, changed files list, side-by-side or unified syntax-highlighted diffs, inline line-range comments (`[MUST FIX]`, `[PROPOSAL]`, `[NIT]`), and bottom Quake terminal. Concluding review with **Approve** or **Request Changes** persists findings to SQLite (`build/code_review.sqlite`), Markdown (`feedback/CR.md`), and returns cleanly to Dashboard.
+- **Interactive Bug Tracker (`/bugs`)**: Issue triage, reproduction steps, drag-and-drop or clipboard screenshot uploads (tracked automatically in **Git LFS** under public non-confidential attachments policy), status filtering (`OPEN`, `ALL`, `RESOLVED`), and "Save and Exit" returning seamlessly to the VCS Dashboard.
 
 ## Debugging
 
@@ -279,7 +397,7 @@ If you need to debug a script while passing specific CLI arguments:
 2. Start the script using the debugpy wrapper:
 
 ```bash
-python -m debugpy --listen 5678 --wait-for-client src/build.py 'exhaust_manifolds/*'
+python -m debugpy --listen 5678 --wait-for-client tools/build.py 'exhaust_manifolds/*'
 ```
 
 3. In VS Code, go to the Run and Debug sidebar, select "Python: Attach via Port", and press F5. The script will pause at the start and wait for the debugger to connect. 
