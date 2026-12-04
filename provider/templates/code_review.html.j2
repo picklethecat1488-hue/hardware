@@ -1,0 +1,1879 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Code Review: {{ session.repo_name or 'hardware' }}</title>
+  <meta name="theme-color" content="#291a10">
+  <meta name="color-scheme" content="dark">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+  <meta name="apple-mobile-web-app-title" content="Quake">
+  <link rel="manifest" href="/static/manifest.json">
+  <link rel="icon" type="image/svg+xml" href="/static/favicon.svg">
+  <link rel="icon" type="image/png" sizes="32x32" href="/static/favicon-32x32.png">
+  <link rel="icon" type="image/png" sizes="16x16" href="/static/favicon-16x16.png">
+  <link rel="apple-touch-icon" sizes="180x180" href="/static/apple-touch-icon.png">
+  <link rel="shortcut icon" href="/static/favicon.ico">
+  <link rel="stylesheet" href="/static/common.css">
+  <style>
+    html { font-size: 80%; }
+    /* =========================================================
+       QUAKE I / GLQUAKE CONSOLE & RETRO HUD ENGINE THEME
+       ========================================================= */
+    :root {
+      --quake-bg: #120c08;
+      --quake-panel: #1b120a;
+      --quake-panel-hover: #261a0f;
+      --quake-header-bg: #291a10;
+      --quake-border-light: #8d5d33;
+      --quake-border-mid: #5a381e;
+      --quake-border-dark: #120a05;
+
+      --quake-gold: #ffb800;
+      --quake-gold-dim: #c98c00;
+      --quake-amber: #e59400;
+      --quake-copper: #c87a32;
+      --quake-red: #ef4444;
+      --quake-green: #22c55e;
+      --quake-cyan: #38bdf8;
+      --quake-purple: #c084fc;
+      --quake-text-light: #dedede;
+      --quake-text-muted: #9e8a78;
+      --quake-text-dim: #716053;
+
+      --bg-diff-del: rgba(239, 68, 68, 0.22);
+      --bg-diff-add: rgba(34, 197, 94, 0.22);
+      --bg-diff-sel: rgba(255, 184, 0, 0.28);
+      --border-diff-sel: #ffb800;
+
+      --font-mono: ui-monospace, "SF Mono", "Courier New", "Lucida Console", monospace;
+      --font-sans: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
+    }
+
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+
+    html {
+      font-size: 80%;
+      height: 100%;
+      width: 100%;
+    }
+
+    body {
+      background-color: var(--quake-bg);
+      background-image:
+        repeating-linear-gradient(0deg, rgba(0, 0, 0, 0.45) 0px, rgba(0, 0, 0, 0.45) 2px, transparent 2px, transparent 4px),
+        radial-gradient(ellipse at 50% 0%, #2e1d13 0%, #0d0704 100%);
+      color: var(--quake-text-light);
+      font-family: var(--font-mono);
+      letter-spacing: 0.02em;
+      height: 100%;
+      width: 100%;
+      display: flex;
+      flex-direction: column;
+      overflow: hidden;
+      border: 2px solid var(--quake-border-mid);
+      box-shadow: inset 0 0 0 1px rgba(255, 184, 0, 0.2), 0 0 10px rgba(200, 122, 50, 0.1);
+    }
+
+    html.in-iframe,
+    html.in-iframe body,
+    body.in-iframe {
+      border: none !important;
+      box-shadow: none !important;
+    }
+    html.in-iframe .window-resize-gripper,
+    body.in-iframe .window-resize-gripper,
+    .in-iframe .window-resize-gripper {
+      display: none !important;
+    }
+
+    /* Window Resize Gripper (WORM-027) */
+    .window-resize-gripper {
+      position: fixed;
+      bottom: 2px;
+      right: 2px;
+      width: 16px;
+      height: 16px;
+      cursor: nwse-resize;
+      z-index: 99999;
+      pointer-events: none;
+      background:
+        linear-gradient(135deg, transparent 0%, transparent 40%, var(--quake-border-mid) 40%, var(--quake-border-mid) 50%, transparent 50%, transparent 65%, var(--quake-border-light) 65%, var(--quake-border-light) 75%, transparent 75%, transparent 90%, var(--quake-gold) 90%, var(--quake-gold) 100%);
+      opacity: 0.85;
+      filter: drop-shadow(0 0 2px var(--quake-gold));
+    }
+
+    /* Quake Stone Plaque / Beveled Panels */
+    .quake-card {
+      background-color: var(--quake-panel);
+      border: 2px solid var(--quake-border-mid);
+      box-shadow: inset 1px 1px 0px var(--quake-border-light), inset -1px -1px 0px var(--quake-border-dark), 0 6px 18px rgba(0,0,0,0.85);
+      border-radius: 4px;
+    }
+
+    /* Buttons */
+    .quake-btn {
+      font-family: var(--font-mono);
+      letter-spacing: 0.04em;
+      text-transform: uppercase;
+      font-weight: 700;
+      font-size: 9px;
+      padding: 5px 10px;
+      border-radius: 3px;
+      cursor: pointer;
+      display: inline-flex;
+      align-items: center;
+      gap: 5px;
+      transition: all 0.15s ease;
+      white-space: nowrap !important;
+      flex-shrink: 0;
+    }
+    .quake-btn * {
+      white-space: nowrap !important;
+    }
+    .quake-btn-default {
+      background: linear-gradient(180deg, #3a2618 0%, #20140c 100%);
+      border: 2px solid;
+      border-color: #7d4e28 #1a0f07 #1a0f07 #7d4e28;
+      color: #d6c6b2;
+      box-shadow: inset 1px 1px 0 #9c6838, 0 3px 6px rgba(0,0,0,0.7);
+    }
+    .quake-btn-default:hover {
+      background: linear-gradient(180deg, #4d3320 0%, #2c1c11 100%);
+      border-color: #9c6838 #1a0f07 #1a0f07 #9c6838;
+      color: var(--quake-gold);
+      text-shadow: 0 0 6px rgba(255, 184, 0, 0.4);
+    }
+    .quake-btn-gold {
+      background: linear-gradient(180deg, #664614 0%, #3d2807 100%);
+      border: 2px solid;
+      border-color: #a8792a #1c1102 #1c1102 #a8792a;
+      color: #ffe699;
+      box-shadow: inset 1px 1px 0 #d49d3b, 0 3px 6px rgba(0,0,0,0.7);
+    }
+    .quake-btn-gold:hover {
+      background: linear-gradient(180deg, #805719 0%, #4a3209 100%);
+      color: #fff;
+      box-shadow: inset 1px 1px 0 #ffc107, 0 0 10px rgba(255, 184, 0, 0.5);
+    }
+    .quake-btn-green {
+      background: linear-gradient(180deg, #164e22 0%, #0d2e14 100%);
+      border: 2px solid;
+      border-color: #22c55e #071f0c #071f0c #22c55e;
+      color: #86efac;
+      box-shadow: inset 1px 1px 0 #4ade80, 0 3px 6px rgba(0,0,0,0.7);
+    }
+    .quake-btn-red {
+      background: linear-gradient(180deg, #571616 0%, #330b0b 100%);
+      border: 2px solid;
+      border-color: #ef4444 #1f0707 #1f0707 #ef4444;
+      color: #fca5a5;
+      box-shadow: inset 1px 1px 0 #f87171, 0 3px 6px rgba(0,0,0,0.7);
+    }
+    .quake-btn-active {
+      background: linear-gradient(180deg, #130a05 0%, #24140a 100%) !important;
+      border: 2px solid !important;
+      border-color: #1a0f07 #7d4e28 #7d4e28 #1a0f07 !important;
+      color: var(--quake-gold) !important;
+      box-shadow: inset 2px 2px 5px rgba(0,0,0,0.9) !important;
+      text-shadow: 0 0 8px rgba(255, 184, 0, 0.6);
+    }
+
+    /* Badges */
+    .quake-badge {
+      font-size: 8px;
+      font-weight: 800;
+      letter-spacing: 0.05em;
+      padding: 2px 6px;
+      border-radius: 2px;
+      border: 1px solid;
+      text-transform: uppercase;
+      display: inline-flex;
+      align-items: center;
+      gap: 4px;
+    }
+    .quake-badge-gold { background: #331f08; color: var(--quake-gold); border-color: #8d5d33; }
+    .quake-badge-red { background: #380808; color: #f87171; border-color: #991b1b; }
+    .quake-badge-green { background: #082d12; color: #4ade80; border-color: #166534; }
+    .quake-badge-cyan { background: #082436; color: #38bdf8; border-color: #075985; }
+    .quake-badge-amber { background: #3a1c06; color: #fbbf24; border-color: #92400e; }
+
+    /* Inputs */
+    input[type="text"], select, textarea {
+      background-color: #0d0704;
+      border: 2px solid;
+      border-color: #140b06 #663f21 #663f21 #140b06;
+      color: var(--quake-gold);
+      font-family: var(--font-mono);
+      font-size: 10px;
+      padding: 6px 10px;
+      border-radius: 3px;
+      box-shadow: inset 2px 2px 4px rgba(0,0,0,0.8);
+      outline: none;
+    }
+    input:focus, select:focus, textarea:focus {
+      border-color: var(--quake-gold);
+      box-shadow: 0 0 8px rgba(255, 184, 0, 0.3), inset 2px 2px 4px rgba(0,0,0,0.8);
+    }
+
+    /* =========================================================
+       TOP REVIEW STATUS BAR
+       ========================================================= */
+    header.review-header {
+      min-height: 48px;
+      height: auto;
+      background: var(--quake-header-bg);
+      border-bottom: 2px solid var(--quake-border-mid);
+      box-shadow: 0 4px 12px rgba(0,0,0,0.6);
+      display: flex;
+      flex-wrap: nowrap;
+      overflow-x: auto;
+      overflow-y: hidden;
+      white-space: nowrap;
+      scrollbar-width: thin;
+      align-items: center;
+      justify-content: space-between;
+      padding: 4px 14px;
+      flex-shrink: 0;
+      gap: 12px;
+      z-index: 100;
+    }
+    .brand-block,
+    .metrics-group,
+    .header-actions {
+      display: flex;
+      align-items: center;
+      flex-shrink: 0;
+      white-space: nowrap;
+    }
+    .brand-block {
+      gap: 8px;
+    }
+    .brand-title {
+      font-size: 13.5px;
+      font-weight: 800;
+      color: var(--quake-gold);
+      text-shadow: 1px 1px 0 #000, 0 0 8px rgba(255, 184, 0, 0.4);
+    }
+    .metrics-group {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      flex-wrap: wrap;
+    }
+    .metric-pill {
+      font-size: 9px;
+      color: var(--quake-text-muted);
+      background: rgba(0, 0, 0, 0.35);
+      border: 1px solid var(--quake-border-mid);
+      padding: 3px 8px;
+      border-radius: 3px;
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      flex-shrink: 0;
+    }
+    .metric-highlight {
+      color: var(--quake-gold);
+      font-weight: 700;
+    }
+    .header-actions {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      flex-shrink: 0;
+    }
+
+    /* =========================================================
+       MAIN 3-COLUMN APP BODY
+       ========================================================= */
+    .app-body {
+      flex: 1;
+      display: flex;
+      min-height: 0;
+      overflow: hidden;
+      position: relative;
+    }
+
+    /* Pane 1: Commits Timeline */
+    .pane-commits {
+      width: 310px;
+      background: #140d08;
+      border-right: 2px solid var(--quake-border-mid);
+      display: flex;
+      flex-direction: column;
+      flex-shrink: 0;
+      transition: width 0.2s ease, opacity 0.2s ease;
+      overflow: hidden;
+    }
+    .pane-commits.collapsed {
+      width: 0 !important;
+      border-right: none !important;
+      opacity: 0;
+      pointer-events: none;
+    }
+    .pane-header {
+      padding: 10px 12px;
+      background: #1b120a;
+      border-bottom: 1px solid var(--quake-border-mid);
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+      flex-shrink: 0;
+      min-width: 0;
+    }
+    .pane-title-row {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      font-size: 9px;
+      font-weight: 800;
+      color: var(--quake-text-muted);
+      text-transform: uppercase;
+    }
+    .commits-list {
+      flex: 1;
+      overflow-y: auto;
+      list-style: none;
+      min-width: 0;
+    }
+    .commit-item {
+      padding: 10px 12px;
+      border-bottom: 1px solid rgba(90, 56, 30, 0.4);
+      cursor: pointer;
+      transition: background 0.15s;
+    }
+    .commit-item:hover {
+      background: var(--quake-panel-hover);
+    }
+    .commit-item.active {
+      background: linear-gradient(90deg, rgba(255, 184, 0, 0.22) 0%, rgba(27, 18, 10, 0.85) 100%) !important;
+      border-left: 4px solid var(--quake-gold, #ffb800) !important;
+      box-shadow: inset 3px 0 0 var(--quake-gold, #ffb800), 0 0 10px rgba(255, 184, 0, 0.3) !important;
+    }
+    .commit-item.selected {
+      background: linear-gradient(90deg, rgba(255, 184, 0, 0.16) 0%, rgba(200, 122, 50, 0.12) 50%, rgba(27, 18, 10, 0.90) 100%) !important;
+      border-left: 4px solid var(--quake-amber, #e59400) !important;
+      border-top: 1px solid rgba(255, 184, 0, 0.3) !important;
+      border-bottom: 1px solid rgba(255, 184, 0, 0.3) !important;
+      box-shadow: inset 3px 0 0 var(--quake-amber, #e59400), 0 0 8px rgba(229, 148, 0, 0.25) !important;
+    }
+    .commit-item.selected:hover {
+      background: linear-gradient(90deg, rgba(255, 184, 0, 0.24) 0%, rgba(200, 122, 50, 0.16) 50%, rgba(38, 26, 15, 0.95) 100%) !important;
+    }
+    .commit-item.selected.active {
+      background: linear-gradient(90deg, rgba(255, 184, 0, 0.32) 0%, rgba(200, 122, 50, 0.20) 40%, rgba(27, 18, 10, 0.95) 100%) !important;
+      border-left: 4px solid var(--quake-gold, #ffb800) !important;
+      border-top: 1px solid rgba(255, 184, 0, 0.5) !important;
+      border-bottom: 1px solid rgba(255, 184, 0, 0.5) !important;
+      box-shadow: inset 4px 0 0 var(--quake-gold, #ffb800), 0 0 14px rgba(255, 184, 0, 0.45) !important;
+    }
+    .commit-item.active .commit-hash,
+    .commit-item.selected .commit-hash {
+      color: var(--quake-gold, #ffb800) !important;
+      font-weight: 700;
+      text-shadow: 0 0 6px rgba(255, 184, 0, 0.6);
+    }
+    .commit-item.active .commit-subject,
+    .commit-item.selected .commit-subject {
+      color: #ffffff !important;
+      font-weight: 600;
+    }
+    .commit-item.reviewed {
+      opacity: 0.55;
+      filter: grayscale(0.75);
+    }
+    .commit-item.reviewed:hover {
+      opacity: 0.85;
+      filter: grayscale(0.2);
+    }
+    .quake-modal-backdrop {
+      position: fixed;
+      top: 0;
+      left: 0;
+      width: 100vw;
+      height: 100vh;
+      background: rgba(0, 0, 0, 0.75);
+      z-index: 9999;
+      display: flex;
+      justify-content: center;
+      align-items: center;
+    }
+    /* Quake Stone-Trench Search & Text Inputs */
+    .quake-input,
+    #commitSearchInput,
+    #fileSearchInput {
+      font-family: var(--font-mono);
+      font-size: 9px;
+      letter-spacing: 0.02em;
+      color: var(--quake-text-light);
+      background: linear-gradient(180deg, #0d0704 0%, #160d07 100%);
+      border: 1px solid var(--quake-border-mid);
+      border-top-color: #120a05;
+      border-left-color: #120a05;
+      border-radius: 3px;
+      padding: 4px 8px;
+      width: 100%;
+      box-shadow: inset 1px 1px 4px rgba(0, 0, 0, 0.9), 0 1px 0 rgba(141, 93, 51, 0.22);
+      outline: none;
+      transition: border-color 0.15s ease, box-shadow 0.15s ease, background 0.15s ease;
+    }
+    .quake-input::placeholder,
+    #commitSearchInput::placeholder,
+    #fileSearchInput::placeholder {
+      color: var(--quake-text-dim);
+      opacity: 1;
+    }
+    .quake-input:hover,
+    #commitSearchInput:hover,
+    #fileSearchInput:hover {
+      border-color: var(--quake-border-light);
+    }
+    .quake-input:focus,
+    #commitSearchInput:focus,
+    #fileSearchInput:focus {
+      border-color: var(--quake-gold);
+      background: linear-gradient(180deg, #120a05 0%, #1d1109 100%);
+      box-shadow: inset 1px 1px 4px rgba(0, 0, 0, 0.95), 0 0 8px rgba(255, 184, 0, 0.32);
+    }
+    .quake-search-wrap {
+      position: relative;
+      display: inline-flex;
+      align-items: center;
+      background: linear-gradient(180deg, #0d0704 0%, #160d07 100%);
+      border: 1px solid var(--quake-border-mid);
+      border-top-color: #120a05;
+      border-left-color: #120a05;
+      border-radius: 3px;
+      box-shadow: inset 1px 1px 4px rgba(0, 0, 0, 0.9), 0 1px 0 rgba(141, 93, 51, 0.25);
+      transition: border-color 0.15s ease, box-shadow 0.15s ease;
+      height: 24px;
+      padding: 0 6px;
+      gap: 5px;
+    }
+    .quake-search-wrap:hover {
+      border-color: var(--quake-border-light);
+    }
+    .quake-search-wrap:focus-within {
+      border-color: var(--quake-gold);
+      box-shadow: inset 1px 1px 4px rgba(0, 0, 0, 0.95), 0 0 8px rgba(255, 184, 0, 0.35);
+    }
+    .quake-search-icon {
+      color: var(--quake-copper);
+      font-size: 10px;
+      line-height: 1;
+      pointer-events: none;
+      user-select: none;
+    }
+    .quake-search-wrap:focus-within .quake-search-icon {
+      color: var(--quake-gold);
+      text-shadow: 0 0 4px rgba(255, 184, 0, 0.5);
+    }
+    .quake-search-wrap .quake-input {
+      border: none !important;
+      background: transparent !important;
+      box-shadow: none !important;
+      padding: 2px 2px;
+      width: 145px;
+      height: 100%;
+    }
+    .quake-search-clear {
+      background: none;
+      border: none;
+      color: var(--quake-text-dim);
+      font-size: 9px;
+      cursor: pointer;
+      padding: 0 2px;
+      line-height: 1;
+      display: none;
+    }
+    .quake-search-clear:hover {
+      color: var(--quake-gold);
+    }
+
+    .search-result-row {
+      padding: 6px 10px;
+      border: 1px solid var(--quake-border-mid);
+      background: var(--quake-panel);
+      cursor: pointer;
+      display: flex;
+      flex-direction: column;
+      gap: 3px;
+      border-radius: 3px;
+      transition: background 0.15s, border-color 0.15s;
+    }
+    .search-result-row:hover,
+    .search-result-row.active-hit {
+      background: var(--quake-panel-hover);
+      border-color: var(--quake-gold);
+    }
+    .search-result-header {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 8px;
+    }
+    .search-result-loc {
+      color: var(--quake-gold);
+      font-size: 9px;
+      font-weight: 700;
+    }
+    .search-proximity-badge {
+      font-size: 7.5px;
+      font-weight: 700;
+      padding: 1px 5px;
+      border-radius: 2px;
+      text-transform: uppercase;
+      letter-spacing: 0.04em;
+    }
+    .search-proximity-active {
+      background: rgba(255, 184, 0, 0.18);
+      border: 1px solid var(--quake-gold);
+      color: var(--quake-gold);
+    }
+    .search-proximity-near {
+      background: rgba(56, 189, 248, 0.15);
+      border: 1px solid var(--quake-cyan);
+      color: var(--quake-cyan);
+    }
+    .search-proximity-other {
+      background: rgba(158, 138, 120, 0.12);
+      border: 1px solid var(--quake-border-mid);
+      color: var(--quake-text-muted);
+    }
+    .search-result-content {
+      color: var(--quake-text-light);
+      font-size: 9px;
+      white-space: pre-wrap;
+      word-break: break-all;
+    }
+    .commit-top {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      margin-bottom: 3px;
+    }
+    .commit-hash {
+      color: var(--quake-gold);
+      font-weight: 700;
+      font-size: 9px;
+    }
+    .commit-date {
+      color: var(--quake-text-dim);
+      font-size: 8px;
+    }
+    .copy-icon-btn {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      background: transparent;
+      border: none;
+      cursor: pointer;
+      padding: 1px 3px;
+      margin-left: 3px;
+      font-size: 9px;
+      color: var(--quake-text-dim);
+      opacity: 0.75;
+      border-radius: 3px;
+      transition: all 0.15s ease;
+      line-height: 1;
+      vertical-align: middle;
+    }
+    .copy-icon-btn:hover {
+      opacity: 1;
+      background: rgba(255, 255, 255, 0.12);
+      color: var(--quake-gold);
+      transform: scale(1.12);
+    }
+    .copy-icon-btn:active {
+      transform: scale(0.92);
+    }
+    .copy-sha-btn {
+      font-size: 8px;
+      padding: 0 2px;
+      margin-left: 4px;
+    }
+    .commit-subject {
+      color: var(--quake-text-light);
+      font-size: 11.5px;
+      font-weight: 600;
+      margin-bottom: 4px;
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+    .commit-bottom {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      font-size: 8px;
+      color: var(--quake-text-muted);
+    }
+    .stat-add { color: var(--quake-green); }
+    .stat-del { color: var(--quake-red); }
+
+    /* Pane 2: Changed Files */
+    .pane-files {
+      width: 280px;
+      background: #170f09;
+      border-right: 2px solid var(--quake-border-mid);
+      display: flex;
+      flex-direction: column;
+      flex-shrink: 0;
+      transition: width 0.2s ease, opacity 0.2s ease;
+      overflow: hidden;
+    }
+    .pane-files.collapsed {
+      width: 0 !important;
+      border-right: none !important;
+      opacity: 0;
+      pointer-events: none;
+    }
+    .pane-files .pane-header {
+      min-width: 0;
+    }
+    .files-list {
+      flex: 1;
+      overflow-y: auto;
+      list-style: none;
+      min-width: 0;
+    }
+
+    /* Vertical Panel Resizers (BUG-211) */
+    .column-resizer {
+      width: 6px;
+      cursor: col-resize;
+      background: var(--quake-border-mid);
+      position: relative;
+      flex-shrink: 0;
+      z-index: 10;
+      transition: background 0.15s ease, box-shadow 0.15s ease;
+      user-select: none;
+    }
+    .column-resizer:hover, .column-resizer.resizing {
+      background: var(--quake-gold);
+      box-shadow: 0 0 8px rgba(255, 184, 0, 0.7);
+    }
+    .column-resizer.hidden {
+      display: none !important;
+    }
+    .pane-commits.resizing, .pane-files.resizing {
+      transition: none !important;
+      user-select: none;
+    }
+
+    /* LFS Tracked Files Styling (BUG-211) */
+    .quake-badge-lfs {
+      color: #00e5ff !important;
+      background: rgba(0, 229, 255, 0.15) !important;
+      border: 1px solid #00e5ff !important;
+      font-weight: 700 !important;
+    }
+    .lfs-file-item {
+      border-left: 3px solid #00e5ff !important;
+      background: rgba(0, 229, 255, 0.04) !important;
+    }
+    .lfs-file-item .file-title {
+      color: #38bdf8 !important;
+    }
+    .lfs-file-item:hover {
+      background: rgba(0, 229, 255, 0.12) !important;
+    }
+    .file-item {
+      padding: 8px 12px;
+      border-bottom: 1px solid rgba(90, 56, 30, 0.3);
+      cursor: pointer;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      transition: background 0.15s;
+    }
+    .file-item:hover {
+      background: var(--quake-panel-hover);
+    }
+    .file-item.active {
+      background: rgba(255, 184, 0, 0.12);
+      border-left: 3px solid var(--quake-gold);
+    }
+    .file-item.viewed {
+      opacity: 0.55;
+    }
+    .file-item.viewed .file-title {
+      color: var(--quake-text-dim);
+    }
+    .file-left {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      min-width: 0;
+    }
+    .file-name-col {
+      min-width: 0;
+    }
+    .file-title {
+      font-size: 11.5px;
+      color: var(--quake-text-light);
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+      display: block;
+    }
+    .file-subpath {
+      font-size: 9.5px;
+      color: var(--quake-text-dim);
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+      display: block;
+    }
+    .file-right {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      flex-shrink: 0;
+    }
+    .checkbox-reviewed {
+      cursor: pointer;
+      accent-color: var(--quake-gold);
+    }
+
+    /* Pane 3: Diff Viewer & Inspector */
+    .pane-diff {
+      flex: 1;
+      display: flex;
+      flex-direction: column;
+      min-width: 0;
+      background: #0d0704;
+    }
+    .diff-toolbar {
+      min-height: 42px;
+      height: auto;
+      background: #19100a;
+      border-bottom: 2px solid var(--quake-border-mid);
+      display: flex;
+      flex-wrap: nowrap;
+      overflow-x: hidden;
+      overflow-y: hidden;
+      white-space: nowrap;
+      align-items: center;
+      justify-content: space-between;
+      padding: 4px 12px;
+      flex-shrink: 0;
+      gap: 12px;
+      width: 100%;
+      box-sizing: border-box;
+      z-index: 10;
+    }
+    .diff-toolbar-left,
+    .diff-toolbar-center,
+    .diff-toolbar-right {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      flex-shrink: 0;
+      white-space: nowrap;
+    }
+    .diff-toolbar-left {
+      min-width: 0;
+    }
+    .active-file-label {
+      font-size: 10px;
+      font-weight: 700;
+      color: #fff;
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+      max-width: 420px;
+    }
+    .selection-label {
+      font-size: 9px;
+      color: var(--quake-gold);
+      background: rgba(255, 184, 0, 0.15);
+      border: 1px solid var(--quake-gold);
+      padding: 2px 6px;
+      border-radius: 2px;
+      flex-shrink: 0;
+    }
+    .diff-toolbar-center {
+      display: flex;
+      align-items: center;
+      gap: 4px;
+      flex-shrink: 0;
+    }
+    .diff-toolbar-right {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      flex-shrink: 0;
+    }
+
+    /* Diff Content View */
+    .diff-container {
+      flex: 1;
+      overflow: auto;
+      font-size: 10px;
+      line-height: 1.5;
+    }
+
+    /* Side-by-Side Table */
+    .sbs-table {
+      width: 100%;
+      min-width: max-content;
+      table-layout: fixed;
+      border-collapse: collapse;
+    }
+    .sbs-table col.col-lineno { width: 44px; min-width: 44px; }
+    .sbs-table col.col-marker { width: 22px; min-width: 22px; }
+    .sbs-table col.col-code { width: 50%; }
+    .sbs-table th {
+      background: #170f09;
+      color: var(--quake-text-muted);
+      font-size: 8.5px;
+      text-align: left;
+      padding: 5px 8px;
+      border-bottom: 2px solid var(--quake-border-mid);
+      position: sticky;
+      top: 0;
+      z-index: 5;
+    }
+    .sbs-table thead th.th-old {
+      position: relative;
+      border-right: 2px solid var(--quake-border-accent, #8d5d33);
+    }
+    .sbs-split-resizer {
+      position: absolute;
+      top: 0;
+      right: -6px;
+      width: 12px;
+      height: 100%;
+      cursor: col-resize;
+      z-index: 25;
+      user-select: none;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+    }
+    .sbs-split-resizer::before {
+      content: "⋮";
+      position: absolute;
+      top: 50%;
+      left: 50%;
+      transform: translate(-50%, -50%);
+      font-size: 10px;
+      line-height: 1;
+      color: var(--quake-gold, #ffb800);
+      z-index: 26;
+      pointer-events: none;
+      text-shadow: 0 0 3px rgba(0, 0, 0, 0.9);
+      font-weight: bold;
+    }
+    .sbs-split-resizer::after {
+      content: "";
+      position: absolute;
+      top: 0;
+      bottom: 0;
+      left: 5px;
+      width: 2px;
+      background: var(--quake-border-accent, #8d5d33);
+      transition: background 0.15s, width 0.15s, left 0.15s;
+    }
+    .sbs-split-resizer:hover::after,
+    .sbs-split-resizer.resizing::after {
+      background: var(--quake-gold, #ffb800);
+      width: 4px;
+      left: 4px;
+    }
+    .sbs-split-resizer:hover::before,
+    .sbs-split-resizer.resizing::before {
+      color: #fff;
+    }
+    .sbs-row td {
+      padding: 1px 6px;
+      white-space: pre;
+      word-break: normal;
+      vertical-align: top;
+    }
+    .sbs-row td.old-code {
+      border-right: 2px solid var(--quake-border-accent, #8d5d33);
+      position: relative;
+    }
+    .sbs-row td.old-code:hover {
+      border-right-color: var(--quake-gold, #ffb800);
+    }
+    .sbs-row td.old-code,
+    .sbs-row td.new-code {
+      max-width: 1200px;
+      overflow-x: hidden;
+      text-overflow: ellipsis;
+    }
+
+    /* Word Wrap in Code Review (BUG-245) */
+    .diff-word-wrap .sbs-row td.old-code,
+    .diff-word-wrap .sbs-row td.new-code,
+    .diff-word-wrap .sbs-row td.diff-code-cell {
+      white-space: pre-wrap !important;
+      word-break: break-word !important;
+      overflow-wrap: anywhere !important;
+      text-overflow: clip !important;
+      max-width: none !important;
+    }
+    .diff-word-wrap .unified-wrap {
+      width: 100% !important;
+      min-width: 100% !important;
+      max-width: 100% !important;
+    }
+    .diff-word-wrap .unified-text {
+      white-space: pre-wrap !important;
+      word-break: break-word !important;
+      overflow-wrap: anywhere !important;
+      min-width: 0 !important;
+    }
+
+    /* Binary Diff View */
+    .binary-diff-view {
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      padding: 40px 20px;
+      gap: 20px;
+      color: var(--quake-text);
+      text-align: center;
+    }
+    .binary-diff-card {
+      background: var(--quake-bg-panel);
+      border: 1px solid var(--quake-border-mid);
+      border-radius: 4px;
+      padding: 24px 32px;
+      max-width: 600px;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 14px;
+      box-shadow: 0 4px 12px rgba(0, 0, 0, 0.5);
+    }
+    .binary-diff-badge {
+      font-size: 9px;
+      font-weight: 700;
+      letter-spacing: 1px;
+      padding: 3px 8px;
+      background: rgba(255, 184, 0, 0.15);
+      color: var(--quake-gold);
+      border: 1px solid var(--quake-gold);
+      border-radius: 2px;
+    }
+    .binary-diff-msg {
+      font-size: 10px;
+      color: var(--quake-text-muted);
+      line-height: 1.5;
+    }
+    .binary-diff-links {
+      display: flex;
+      gap: 16px;
+      margin-top: 6px;
+    }
+    .binary-diff-link {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      padding: 6px 14px;
+      background: var(--quake-bg-mid);
+      border: 1px solid var(--quake-border-light);
+      color: var(--quake-gold);
+      text-decoration: none;
+      font-size: 10px;
+      font-weight: 600;
+      border-radius: 2px;
+      transition: all 0.15s ease;
+    }
+    .binary-diff-link:hover {
+      background: var(--quake-gold);
+      color: #000;
+      border-color: var(--quake-gold);
+    }
+    .binary-image-comparison {
+      display: flex;
+      gap: 20px;
+      max-width: 100%;
+      overflow-x: auto;
+      padding: 10px;
+      justify-content: center;
+    }
+    .binary-image-box {
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 8px;
+      background: #0d0906;
+      padding: 10px;
+      border: 1px solid var(--quake-border-dark);
+      border-radius: 3px;
+    }
+    .binary-image-box img {
+      max-width: 400px;
+      max-height: 350px;
+      object-fit: contain;
+      border: 1px solid rgba(255,255,255,0.1);
+    }
+    .binary-image-title {
+      font-size: 9px;
+      color: var(--quake-text-dim);
+      font-weight: 700;
+      text-transform: uppercase;
+    }
+    .lineno {
+      user-select: none;
+      color: var(--quake-text-dim);
+      text-align: right;
+      padding-right: 8px !important;
+      border-right: 1px solid rgba(90, 56, 30, 0.4);
+      background: rgba(0,0,0,0.3);
+      cursor: pointer;
+    }
+    .lineno:hover {
+      color: var(--quake-gold);
+      background: rgba(255, 184, 0, 0.15);
+    }
+    .diff-marker {
+      width: 22px;
+      user-select: none;
+      text-align: center;
+      font-weight: 700;
+      color: var(--quake-text-dim);
+      background: rgba(0, 0, 0, 0.25);
+      border-right: 1px solid rgba(90, 56, 30, 0.25);
+      padding: 1px 2px !important;
+      cursor: pointer;
+    }
+    .sbs-row.row-delete td.old-code, .sbs-row.row-delete td.old-lineno, .sbs-row.row-delete td.old-marker {
+      background: var(--bg-diff-del);
+      color: #fca5a5;
+    }
+    .sbs-row.row-insert td.new-code, .sbs-row.row-insert td.new-lineno, .sbs-row.row-insert td.new-marker {
+      background: var(--bg-diff-add);
+      color: #86efac;
+    }
+    .sbs-row.row-replace td.old-code, .sbs-row.row-replace td.old-marker { background: var(--bg-diff-del); color: #fca5a5; }
+    .sbs-row.row-replace td.new-code, .sbs-row.row-replace td.new-marker { background: var(--bg-diff-add); color: #86efac; }
+    
+    /* Selection highlight markers placed on left column grid to preserve diff colors */
+    .sbs-row.selected td.lineno,
+    .sbs-row.selected td.diff-marker {
+      background: var(--bg-diff-sel) !important;
+      color: var(--quake-gold) !important;
+      box-shadow: inset 0 1px 0 var(--border-diff-sel), inset 0 -1px 0 var(--border-diff-sel);
+    }
+    .sbs-row.selected td.diff-marker {
+      border-left: 3px solid var(--quake-gold);
+    }
+    .sbs-row.selected td.old-code,
+    .sbs-row.selected td.new-code {
+      box-shadow: inset 0 1px 0 var(--border-diff-sel), inset 0 -1px 0 var(--border-diff-sel);
+    }
+
+    /* Unified View */
+    .unified-wrap {
+      padding: 10px 14px;
+      min-width: 100%;
+      width: max-content;
+    }
+    .unified-hunk-bar {
+      background: #201309;
+      border-left: 3px solid var(--quake-gold);
+      color: var(--quake-gold);
+      padding: 4px 8px;
+      margin: 8px 0 4px 0;
+      font-size: 9px;
+      font-weight: 700;
+    }
+    .unified-row {
+      display: grid;
+      grid-template-columns: 44px 44px 22px 1fr;
+      cursor: pointer;
+      padding: 1px 0;
+      border-radius: 2px;
+    }
+    .unified-num-old {
+      grid-column: 1;
+      width: 44px;
+      text-align: right;
+      padding-right: 6px;
+      user-select: none;
+      color: var(--quake-text-dim);
+      flex-shrink: 0;
+    }
+    .unified-num-new {
+      grid-column: 2;
+      width: 44px;
+      text-align: right;
+      padding-right: 6px;
+      user-select: none;
+      color: var(--quake-text-dim);
+      flex-shrink: 0;
+    }
+    .unified-num-old:hover, .unified-num-new:hover {
+      color: var(--quake-gold);
+    }
+    .unified-marker {
+      grid-column: 3;
+      width: 22px;
+      text-align: center;
+      user-select: none;
+      font-weight: 700;
+      color: var(--quake-text-dim);
+      background: rgba(0, 0, 0, 0.25);
+      border-right: 1px solid rgba(90, 56, 30, 0.25);
+      flex-shrink: 0;
+    }
+    .unified-text {
+      grid-column: 4;
+      min-width: 0;
+      white-space: pre;
+      word-break: normal;
+      padding-left: 8px;
+    }
+    .unified-row.add, .unified-row.insert { background: var(--bg-diff-add); color: #86efac; }
+    .unified-row.del, .unified-row.delete { background: var(--bg-diff-del); color: #fca5a5; }
+    .unified-row.add .unified-marker, .unified-row.insert .unified-marker { color: #86efac; }
+    .unified-row.del .unified-marker, .unified-row.delete .unified-marker { color: #fca5a5; }
+
+    .unified-row.selected .unified-num-old,
+    .unified-row.selected .unified-num-new,
+    .unified-row.selected .unified-marker {
+      background: var(--bg-diff-sel) !important;
+      color: var(--quake-gold) !important;
+      box-shadow: inset 0 1px 0 var(--border-diff-sel), inset 0 -1px 0 var(--border-diff-sel);
+    }
+    .unified-row.selected .unified-marker {
+      border-left: 3px solid var(--quake-gold);
+    }
+    .unified-row.selected .unified-text {
+      box-shadow: inset 0 1px 0 var(--border-diff-sel), inset 0 -1px 0 var(--border-diff-sel);
+    }
+
+    /* Inline Comment Box */
+    .inline-comment-card {
+      margin: 4px 10px;
+      padding: 8px 12px;
+      background: #24160c;
+      border: 2px solid var(--quake-border-light);
+      border-radius: 4px;
+      box-shadow: 0 4px 12px rgba(0,0,0,0.8);
+    }
+    .inline-comment-header {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      margin-bottom: 6px;
+    }
+    .inline-comment-body {
+      font-size: 10px;
+      color: var(--quake-text-light);
+      line-height: 1.4;
+      white-space: pre-wrap;
+    }
+
+    /* =========================================================
+       BOTTOM QUAKE TERMINAL CLI CONSOLE
+       ========================================================= */
+    .cli-resizer {
+      height: 6px;
+      background: var(--quake-border-light);
+      cursor: ns-resize;
+      flex-shrink: 0;
+      position: relative;
+      transition: background 0.15s ease, box-shadow 0.15s ease;
+      z-index: 55;
+    }
+    .cli-resizer:hover, .cli-resizer.dragging {
+      background: var(--quake-gold);
+      box-shadow: 0 0 10px rgba(255, 184, 0, 0.7);
+    }
+    .pane-cli-drawer {
+      height: 230px;
+      background: #110a05;
+      border-top: 3px solid var(--quake-border-light);
+      box-shadow: 0 -6px 20px rgba(0,0,0,0.9);
+      display: flex;
+      flex-direction: column;
+      flex-shrink: 0;
+      transition: height 0.2s ease;
+      position: relative;
+      z-index: 50;
+    }
+    .pane-cli-drawer.minimized {
+      height: 38px !important;
+    }
+    .cli-bar-header {
+      height: 36px;
+      background: #1c1108;
+      border-bottom: 1px solid var(--quake-border-mid);
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      padding: 0 14px;
+      flex-shrink: 0;
+    }
+    .cli-title-group {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+    }
+    .cli-title {
+      font-size: 9px;
+      font-weight: 800;
+      color: var(--quake-gold);
+      display: flex;
+      align-items: center;
+      gap: 6px;
+    }
+    .cli-target-pill {
+      font-size: 9px;
+      font-weight: 700;
+      padding: 2px 8px;
+      background: rgba(255, 184, 0, 0.12);
+      border: 1px solid var(--quake-gold);
+      color: var(--quake-gold);
+      border-radius: 3px;
+    }
+    .cli-quick-actions {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+    }
+    .cli-log-screen {
+      flex: 1;
+      overflow-y: auto;
+      padding: 8px 14px;
+      font-size: 11.5px;
+      line-height: 1.45;
+      color: #cbd5e1;
+      background: rgba(0,0,0,0.4);
+    }
+    .cli-log-line {
+      margin-bottom: 3px;
+      word-break: break-all;
+    }
+    .cli-log-gold { color: var(--quake-gold); }
+    .cli-log-green { color: var(--quake-green); }
+    .cli-log-red { color: var(--quake-red); }
+    .cli-log-cyan { color: var(--quake-cyan); }
+    .cli-log-dim { color: var(--quake-text-dim); }
+
+    .cli-input-tray {
+      height: 40px;
+      background: #170f08;
+      border-top: 1px solid var(--quake-border-mid);
+      display: flex;
+      align-items: center;
+      padding: 0 10px;
+      gap: 8px;
+      flex-shrink: 0;
+    }
+    .cli-prompt-prefix {
+      font-size: 10px;
+      font-weight: 800;
+      color: var(--quake-gold);
+      white-space: nowrap;
+      user-select: none;
+    }
+    .cli-cmd-input {
+      flex: 1;
+      height: 28px;
+      background: #080402 !important;
+      border: 1px solid var(--quake-border-mid) !important;
+      color: var(--quake-gold) !important;
+      font-size: 10px !important;
+      padding: 2px 8px !important;
+    }
+
+    /* Visible Quake Scrollbars (BUG-202, BUG-233) */
+    * {
+      scrollbar-width: thin;
+      scrollbar-color: var(--quake-copper, #c87a32) #1e130b;
+    }
+    ::-webkit-scrollbar {
+      width: 10px;
+      height: 10px;
+    }
+    ::-webkit-scrollbar-track {
+      background: #1e130b;
+      border: 1px solid #3d2311;
+    }
+    ::-webkit-scrollbar-thumb {
+      background: #965a25;
+      border-radius: 4px;
+      border: 1px solid #c87a32;
+    }
+    ::-webkit-scrollbar-thumb:hover {
+      background: var(--quake-gold, #ffb800);
+      border-color: #ffd700;
+      box-shadow: 0 0 6px rgba(255, 184, 0, 0.4);
+    }
+
+    /* Toast Notification */
+    #quakeToast {
+      position: fixed;
+      top: 64px;
+      right: 20px;
+      background: #24160c;
+      border: 2px solid var(--quake-gold);
+      color: #fff;
+      padding: 10px 16px;
+      border-radius: 4px;
+      box-shadow: 0 6px 20px rgba(0,0,0,0.9);
+      font-size: 10px;
+      font-weight: 700;
+      display: none;
+      z-index: 9999;
+      animation: fadeIn 0.2s;
+    }
+
+    /* Session Termination Overlay */
+    #terminationOverlay {
+      display: none;
+      position: fixed;
+      inset: 0;
+      background: rgba(10, 6, 4, 0.94);
+      z-index: 9999;
+      align-items: center;
+      justify-content: center;
+      backdrop-filter: blur(4px);
+    }
+    .termination-modal {
+      background: #1c130c;
+      border: 3px solid var(--quake-border-light);
+      padding: 36px 48px;
+      max-width: 600px;
+      width: 90%;
+      text-align: center;
+      box-shadow: 0 0 30px rgba(0,0,0,0.9), inset 0 0 15px rgba(139, 87, 42, 0.3);
+    }
+    .termination-title {
+      color: var(--quake-gold);
+      font-size: 16px;
+      font-weight: 800;
+      margin-bottom: 16px;
+      letter-spacing: 2px;
+      text-transform: uppercase;
+      text-shadow: 0 0 8px rgba(255, 184, 0, 0.5);
+    }
+    .termination-badge {
+      font-size: 11px;
+      padding: 4px 12px;
+      margin-left: 8px;
+    }
+    .termination-status-box {
+      background: rgba(0, 0, 0, 0.5);
+      border: 1px solid var(--quake-border-mid);
+      padding: 14px;
+      margin: 20px 0;
+      font-size: 10px;
+      color: var(--quake-green);
+      line-height: 1.8;
+      font-family: var(--font-mono);
+      text-align: left;
+    }
+
+    /* =========================================================
+       SYNTAX HIGHLIGHTING (QUAKE RETRO HUD THEME)
+       ========================================================= */
+    .hljs {
+      color: var(--quake-text-light);
+    }
+    .hljs-keyword,
+    .hljs-selector-tag {
+      color: #ffb800; /* Quake Gold */
+      font-weight: 600;
+    }
+    .hljs-literal,
+    .hljs-boolean {
+      color: #fb923c; /* Quake Amber/Orange */
+      font-weight: 600;
+    }
+    .hljs-built_in,
+    .hljs-type {
+      color: #c084fc; /* Mystic Purple / Lavender */
+    }
+    .hljs-number {
+      color: #38bdf8; /* Plasma Cyan */
+    }
+    .hljs-string,
+    .hljs-regexp,
+    .hljs-template-variable {
+      color: #4ade80; /* Slime Green / Emerald */
+    }
+    .hljs-subst {
+      color: #dedede;
+    }
+    .hljs-comment,
+    .hljs-quote,
+    .hljs-doctag {
+      color: #8c735d; /* Bronze / Weathered Stone */
+      font-style: italic;
+    }
+    .hljs-title,
+    .hljs-title.function_,
+    .hljs-title.class_ {
+      color: #fde047; /* Bright Yellow / Gold */
+      font-weight: 600;
+    }
+    .hljs-attr,
+    .hljs-attribute {
+      color: #e59400; /* Warm Amber */
+    }
+    .hljs-variable,
+    .hljs-template-tag {
+      color: #fca5a5; /* Soft Coral */
+    }
+    .hljs-meta,
+    .hljs-meta .hljs-keyword {
+      color: #f43f5e; /* Lava Red / Salmon */
+    }
+    .hljs-tag,
+    .hljs-name {
+      color: #ffb800;
+    }
+    .hljs-punctuation,
+    .hljs-operator {
+      color: #a8a29e; /* Light Stone */
+    }
+    .hljs-addition {
+      background-color: var(--bg-diff-add);
+      color: #86efac;
+    }
+    .hljs-deletion {
+      background-color: var(--bg-diff-del);
+      color: #fca5a5;
+    }
+
+    /* Snippet preview in comments */
+    .inline-comment-snippet {
+      margin: 6px 0 8px 0;
+      background: #120a05;
+      border: 1px solid var(--quake-border-mid);
+      border-radius: 3px;
+      overflow: hidden;
+    }
+    .snippet-label {
+      font-size: 7.5px;
+      font-weight: 700;
+      color: var(--quake-text-dim);
+      padding: 3px 8px;
+      background: rgba(0,0,0,0.3);
+      border-bottom: 1px solid rgba(90, 56, 30, 0.4);
+      letter-spacing: 0.05em;
+    }
+    .snippet-pre {
+      margin: 0;
+      padding: 6px 10px;
+      font-family: var(--font-mono);
+      font-size: 9px;
+      line-height: 1.4;
+      white-space: pre-wrap;
+      overflow-x: auto;
+    }
+    .comment-code-block {
+      margin: 6px 0;
+      padding: 6px 10px;
+      background: #100905;
+      border: 1px solid var(--quake-border-mid);
+      border-radius: 3px;
+      font-family: var(--font-mono);
+      font-size: 9px;
+      line-height: 1.4;
+      white-space: pre-wrap;
+    }
+    .comment-inline-code {
+      background: rgba(255, 184, 0, 0.12);
+      border: 1px solid rgba(255, 184, 0, 0.3);
+      color: var(--quake-gold);
+      padding: 1px 4px;
+      border-radius: 2px;
+      font-family: var(--font-mono);
+      font-size: 9px;
+    }
+
+    /* Interactive File References (@path and @[path]) */
+    .quake-file-ref {
+      color: var(--quake-cyan);
+      background: rgba(56, 189, 248, 0.12);
+      border: 1px solid rgba(56, 189, 248, 0.35);
+      padding: 1px 6px;
+      border-radius: 3px;
+      font-family: var(--font-mono);
+      font-size: 9px;
+      font-weight: 700;
+      cursor: pointer;
+      display: inline-flex;
+      align-items: center;
+      gap: 3px;
+      transition: all 0.15s ease;
+      user-select: text;
+    }
+    .quake-file-ref:hover {
+      background: rgba(56, 189, 248, 0.28);
+      border-color: var(--quake-cyan);
+      color: #fff;
+      text-shadow: 0 0 6px var(--quake-cyan);
+      transform: translateY(-1px);
+    }
+
+    /* CLI Autocomplete Suggestions */
+    .cli-suggestions {
+      position: absolute;
+      bottom: 40px;
+      left: 0;
+      right: 0;
+      max-height: 190px;
+      overflow-y: auto;
+      background: #180e07;
+      border: 2px solid var(--quake-gold);
+      border-bottom: none;
+      box-shadow: 0 -6px 20px rgba(0,0,0,0.85);
+      z-index: 2000;
+    }
+    .cli-suggestion-item {
+      padding: 6px 12px;
+      font-size: 9px;
+      font-family: var(--font-mono);
+      cursor: pointer;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      border-bottom: 1px solid rgba(90, 56, 30, 0.4);
+      background: #180e07;
+    }
+    .cli-suggestion-item:hover, .cli-suggestion-item.active {
+      background: rgba(255, 184, 0, 0.2);
+      color: var(--quake-gold);
+    }
+    .cli-suggestion-path {
+      color: var(--quake-cyan);
+      font-weight: 700;
+    }
+    .cli-suggestion-meta {
+      font-size: 8px;
+      color: var(--quake-text-dim);
+    }
+
+    /* CLI Fuzzy History Search (Ctrl-R) */
+    .cli-fuzzy-history {
+      position: absolute;
+      bottom: 40px;
+      left: 0;
+      right: 0;
+      max-height: 220px;
+      background: #180e07;
+      border: 2px solid var(--quake-gold);
+      box-shadow: 0 -8px 24px rgba(0, 0, 0, 0.9);
+      z-index: 2500;
+      display: flex;
+      flex-direction: column;
+    }
+    .fuzzy-header {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      padding: 6px 10px;
+      background: #24150b;
+      border-bottom: 1px solid var(--quake-border);
+    }
+    .fuzzy-prompt {
+      color: var(--quake-gold);
+      font-weight: bold;
+      font-size: 8.5px;
+      white-space: nowrap;
+    }
+    .fuzzy-search-input {
+      flex: 1;
+      background: #120b06;
+      border: 1px solid var(--quake-border-light);
+      color: var(--quake-text);
+      font-family: var(--font-mono);
+      font-size: 8.5px;
+      padding: 3px 6px;
+      outline: none;
+    }
+    .fuzzy-results-list {
+      overflow-y: auto;
+      max-height: 170px;
+    }
+    .fuzzy-item {
+      padding: 4px 10px;
+      font-size: 8.5px;
+      font-family: var(--font-mono);
+      cursor: pointer;
+      display: flex;
+      justify-content: space-between;
+      border-bottom: 1px solid rgba(90, 56, 30, 0.4);
+      color: var(--quake-text);
+    }
+    .fuzzy-item:hover, .fuzzy-item.active {
+      background: rgba(255, 184, 0, 0.2);
+      color: var(--quake-gold);
+    }
+  </style>
+
+  <!-- Syntax Highlighting Engine -->
+  <script src="/static/vendor/highlight/highlight.js"></script>
+</head>
+<body>
+
+  <!-- Top Status Bar -->
+  <header class="review-header">
+    <div class="brand-block">
+      <span class="brand-title">QUAKE // CODE REVIEW TERMINAL</span>
+      <span class="quake-badge quake-badge-gold">GLQUAKE v1.09</span>
+      <span id="reviewVerdictBadge" class="quake-badge quake-badge-amber">{{ session.verdict.value }}</span>
+    </div>
+
+    <div class="metrics-group">
+      <div class="metric-pill">
+        <span>Files:</span>
+        <span id="filesProgressText" class="metric-highlight">0/0 (0%)</span>
+      </div>
+      <div class="metric-pill">
+        <span>Comments:</span>
+        <span id="commentsCountText" class="metric-highlight">0 findings</span>
+      </div>
+      <div class="metric-pill" id="severityPills">
+        <!-- Dynamic severity breakdown -->
+      </div>
+    </div>
+
+    <div class="header-actions">
+      <!-- UI Scale Selector (8715cab2) -->
+      <div style="display:flex;align-items:center;gap:4px;margin-right:4px;">
+        <span style="font-size:8px;color:var(--quake-text-dim);">SCALE:</span>
+        <select id="uiScaleSelect" class="quake-select" title="UI Scale (Shortcuts: Cmd/Ctrl +/- or 0 to reset)" style="padding: 2px 4px; font-size: 8.5px; height: 22px;">
+          <option value="75%">75%</option>
+          <option value="80%">80%</option>
+          <option value="90%">90%</option>
+          <option value="100%" selected>100%</option>
+          <option value="110%">110%</option>
+          <option value="125%">125%</option>
+          <option value="150%">150%</option>
+        </select>
+      </div>
+      <button id="btnBackToBugsHeader" class="quake-btn quake-btn-gold" data-action="return-to-tracker" title="Return to Bug Report Workstation" style="display:none; align-items:center; gap:4px; font-weight:700;">
+        ◀ Back to Bug Report
+      </button>
+      <button id="btnBugTracker" class="quake-btn quake-btn-default" data-action="open-issue-tracker" title="Open Bug Report Tool">
+        <span>🐞 Bug Tracker</span>
+      </button>
+      <button id="btnSyncFeedback" class="quake-btn quake-btn-default" data-action="sync-feedback" title="Synchronize review feedback with feedback/ directory and merge commit feedback">
+        🔄 Sync Feedback
+      </button>
+      <button id="btnVerdictApprove" class="quake-btn quake-btn-green" data-action="set-verdict" data-verdict="APPROVED" title="Conclude review with Approval (LGTM), export build/CR.md, and return to Dashboard">
+        ✓ Approve
+      </button>
+      <button id="btnVerdictChanges" class="quake-btn quake-btn-red" data-action="set-verdict" data-verdict="CHANGES_REQUESTED" title="Conclude review with Changes Requested, export build/CR.md, and return to Dashboard">
+        ✗ Request Changes
+      </button>
+      <a href="/" target="hardware_vcs_diff_viewer" data-action="close-workstation" class="quake-btn quake-btn-default modal-close-btn" style="text-decoration:none;display:inline-flex;align-items:center;justify-content:center;font-weight:bold;font-size:13px;padding:2px 10px;line-height:1;" title="Close workstation (Esc)">✕</a>
+    </div>
+  </header>
+
+  <!-- Main Toolbar across entire workstation (BUG-242) -->
+  {% set single_commit = session.revisions and session.revisions | length == 1 %}
+  <div class="diff-toolbar">
+    <div class="diff-toolbar-left">
+      <div style="display: flex; gap: 4px; flex-shrink: 0;">
+        <button id="btnBackToBugsToolbar" class="quake-btn quake-btn-gold quake-btn-sm" data-action="return-to-tracker" title="Return to Bug Report Workstation" style="display:none; align-items:center; gap:4px; font-weight:700;">
+          ◀ Back to Bug Report
+        </button>
+        <button id="btnToggleCommits" class="quake-btn quake-btn-default{% if not single_commit %} quake-btn-active{% endif %}" data-action="toggle-pane" data-pane="commits">📜 Stream</button>
+        <button id="btnToggleFiles" class="quake-btn quake-btn-default" data-action="toggle-pane" data-pane="files">📁 Files</button>
+        <button id="btnFocus" class="quake-btn quake-btn-default" data-action="toggle-focus" title="Focus Mode (Shortcut: \)">⛶ Focus</button>
+      </div>
+      <span id="activeFilePath" class="active-file-label" title="Active File">Select a file</span>
+      <div id="activeFileActions" style="display:none;align-items:center;gap:6px;flex-shrink:0;">
+        <button class="quake-btn quake-btn-default quake-btn-xs" data-action="copy-active-file" title="Copy file path">📋</button>
+        <a id="btnOpenVsCode" class="quake-btn quake-btn-default quake-btn-xs" data-action="open-vscode" title="Open in VS Code" style="text-decoration:none;cursor:pointer;">💻</a>
+      </div>
+      <span id="activeFileLfs" class="quake-badge quake-badge-lfs" style="display:none; font-size:7.5px; padding:1px 6px; flex-shrink: 0;">📦 LFS</span>
+      <span id="activeFileLang" class="quake-badge quake-badge-cyan" style="display:none; font-size:7.5px; padding:1px 6px; flex-shrink: 0;"></span>
+      <span id="selectionLabel" class="selection-label" style="display:none;"></span>
+    </div>
+
+    <div class="diff-toolbar-center">
+      <button id="btnPrevChange" class="quake-btn quake-btn-default" data-action="navigate-change" data-direction="-1" title="Previous Change (CLI: prev change / pc, Shortcut: K)">◀ Prev</button>
+      <button id="btnNextChange" class="quake-btn quake-btn-default" data-action="navigate-change" data-direction="1" title="Next Change (CLI: next change / nc, Shortcut: J)">Next ▶</button>
+      <span style="border-left: 1px solid var(--quake-border); margin: 0 4px; height: 16px; align-self: center;"></span>
+      <button id="btnModeSbs" class="quake-btn quake-btn-default quake-btn-active" data-action="set-diff-mode" data-mode="side_by_side" title="Side-by-Side View (Shortcut: S)">Split</button>
+      <button id="btnModeUnified" class="quake-btn quake-btn-default" data-action="set-diff-mode" data-mode="unified" title="Unified View (Shortcut: U)">Unified</button>
+      <button id="btnModeFull" class="quake-btn quake-btn-default" data-action="set-diff-mode" data-mode="full_file" title="Full File (Shortcut: F)">Full</button>
+      <span style="border-left: 1px solid var(--quake-border); margin: 0 4px; height: 16px; align-self: center;"></span>
+      <button id="btnToggleWrap" class="quake-btn quake-btn-default" data-action="toggle-word-wrap" title="Toggle Word Wrap (Shortcut: W)">Wrap: Off</button>
+    </div>
+
+    <div class="diff-toolbar-right">
+      <div class="quake-search-wrap" title="Fuzzy search symbols & files (ranked nearest to active file)">
+        <span class="quake-search-icon">⌕</span>
+        <input id="codeSearchInput" type="text" class="quake-input" placeholder="Fuzzy search... (Enter)" autocomplete="off">
+        <button id="codeSearchClearBtn" type="button" class="quake-search-clear" title="Clear search" data-action="clear-code-search">✕</button>
+      </div>
+      <button class="quake-btn quake-btn-default" data-action="execute-code-search" title="Fuzzy search code/symbol references (nearest to active file first)">Find</button>
+      <button class="quake-btn quake-btn-default" data-action="copy-active-file" title="Copy file path">📋 Copy</button>
+      <button class="quake-btn quake-btn-default" data-action="reload-diff" title="Reload Diff">🔄</button>
+    </div>
+  </div>
+
+  <div id="codeSearchResultsModal" class="quake-modal-backdrop" style="display:none;">
+    <div class="quake-card" style="width: 720px; max-height: 80vh; margin: 40px auto; padding: 14px; display: flex; flex-direction: column;">
+      <div style="display: flex; justify-content: space-between; align-items: center; border-bottom: 2px solid var(--quake-border-light); padding-bottom: 8px; margin-bottom: 10px;">
+        <span style="color: var(--quake-gold); font-weight: bold; font-size: 10px;" id="codeSearchTitle">Code Search Results</span>
+        <button class="quake-btn quake-btn-red" style="padding: 2px 6px;" data-action="close-code-search">✕ Close</button>
+      </div>
+      <div id="codeSearchResultsList" style="overflow-y: auto; flex: 1; display: flex; flex-direction: column; gap: 4px;"></div>
+    </div>
+  </div>
+
+  <!-- 3-Column Middle Body -->
+  <div class="app-body">
+
+    <!-- Pane 1: Commits Timeline -->
+    <aside id="paneCommits" class="pane-commits{% if single_commit %} collapsed{% endif %}">
+      <div class="pane-header">
+        <div class="pane-title-row">
+          <span>Commit Stream</span>
+          <button class="quake-btn quake-btn-default" style="padding: 2px 6px;" data-action="toggle-pane" data-pane="commits" title="Collapse Pane (Shortcut: [)">◀</button>
+        </div>
+        <input type="text" id="commitSearchInput" class="quake-input" placeholder="Filter commits, hash, author...">
+      </div>
+      <ul id="commitsList" class="commits-list">
+        <!-- Rendered dynamically -->
+      </ul>
+    </aside>
+
+    <!-- Resizer between Commits and Files (BUG-211) -->
+    <div class="column-resizer" id="resizerCommits" title="Drag to resize Commits panel"></div>
+
+    <!-- Pane 2: Changed Files -->
+    <section id="paneFiles" class="pane-files">
+      <div class="pane-header">
+        <div class="pane-title-row">
+          <span id="filesCountHeader">Changed Files (0)</span>
+          <div style="display: flex; gap: 6px; align-items: center;">
+            <label style="font-size: 10px; color: var(--quake-text-dim); display: flex; align-items: center; gap: 3px; cursor: pointer; user-select: none;" title="Show closed review comments">
+              <input type="checkbox" id="showClosedCommentsCb"> Show Closed
+            </label>
+            <label style="font-size: 10px; color: var(--quake-text-dim); display: flex; align-items: center; gap: 3px; cursor: pointer; user-select: none;" title="Hide attachments in code review">
+              <input type="checkbox" id="hideAttachmentsCb" checked> Hide Attachments
+            </label>
+            <button class="quake-btn quake-btn-default" style="padding: 2px 6px;" data-action="toggle-pane" data-pane="files" title="Collapse Pane (Shortcut: ])">◀</button>
+          </div>
+        </div>
+        <input type="text" id="fileSearchInput" class="quake-input" placeholder="Fuzzy filter files...">
+      </div>
+      <ul id="filesList" class="files-list">
+        <!-- Rendered dynamically -->
+      </ul>
+    </section>
+
+    <!-- Resizer between Files and Diff (BUG-211) -->
+    <div class="column-resizer" id="resizerFiles" title="Drag to resize Files panel"></div>
+
+    <!-- Pane 3: Diff Viewer & Inspector -->
+    <main class="pane-diff">
+      <div id="diffContent" class="diff-container">
+        <div style="padding: 40px; text-align: center; color: var(--quake-text-dim);">
+          Select a file from the changed files list to inspect its diff and start code review.
+        </div>
+      </div>
+    </main>
+
+  </div>
+
+  <!-- Resizer Handle for Quake CLI Console -->
+  <div id="cliResizer" class="cli-resizer" title="Drag to resize CLI console vertically"></div>
+
+  <!-- Bottom: Quake Terminal CLI Console -->
+  <footer id="cliDrawer" class="pane-cli-drawer">
+    <div class="cli-bar-header">
+      <div class="cli-title-group">
+        <span class="cli-title">⚡ QUAKE // CONSOLE CLI</span>
+        <span id="cliTargetPill" class="cli-target-pill">TARGET: NO LINE SELECTED</span>
+      </div>
+
+      <div class="cli-quick-actions">
+        <span style="font-size: 8px; color: var(--quake-text-muted); margin-right: 4px;">Severity:</span>
+        <button class="quake-btn quake-btn-red" style="padding: 2px 6px;" data-action="set-cli-severity" data-severity="MUST_FIX">MUST FIX</button>
+        <button class="quake-btn quake-btn-gold" style="padding: 2px 6px;" data-action="set-cli-severity" data-severity="PROPOSAL">PROPOSAL</button>
+        <button class="quake-btn quake-btn-default" style="padding: 2px 6px;" data-action="set-cli-severity" data-severity="NIT">NIT</button>
+        <button class="quake-btn quake-btn-default" style="padding: 2px 6px; margin-left: 8px;" data-action="toggle-cli-drawer" title="Minimize/Expand Console">▲/▼</button>
+      </div>
+    </div>
+
+    <div id="cliLog" class="cli-log-screen">
+      <div class="cli-log-line cli-log-gold">> GLQUAKE CODE REVIEW ENGINE INITIALIZED.</div>
+      <div class="cli-log-line cli-log-dim">> Click any line or drag across lines to prime CLI target. Type comment text and press ENTER.</div>
+      <div class="cli-log-line cli-log-dim">> Type 'help' to view all available commands (must_fix, proposal, nit, reviewed, next, prev, export).</div>
+    </div>
+
+    <div class="cli-input-tray" style="position: relative;">
+      <div id="cliFuzzyHistory" class="cli-fuzzy-history" style="display:none;">
+        <div class="fuzzy-header">
+          <span class="fuzzy-prompt">(reverse-i-search)`':</span>
+          <input type="text" id="fuzzySearchInput" class="fuzzy-search-input" placeholder="Search command history..." autocomplete="off">
+          <button type="button" class="quake-btn" style="padding: 1px 6px; font-size: 8.5px;" data-action="close-fuzzy-history">✕</button>
+        </div>
+        <div id="fuzzyResultsList" class="fuzzy-results-list"></div>
+      </div>
+      <div id="cliSuggestions" class="cli-suggestions" style="display:none;"></div>
+      <span id="cliPromptPrefix" class="cli-prompt-prefix">[READY] ></span>
+      <input type="text" id="cliInput" class="cli-cmd-input" placeholder="Type review comment, command, or @file reference (e.g. '@model/pcb.py:42', 'must_fix ...', 'feedback')..." autocomplete="off">
+      <button id="btnCliSend" type="button" class="quake-btn quake-btn-gold" data-action="cli-send">Send [↵]</button>
+    </div>
+  </footer>
+
+  <div id="quakeToast"></div>
+
+  <div id="terminationOverlay">
+    <div class="termination-modal">
+      <div class="termination-title">// REVIEW CONCLUDED //</div>
+      <p style="color: var(--quake-text); font-size: 12px; margin-bottom: 12px;">
+        Verdict: <span id="termOverlayVerdict" class="quake-badge quake-badge-green termination-badge">APPROVED</span>
+      </p>
+      <p style="color: var(--quake-text-muted); font-size: 10px; line-height: 1.6; margin-bottom: 12px;">
+        All findings and review summary have been exported to:
+        <br><strong id="termOverlayFile" style="color: var(--quake-gold); font-family: var(--font-mono);">build/CR.md</strong>
+      </p>
+      <div class="termination-status-box">
+        ✓ Markdown report automatically exported<br>
+        ✓ Session state persisted to JSON<br>
+        ✓ Local review server shut down<br>
+        ✓ Terminal session released to shell
+      </div>
+      <a href="/" target="_top" data-action="close-workstation" class="quake-btn quake-btn-gold" style="padding: 8px 24px; font-size: 10px; text-decoration: none; display: inline-block;">
+        ✕ CLOSE WORKSTATION
+      </a>
+    </div>
+  </div>
+
+  <div id="feedbackLoadingModal" class="quake-modal-backdrop" style="display:none; justify-content:center; align-items:center; z-index:9999;">
+    <div class="quake-card" style="padding: 24px 32px; text-align: center; border-color: var(--quake-gold); box-shadow: 0 0 20px rgba(255, 184, 0, 0.4); max-width: 450px;">
+      <div style="font-size: 11px; font-weight: bold; color: var(--quake-gold); margin-bottom: 8px;">// SYNCHRONIZING FEEDBACK //</div>
+      <div style="font-size: 10px; color: var(--quake-text-muted); line-height: 1.5;">Scanning feedback/ directory and merging commit reviews...</div>
+    </div>
+  </div>
+
+  <script id="app-boot-config" type="application/json">
+    {
+      "repoName": {{ (session.repo_name or "hardware") | tojson }},
+      "repoRoot": {{ (session.repo_root or "") | tojson }},
+      "singleCommit": {{ (true if single_commit else false) | tojson }},
+      "titleBrand": "Code Review",
+      "issueKind": "bug",
+      "trackerRoute": "/bugs",
+      "issueLabel": "BUG",
+      "openIssueApi": "/api/open_bug",
+      "authorBlacklist": {{ (session.author_blacklist if session and session.author_blacklist else []) | tojson }}
+    }
+  </script>
+  <script type="module" src="/js/review/code_review_app.js"></script>
+  <div class="window-resize-gripper" title="Resize Window" aria-label="Resize Window"></div>
+</body>
+</html>

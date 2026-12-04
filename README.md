@@ -1,143 +1,59 @@
-# Hardware Projects
+# Hardware Engineering & CAD/PCB/Simulation Workstation
 
-This repository contains CAD models and designs for various hardware projects:
-
-- [Cat Water Fountain](src/projects/cat_fountain.md) - A 3D-printable automatic pet cat water fountain with an impeller, delivery tube, and spout.
-- [Exhaust Manifolds](src/projects/exhaust_manifolds.md) - Custom exhaust manifolds to connect the midpipe section of the kit to exhaust tips.
-- [Valve Actuator Limiter](src/projects/valve_actuator_limiter.md) - A mechanical stop to restrict the sweep of the exhaust valve actuator arm.
+Declarative 3D CAD (`build123d`), multi-layer KiCad PCB design & CAM compilation, coupled PyBullet + JAX SPH/LBM fluid physics simulation, and interactive zero-globals engineering workstations (**Scope** & **Forge**).
 
 ---
 
-## Getting Started
+## Featured Demo: Interactive Hardware Tools Walkthrough
 
-This project uses [conda](https://conda-forge.org/download/) for dependency management. You can easily setup the build environment using these commands:
-```
-mamba env create -f environment.yml
-conda activate cq
-```
+<div align="center">
+  <a href="https://www.youtube.com/watch?v=Q7QWYVTvzCw">
+    <img src="https://img.youtube.com/vi/Q7QWYVTvzCw/maxresdefault.jpg" alt="Watch the Hardware Tools Demo on YouTube" width="840" />
+  </a>
+  <p>
+    <a href="https://www.youtube.com/watch?v=Q7QWYVTvzCw"><strong>▶ Watch the Hardware Tools Demo on YouTube</strong></a>
+  </p>
+</div>
 
-Detailed development information can be found in [CONTRIBUTING](CONTRIBUTING.md)
+The walkthrough showcases the end-to-end local hardware engineering loop:
+- **Scope Workstation (`tools/scope.py`)**: Real-time 2× Retina Three.js + custom GLSL inspection across **3D CAD** assemblies, **2D Multi-Layer PCB** GPU SDF copper/pad/via/silkscreen rendering with magnetic `mm`/`mil` ruler & one-click KiCad launch, **Exploded & Wiring Diagrams**, and undecimated **SPH/LBM Fluid Simulation** playback with 2D/3D viewport markups and instant **Target Bug** filing.
+- **Forge Workstation (`tools/forge.py`)**: Unified Quake-styled **Smartlog DAG & Diff Viewer**, inline **Code Review**, and **Bug Tracker** backed by dual-layer SQLite + detached-worktree Markdown synchronization and Git LFS attachments.
 
-
-## Building and Running
-
-All utilities use a standardized target specification format:
-`[provider/target][_subassembly][:action[/mode]]`
-
-*   **Target**: The project and part name (e.g., `tube/driver`). Wildcards like `tube/*` are supported.
-*   **Subassembly**: Optional variant (e.g., `tube/driver_left`).
-*   **Action/Mode**: Optional overrides (e.g., `tube/driver:part/print`).
-
-All commands should be run from the repository root.
-
-### Building Geometry
-
-The build command generates geometry and diagrams:
-```bash
-python src/build.py
-
-# Build all parts from the exhaust_manifolds project
-python src/build.py 'exhaust_manifolds/*'
-
-# Build only diagrams for all manifolds
-python src/build.py --parts=false 'exhaust_manifolds/*'
-```
-
-### Geometry Configuration
-
-If project measurements or parameters have changed, run the configuration utility to optimize part placement and geometry:
-```bash
-# Configure and optimize all projects
-python src/config.py
-
-# Configure only the driver manifold
-python src/config.py exhaust_manifolds/driver
-
-# Run only text logo placement optimization
-python src/config.py -m text
-```
-
-### Listing Targets and Outputs
-
-Use the list utility to list available targets or predict the exact files that the build process will export:
-
-```bash
-# List all valid targets across all actions and modes
-python src/list.py targets
-
-# List all files the build will export without actually building them
-python src/list.py outputs
-
-# List build outputs for specific targets
-python src/list.py outputs 'exhaust_manifolds/*'
-```
-
-### Geometry Visualization
-Use the viewer to inspect geometry in VS Code using the `ocp_vscode` extension.
-
-```bash
-# List all available targets and their supported visual actions:
-python src/view.py --list
-
-# View the driver manifold part
-python src/view.py exhaust_manifolds/driver
-
-# View the global wire path for all manifold assemblies
-python src/view.py exhaust_manifolds/wire
-
-# View all printable parts for all manifolds 
-python src/view.py 'exhaust_manifolds/*:part/print'
-```
-
-### Simulating Rooms and Visualizing in Rerun
-
-For targets that support simulation (e.g., the cat water fountain room), you can run a PyBullet physics simulation and visualize it in real-time using Rerun. Rerun runs headless under DIRECT physics client mode and spawns the visualization automatically.
-
-```bash
-# Run the simulation and spawn the Rerun visualizer:
-python src/view.py cat_fountain/product:view/simulate
-
-# Run the simulation for a specific number of steps:
-python src/view.py cat_fountain/product:view/simulate -s 500
-
-# Skip compiling parts and URDFs prior to starting the simulation:
-python src/view.py cat_fountain/product:view/simulate --no-build
-
-# Save the simulation recording to a (.rrd) file to upload to rerun.io:
-python src/view.py cat_fountain/product:view/simulate --save-rrd output.rrd
-```
-
-### Wiring Diagrams
-
-This project includes a declarative wiring and footprint routing engine to generate 2D system-level wiring diagrams:
-
-*   **Declarative Configuration**: Component footprints, physical dimensions, pin configurations, and net connections are declared in a project's `wiring.yaml` file.
-*   **Automated Layouts**: Pin coordinates are computed dynamically by layout algorithms (supporting standard DIP board edges, custom motors, and LEDs) and can be namespaced to individual projects.
-*   **Orthogonal Routing**: Wire paths are routed automatically using an A* pathfinding algorithm that navigates around obstacles and draws crossover bridge bumps at wire intersections.
-*   **Layered SVG Export**: Wiring diagrams are exported as vector SVGs styled with custom stroke widths, colors, and text alignment.
-
-To generate the wiring diagram:
-```bash
-# Build the cat fountain wiring diagram
-python src/build.py cat_fountain/wiring
-```
 ---
 
-## Running Tests
+## Quick Start
 
-This project uses `pytest` for testing.
-
-To run the default test suite (skips slow tests for a fast local feedback loop):
 ```bash
-pytest
+mamba env create -f environment.yml && conda activate cq
+
+python tools/scope.py          # Launch interactive CAD / PCB / Simulation / Diagram workstation
+python tools/forge.py          # Launch VCS Diff / Smartlog / Code Review / Bug Tracker workstation
+./tools/verify.py              # Run full pre-commit verification (Python, Ruff, JS lint, Node & Pytest)
 ```
 
-To run only the slow geometry validation tests (which perform expensive 3D CAD boolean checks):
-```bash
-pytest -m "slow"
-```
+For full CLI flags, target syntax, build commands, and test runners, see **[CLI Tools, Build & Workstation Workflows](docs/cli_and_workflows.md)**.
 
-To run all tests (both fast and slow):
-```bash
-pytest -m "slow or not slow"
-```
+---
+
+## Projects
+
+| Project | Description |
+| :--- | :--- |
+| **[Carrier Board 2.0](projects/carrier_board.md)** | 6-layer rigid-flex sensor fusion, ML gesture, and BLE carrier board (NXP MCX N947) with declarative routing, DRC, and turnkey CAM outputs. |
+| **[Cat Water Fountain](projects/cat_fountain.md)** | 3D-printable automatic pet water fountain with snap-fit enclosures, brushless impeller pump, and coupled PyBullet + JAX fluid simulation. |
+| **[Exhaust Manifolds](projects/exhaust_manifolds.md)** | Parametric multi-branch exhaust manifolds connecting midpipe sections to exhaust tips with automated geometry optimization. |
+| **[Valve Actuator Limiter](projects/valve_actuator_limiter.md)** | Mechanical travel limiter restricting the sweep of an exhaust valve actuator arm. |
+
+---
+
+## Documentation Index
+
+- **[CLI Tools, Build & Workstation Workflows](docs/cli_and_workflows.md)** — Environment setup, target specifiers, `build.py`, `config.py`, `list.py`, `scope.py`, `forge.py`, and `./tools/verify.py`.
+- **[Declarative Wiring & PCB Engine](docs/declarative_wiring_pcb.md)** — `build123d` component footprints, declarative netlists & trace routing, schematic sheets, DRC, and headless `kicad-cli` CAM generation.
+- **[JavaScript Style, Zero-Globals & CAD Viewport Architecture](docs/javascript_style_architecture.md)** — Modular `js/` ES architecture, strict `runtime_context.js` global isolation, GPU SDF PCB shaders, and parallel `node --test` suites.
+- **[Physics & URDF Simulation Guidelines](docs/physics_urdf_simulation.md)** — Kinematic joints, `URDFMetadata` / `URDFBoundary` CAD-derived collision primitives, and PyBullet simulation hooks.
+- **[SPH Fluid Dynamics & Numerical Stability](docs/sph_fluid_dynamics.md)** — JAX fluid simulation kernels, analytical cavity containment, fluid recycling, and flow telemetry metrics.
+- **[VCS Workstation, Code Review & Quake HUD Templates](docs/vcs_code_review.md)** — `tools/forge.py` architecture, Smartlog DAG, dual-layer SQLite/Markdown sync, and Git LFS bug attachments.
+- **[Remote Cloud Runner (`anvil` / Vast.ai)](docs/remote_cloud_runner.md)** — Ephemeral GPU provisioning, remote test/simulation execution, and Close-of-Business auto-release.
+- **[Consignment Sourcing & Shipping Guide](docs/consignment_sourcing_and_shipping_guide.md)** & **[Component Downselection Report](docs/downselection_report.md)** — Turnkey PCBA procurement, component trade studies, and BOM consignment procedures.
+- **[Contributing Guide](CONTRIBUTING.md)** — Creating new geometry providers, manifests, VS Code debugging profiles, and release tagging.

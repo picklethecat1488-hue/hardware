@@ -1,0 +1,73 @@
+imports:
+  - ../print_materials.yaml
+  - ../pcb_materials.yaml
+
+
+carrier_board:
+  part:
+    modes: [default, print]
+  pcb:
+    modes: [default]
+  view:
+    modes: [default, simulate]
+  material: fr4_core
+  export: [stl, step, obj]
+  color: [0.12, 0.12, 0.12, 1.0]
+
+flex_tail:
+  part:
+    modes: [default, print]
+  pcb:
+    modes: [default]
+  view:
+    modes: [default, simulate]
+  material: polyimide_flex
+  export: [stl, step, obj]
+  color: [0.12, 0.12, 0.12, 1.0]
+  coverlay_color: black
+  coverlay: "Matte Black Polyimide Coverlay (Both Sides)"
+  panel: "1*2 panel in 64*64mm, accept x-out board in panel"
+
+enclosure_bottom:
+  part:
+    modes: [default, print]
+  material: petg
+  export: [stl, step]
+  color: [0.15, 0.16, 0.20, 1.0]
+
+enclosure_lid:
+  part:
+    modes: [default, print]
+  material: petg
+  export: [stl, step]
+  color: [0.15, 0.16, 0.20, 0.85]
+
+led_cover:
+  part:
+    modes: [default, print]
+  material: utr8100
+  export: [stl, step]
+  color: [0.90, 0.95, 1.0, 0.6]
+
+battery_cover:
+  part:
+    modes: [default, print]
+  view:
+    modes: [default]
+  material: petg
+  export: [stl, step]
+  color: [0.20, 0.22, 0.28, 1.0]
+
+route:
+  config:
+    modes: [default]
+
+product:
+  diagram:
+    modes: [default]
+  view:
+    modes: [default]
+
+wiring:
+  diagram:
+    modes: [default]

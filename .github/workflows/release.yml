@@ -24,10 +24,16 @@ jobs:
           activate-environment: cq
           use-mamba: true
 
+      - name: Install Linting Tools
+        shell: bash -el {0}
+        run: pip install ruff oxlint
+
       - name: Build Hardware
         shell: bash -el {0}
+        env:
+          PYTHONPATH: .:tools
         run: |
-          python src/build.py -out build
+          python tools/build.py -out build
 
       - name: Draft Release Notes
         id: release-drafter
@@ -44,24 +50,37 @@ jobs:
           files: |
             build/build.zip
 
-      - name: Run Unit Tests
-        # Set PYTHONPATH so pytest can find modules in src/
+      - name: Run Fast Tests
         shell: bash -el {0}
         env:
-          PYTHONPATH: src
+          PYTHONPATH: .:tools
         continue-on-error: true
         run: |
           set -o pipefail
-          pytest -m "slow or not slow" | tee pytest_report.txt
+          pytest -n 2 tests/ -m "not slow" | tee pytest_report.txt
+
+      - name: Run Slow Tests
+        shell: bash -el {0}
+        env:
+          PYTHONPATH: .:tools
+        continue-on-error: true
+        run: |
+          set -o pipefail
+          pytest -n 1 --timeout=600 tests/ -m "slow" | tee -a pytest_report.txt
 
       - name: Run Smoke Tests
         shell: bash -el {0}
         env:
-          PYTHONPATH: src
+          PYTHONPATH: .:tools
         continue-on-error: true
         run: |
           set -o pipefail
-          python src/smoke.py | tee smoke_report.txt
+          python tools/smoke.py | tee smoke_report.txt
+
+      - name: Stop Build Daemon
+        if: always()
+        shell: bash -el {0}
+        run: python tools/daemon.py stop || true
 
       - name: Upload Test Reports
         if: always()
@@ -71,3 +90,11 @@ jobs:
           path: |
             pytest_report.txt
             smoke_report.txt
+
+      - name: Upload Daemon Logs
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: daemon-logs-release
+          path: build/daemon.log
+          if-no-files-found: ignore

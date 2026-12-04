@@ -4,8 +4,25 @@
 .git
 __pycache__
 out.txt
-build
+build/*
 scancode-report.json
 TODO.md
 recordings/
 *.rrd
+# Bug and review tracking (decoupled to detached git branch 'bugs')
+feedback/
+feedback
+attachments/
+attachments
+feedback/attachments/
+feedback/attachments
+WORMS.md
+BUGS.md
+CR.md
+/*.svg
+
+# Anvil Cloud Runner Environment & Lock Files
+.anvil.env
+.anvil.env.*
+!.anvil.env.example
+.anvil.lock*
