@@ -1,5 +1,7 @@
 {
     "recommendations": [
+        "ms-python.python",
+        "ms-python.debugpy",
         "sajadghorbani.kicode",
         "bernhard-42.ocp-cad-viewer"
     ]

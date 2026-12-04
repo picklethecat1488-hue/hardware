@@ -1,11 +1,25 @@
 {
     "python.testing.pytestArgs": [
-        "src"
+        "-o",
+        "addopts=-v --maxfail=1",
+        "tests",
+        "projects/tests"
     ],
     "python.testing.unittestEnabled": false,
     "python.testing.pytestEnabled": true,
+    "search.exclude": {
+        "**/tests/resources": true,
+        "**/tests/resources/**": true
+    },
+    "files.watcherExclude": {
+        "**/tests/resources/**": true
+    },
+    "python.analysis.exclude": [
+        "**/tests/resources/**"
+    ],
     "python.analysis.extraPaths": [
-        "./src"
+        ".",
+        "./tools"
     ],
     "workbench.browser.openLocalhostLinks": true,
     "workbench.externalUriOpeners": [

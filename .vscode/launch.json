@@ -2,17 +2,59 @@
     "version": "0.2.0",
     "configurations": [
         {
-            "name": "Python: Attach via Port",
+            "name": "Python: Debug Current Test File (Pytest)",
+            "type": "debugpy",
+            "request": "launch",
+            "module": "pytest",
+            "args": [
+                "-o",
+                "addopts=",
+                "-v",
+                "-s",
+                "--maxfail=1",
+                "${file}"
+            ],
+            "cwd": "${workspaceFolder}",
+            "console": "integratedTerminal",
+            "justMyCode": false,
+            "env": {
+                "PYTHONPATH": "${workspaceFolder}:${workspaceFolder}/tools"
+            }
+        },
+        {
+            "name": "Python: Debug Test (-k Filter)",
+            "type": "debugpy",
+            "request": "launch",
+            "module": "pytest",
+            "args": [
+                "-o",
+                "addopts=",
+                "-v",
+                "-s",
+                "--maxfail=1",
+                "-k",
+                "${input:pytestKeyword}"
+            ],
+            "cwd": "${workspaceFolder}",
+            "console": "integratedTerminal",
+            "justMyCode": false,
+            "env": {
+                "PYTHONPATH": "${workspaceFolder}:${workspaceFolder}/tools"
+            }
+        },
+        {
+            "name": "Python: Attach via Port (5678)",
             "type": "debugpy",
             "request": "attach",
             "connect": {
-                "host": "localhost",
+                "host": "127.0.0.1",
                 "port": 5678
             },
+            "justMyCode": false,
             "pathMappings": [
                 {
-                    "localRoot": "${workspaceFolder}/src",
-                    "remoteRoot": "."
+                    "localRoot": "${workspaceFolder}",
+                    "remoteRoot": "${workspaceFolder}"
                 }
             ]
         },
@@ -23,24 +65,33 @@
             "processId": "${command:pickProcess}"
         },
         {
-            "name": "Python: Debug Unit Tests",
-            "type": "debugpy",
+            "name": "JS: Debug Current Test File (node --test)",
+            "type": "pwa-node",
             "request": "launch",
-            "module": "pytest",
+            "runtimeExecutable": "node",
             "args": [
+                "--test",
                 "${file}"
             ],
+            "cwd": "${workspaceFolder}",
             "console": "integratedTerminal",
-            "env": {
-                "PYTHONPATH": "${workspaceFolder}/src"
-            },
-            "justMyCode": true
+            "skipFiles": [
+                "<node_internals>/**"
+            ]
         },
         {
             "name": "View Code Review (Integrated Browser)",
             "type": "editor-browser",
             "request": "launch",
             "url": "http://127.0.0.1:8765/"
+        }
+    ],
+    "inputs": [
+        {
+            "id": "pytestKeyword",
+            "type": "promptString",
+            "description": "Pytest -k test name/keyword expression",
+            "default": ""
         }
     ]
 }
