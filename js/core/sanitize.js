@@ -19,6 +19,8 @@ const RESERVED_IDENTIFIERS = new Set([
   "undefined",
   "workspace",
   "nobody",
+  "shub",
+  "xerxes",
 ]);
 
 const DEFAULT_REDACTED_NAME = "User";

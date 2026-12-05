@@ -35,7 +35,14 @@ from model.bug_report import (
     ReviewTaskModel,
     ReviewTaskStatus,
 )
-from model.code_review import CommentModel, CommentStatus, ReviewSessionModel, ReviewSeverity, ReviewStatus
+from model.code_review import (
+    CommentModel,
+    CommentStatus,
+    ReviewSessionModel,
+    ReviewSeverity,
+    ReviewStatus,
+    SuppressScope,
+)
 from model.vcs import (
     BranchInfoModel,
     CommitBugTagModel,
@@ -289,6 +296,10 @@ class DashboardRequestHandler(BaseHTTPRequestHandler):
                 )
             case "/api/sync_status":
                 self._send_json({"initial_sync_done": self.server.initial_sync_done})
+            case "/api/review/merge_check":
+                rev_param = query.get("revisions", [""])[0]
+                revs = [r.strip() for r in rev_param.split(",") if r.strip()] if rev_param else None
+                self._send_json(self.server.review_server.check_merge_readiness(revisions=revs))
             case _:
                 self.send_error(404, "Endpoint not found")
 
@@ -470,6 +481,25 @@ class DashboardRequestHandler(BaseHTTPRequestHandler):
                 except (RuntimeError, ValueError) as e:
                     self._send_json({"error": str(e)}, status=400)
             case "/api/pr/create" | "/api/pr/submit":
+                if not bool(data.get("force", False)):
+                    commits_req = data.get("commits") if isinstance(data.get("commits"), list) else None
+                    try:
+                        merge_res = self.server.review_server.check_merge_readiness(revisions=commits_req)
+                    except (OSError, RuntimeError, ValueError) as exc:
+                        self._send_json({"error": f"Bot merge check failed: {exc}"}, status=400)
+                        return
+                    if not merge_res.get("merge_ready", True):
+                        self._send_json(
+                            {
+                                "error": (
+                                    f"Merge check blocked by {merge_res.get('blocking_count', 0)} open MUST_FIX "
+                                    "review finding(s). Open Code Review to Accept/Reject/Suppress before submitting PRs."
+                                ),
+                                "blocking_comments": merge_res.get("blocking_comments", []),
+                            },
+                            status=400,
+                        )
+                        return
                 try:
                     res = self.server.git_engine.submit_prs()
                     self._send_json(
@@ -517,6 +547,15 @@ class DashboardRequestHandler(BaseHTTPRequestHandler):
                 self._handle_edit_comment(data)
             case "/api/comment/status" | "/api/review/comment/status":
                 self._handle_update_comment_status(data)
+            case "/api/comment/apply_patch" | "/api/review/comment/apply_patch":
+                self._handle_apply_comment_patch(data)
+            case "/api/comment/suppress" | "/api/review/comment/suppress":
+                self._handle_suppress_comment(data)
+            case "/api/review/bot_run" | "/api/bot_run":
+                self._handle_bot_run(data)
+            case "/api/review/merge_check":
+                revs = data.get("revisions") if isinstance(data, dict) else None
+                self._send_json(self.server.review_server.check_merge_readiness(revisions=revs))
             case "/api/file_status":
                 self._handle_update_file_status(data)
             case "/api/verdict":
@@ -894,6 +933,59 @@ class DashboardRequestHandler(BaseHTTPRequestHandler):
             self._send_json({"status": "ok", "original_commit": orig_commit, "new_commit": new_commit})
         else:
             self._send_json({"error": "Missing commit hashes"}, status=400)
+
+    def _handle_bot_run(self, data: Dict[str, Any]) -> None:
+        """Run `SHUB` / `XERXES` offline diff compliance check via `review_server`."""
+        commit = str(data.get("commit", "working")).strip() or "working"
+        file_raw = str(data.get("file_path", "") or data.get("file", "")).strip()
+        file_path = file_raw if file_raw else None
+        try:
+            res = self.server.review_server.run_bot_review(commit=commit, file_path=file_path)
+        except (OSError, RuntimeError, ValueError) as exc:
+            self._send_json({"status": "error", "error": str(exc)}, status=400)
+            return
+        self._send_json(res)
+
+    def _handle_apply_comment_patch(self, data: Dict[str, Any]) -> None:
+        """Apply one or more bot-suggested patches via `review_server`."""
+        ids_raw = data.get("ids")
+        single_id = str(data.get("id", "")).strip()
+        comment_ids = [str(x).strip() for x in ids_raw if str(x).strip()] if isinstance(ids_raw, list) else []
+        if single_id and single_id not in comment_ids:
+            comment_ids.append(single_id)
+        if not comment_ids:
+            self._send_json({"status": "error", "error": "Missing comment id(s)"}, status=400)
+            return
+        amend = bool(data.get("amend", False))
+        try:
+            res = self.server.review_server.apply_comment_patches(comment_ids=comment_ids, amend=amend)
+        except (OSError, RuntimeError, ValueError) as exc:
+            self._send_json({"status": "error", "error": str(exc)}, status=400)
+            return
+        self._send_json(res)
+
+    def _handle_suppress_comment(self, data: Dict[str, Any]) -> None:
+        """Insert a `LINE`, `FILE`, or `DOC_RULE` suppression directive via `review_server`."""
+        cid = str(data.get("id", "")).strip()
+        scope_raw = str(data.get("scope", "LINE")).strip().upper()
+        reason = str(data.get("reason", "") or data.get("notes", "")).strip()
+        if not cid:
+            self._send_json({"status": "error", "error": "Missing comment id"}, status=400)
+            return
+        matched_scope: Optional[SuppressScope] = None
+        for cand in SuppressScope:
+            if cand.value == scope_raw:
+                matched_scope = cand
+                break
+        if matched_scope is None:
+            self._send_json({"status": "error", "error": f"Invalid suppress scope: {scope_raw}"}, status=400)
+            return
+        try:
+            res = self.server.review_server.suppress_comment(comment_id=cid, scope=matched_scope, reason=reason)
+        except (OSError, ValueError) as exc:
+            self._send_json({"status": "error", "error": str(exc)}, status=400)
+            return
+        self._send_json(res)
 
     def _handle_save_bug(self, data: Dict[str, Any]) -> None:
         """Save or update a bug report."""

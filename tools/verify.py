@@ -19,6 +19,7 @@ import sys
 import time
 from typing import Dict, List, Optional, Sequence, Tuple
 
+CONDA_ENV_NAME: str = "cq"
 TARGET_NOFILE_LIMIT: int = 65536
 MAX_PARALLEL_WORKERS: int = 4
 
@@ -38,6 +39,7 @@ Options:
                      Run fast static & JS checks (steps 1-5) and skip pytest
   --slow             Include @pytest.mark.slow 3D CAD & physics simulation tests
   --smoke            Also run integration smoke tests (python tools/smoke.py)
+  --skip-bot-review  Skip offline SHUB LLM diff compliance check
   -h, --help         Show this help message and exit
 
 Any additional arguments are forwarded directly to pytest (e.g. -k test_pcb)."""
@@ -56,6 +58,42 @@ def raise_nofile_limit() -> None:
             resource.setrlimit(resource.RLIMIT_NOFILE, (desired, hard))
     except (OSError, ValueError):
         pass
+
+
+def resolve_conda_python(env: Dict[str, str]) -> str:
+    """Resolve `cq` conda Python interpreter and prepend its `bin/` directory onto `env['PATH']`."""
+    candidates: List[Path] = []
+    active_prefix = env.get("CONDA_PREFIX", "").strip()
+    if active_prefix:
+        ap = Path(active_prefix)
+        if ap.name == CONDA_ENV_NAME or env.get("CONDA_DEFAULT_ENV") == CONDA_ENV_NAME:
+            candidates.append(ap)
+        elif (ap / "envs" / CONDA_ENV_NAME).is_dir():
+            candidates.append(ap / "envs" / CONDA_ENV_NAME)
+
+    home = Path.home()
+    candidates.extend(
+        [
+            home / "miniforge3" / "envs" / CONDA_ENV_NAME,
+            home / "mambaforge" / "envs" / CONDA_ENV_NAME,
+            home / "miniconda3" / "envs" / CONDA_ENV_NAME,
+            home / "anaconda3" / "envs" / CONDA_ENV_NAME,
+            Path("/workspace/miniforge3/envs") / CONDA_ENV_NAME,
+        ]
+    )
+    if active_prefix:
+        candidates.append(Path(active_prefix))
+
+    for prefix in candidates:
+        py_bin = prefix / "bin" / "python"
+        if py_bin.is_file():
+            bin_dir = str(prefix / "bin")
+            cur_path = env.get("PATH", "")
+            path_parts = [p for p in cur_path.split(os.pathsep) if p and p != bin_dir]
+            env["PATH"] = os.pathsep.join([bin_dir, *path_parts])
+            env["CONDA_PREFIX"] = str(prefix)
+            return str(py_bin)
+    return sys.executable
 
 
 def build_verification_env() -> Dict[str, str]:
@@ -79,12 +117,13 @@ def run_step(cmd: Sequence[str], *, cwd: Path, env: Dict[str, str]) -> None:
         sys.exit(proc.returncode)
 
 
-def parse_cli_args(argv: Sequence[str]) -> Tuple[bool, bool, bool, bool, List[str]]:
+def parse_cli_args(argv: Sequence[str]) -> Tuple[bool, bool, bool, bool, bool, List[str]]:
     """Parse `./tools/verify.py` flags and collect passthrough `pytest` arguments."""
     fix_mode = False
     quick_mode = False
     run_slow = False
     run_smoke = False
+    skip_bot_review = False
     pytest_args: List[str] = []
 
     idx = 0
@@ -99,6 +138,8 @@ def parse_cli_args(argv: Sequence[str]) -> Tuple[bool, bool, bool, bool, List[st
             run_slow = True
         elif tok == "--smoke":
             run_smoke = True
+        elif tok == "--skip-bot-review":
+            skip_bot_review = True
         elif tok in ("-h", "--help"):
             print(USAGE_TEXT)
             sys.exit(0)
@@ -109,21 +150,22 @@ def parse_cli_args(argv: Sequence[str]) -> Tuple[bool, bool, bool, bool, List[st
             pytest_args.append(tok)
         idx += 1
 
-    return fix_mode, quick_mode, run_slow, run_smoke, pytest_args
+    return fix_mode, quick_mode, run_slow, run_smoke, skip_bot_review, pytest_args
 
 
 def main(argv: Optional[Sequence[str]] = None) -> int:
     """Execute hardware repository pre-commit verification pipeline."""
     raw_argv = list(sys.argv[1:] if argv is None else argv)
-    fix_mode, quick_mode, run_slow, run_smoke, pytest_args = parse_cli_args(raw_argv)
+    fix_mode, quick_mode, run_slow, run_smoke, skip_bot_review, pytest_args = parse_cli_args(raw_argv)
 
     start_time = time.monotonic()
     repo_root = Path(__file__).resolve().parent.parent
     raise_nofile_limit()
     env = build_verification_env()
-    python_exe = sys.executable
+    python_exe = resolve_conda_python(env)
 
-    total_steps = 5 + (0 if quick_mode else 1) + (1 if run_smoke else 0)
+    run_bot = not quick_mode and not skip_bot_review
+    total_steps = 5 + (0 if quick_mode else 1) + (1 if run_bot else 0) + (1 if run_smoke else 0)
     step = 1
 
     print(f"🔍 [{step}/{total_steps}] Checking Python compilation syntax...")
@@ -174,6 +216,11 @@ def main(argv: Optional[Sequence[str]] = None) -> int:
             print(f"🧪 [{step}/{total_steps}] Running fast Python test suite (excluding slow CAD/physics)...")
         final_pytest_args.extend(pytest_args)
         run_step(final_pytest_args, cwd=repo_root, env=env)
+        step += 1
+
+    if run_bot:
+        print(f"🤖 [{step}/{total_steps}] Running SHUB offline compliance diff review...")
+        run_step([python_exe, "tools/bot_review.py", "--verify-hook"], cwd=repo_root, env=env)
         step += 1
 
     if run_smoke:

@@ -1,3 +1,4 @@
+<!-- bot-review: ignore-doc reason="Operational Vast.ai cloud runner protocol reference" -->
 # Remote Cloud Runner & Vast.ai Architecture
 
 ## Architectural Purpose

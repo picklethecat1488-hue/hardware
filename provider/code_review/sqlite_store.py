@@ -1,7 +1,8 @@
 """SQLite backing store for code review database.
 
 Provides robust, concurrent, atomic persistence for code review sessions,
-file review statuses, inline comments, and review findings using SQLite.
+file review statuses, inline comments, bot patch metadata, and review findings
+using SQLite.
 """
 
 import contextlib
@@ -9,10 +10,11 @@ from datetime import datetime, timezone
 import json
 from pathlib import Path
 import sqlite3
-from typing import Dict, Generator, List, Optional
+from typing import Dict, Generator, List, Optional, Set, Tuple
 import uuid as uuid_pkg
 
 from model.code_review import (
+    NON_OPEN_COMMENT_STATUSES,
     CommentModel,
     CommentStatus,
     CommitUpdateModel,
@@ -23,6 +25,26 @@ from model.code_review import (
     ReviewStatus,
 )
 from provider.sanitizer import elide_personal_info
+
+DEFAULT_REPO_NAME: str = "hardware"
+
+REQUIRED_COMMENT_COLUMNS: Tuple[str, ...] = (
+    "uuid",
+    "commit_hash",
+    "status",
+    "resolution_notes",
+    "suggested_patch",
+    "rule_id",
+    "doc_path",
+    "bot_fingerprint",
+    "is_bot",
+)
+
+COMMENT_SELECT_SQL: str = (
+    "id, uuid, commit_hash, file_path, start_line, end_line, severity, status, body, author, "
+    "code_snippet, suggested_patch, rule_id, doc_path, bot_fingerprint, is_bot, "
+    "created_at, resolved, resolution_notes"
+)
 
 
 class SQLiteReviewStore:
@@ -60,8 +82,8 @@ class SQLiteReviewStore:
             self._init_schema_with_conn(conn)
             return
         cursor = conn.execute("PRAGMA table_info(comments)")
-        cols = [row["name"] for row in cursor.fetchall()]
-        if "uuid" not in cols or "commit_hash" not in cols or "status" not in cols or "resolution_notes" not in cols:
+        cols = {row["name"] for row in cursor.fetchall()}
+        if not all(req in cols for req in REQUIRED_COMMENT_COLUMNS):
             self._init_schema_with_conn(conn)
 
     def _init_schema(self) -> None:
@@ -70,7 +92,7 @@ class SQLiteReviewStore:
             pass
 
     def _init_schema_with_conn(self, conn: sqlite3.Connection) -> None:
-        """Execute table creation and migrations on connection."""
+        """Execute table creation and idempotent column migrations on connection."""
         conn.executescript(
             """
             CREATE TABLE IF NOT EXISTS metadata (
@@ -96,6 +118,11 @@ class SQLiteReviewStore:
                 body TEXT NOT NULL,
                 author TEXT NOT NULL DEFAULT 'Reviewer',
                 code_snippet TEXT NOT NULL DEFAULT '',
+                suggested_patch TEXT NOT NULL DEFAULT '',
+                rule_id TEXT NOT NULL DEFAULT '',
+                doc_path TEXT NOT NULL DEFAULT '',
+                bot_fingerprint TEXT NOT NULL DEFAULT '',
+                is_bot INTEGER NOT NULL DEFAULT 0,
                 created_at TEXT NOT NULL DEFAULT '',
                 resolved INTEGER NOT NULL DEFAULT 0,
                 resolution_notes TEXT NOT NULL DEFAULT ''
@@ -117,9 +144,8 @@ class SQLiteReviewStore:
             CREATE INDEX IF NOT EXISTS idx_commit_updates_session ON commit_updates(session_uuid);
             """
         )
-        # Ensure uuid, commit_hash, status, and resolution_notes columns exist on preexisting comments table
         cursor = conn.execute("PRAGMA table_info(comments)")
-        cols = [row["name"] for row in cursor.fetchall()]
+        cols = {row["name"] for row in cursor.fetchall()}
         if "uuid" not in cols:
             conn.execute("ALTER TABLE comments ADD COLUMN uuid TEXT")
         if "commit_hash" not in cols:
@@ -129,13 +155,22 @@ class SQLiteReviewStore:
             conn.execute("UPDATE comments SET status = 'RESOLVED' WHERE resolved = 1 AND status = 'OPEN'")
         if "resolution_notes" not in cols:
             conn.execute("ALTER TABLE comments ADD COLUMN resolution_notes TEXT NOT NULL DEFAULT ''")
+        if "suggested_patch" not in cols:
+            conn.execute("ALTER TABLE comments ADD COLUMN suggested_patch TEXT NOT NULL DEFAULT ''")
+        if "rule_id" not in cols:
+            conn.execute("ALTER TABLE comments ADD COLUMN rule_id TEXT NOT NULL DEFAULT ''")
+        if "doc_path" not in cols:
+            conn.execute("ALTER TABLE comments ADD COLUMN doc_path TEXT NOT NULL DEFAULT ''")
+        if "bot_fingerprint" not in cols:
+            conn.execute("ALTER TABLE comments ADD COLUMN bot_fingerprint TEXT NOT NULL DEFAULT ''")
+        if "is_bot" not in cols:
+            conn.execute("ALTER TABLE comments ADD COLUMN is_bot INTEGER NOT NULL DEFAULT 0")
 
         conn.execute(
             "UPDATE comments SET status = CASE WHEN resolved = 1 THEN 'RESOLVED' ELSE 'OPEN' END "
             "WHERE status IS NULL OR status = ''"
         )
 
-        # Backfill missing UUIDs on comments
         null_uuid_rows = conn.execute("SELECT id FROM comments WHERE uuid IS NULL OR uuid = ''").fetchall()
         for r in null_uuid_rows:
             conn.execute("UPDATE comments SET uuid = ? WHERE id = ?", (str(uuid_pkg.uuid4()), r["id"]))
@@ -143,33 +178,44 @@ class SQLiteReviewStore:
         conn.execute("CREATE UNIQUE INDEX IF NOT EXISTS idx_comments_uuid ON comments(uuid)")
         conn.execute("CREATE INDEX IF NOT EXISTS idx_comments_commit ON comments(commit_hash)")
         conn.execute("CREATE INDEX IF NOT EXISTS idx_comments_status ON comments(status)")
+        conn.execute("CREATE INDEX IF NOT EXISTS idx_comments_bot_fingerprint ON comments(bot_fingerprint)")
 
     @staticmethod
-    def _row_to_comment(row: sqlite3.Row) -> CommentModel:
-        """Hydrate a CommentModel from a SQLite row."""
-        row_keys = row.keys()
-        sev_str = row["severity"]
-        try:
-            sev = ReviewSeverity(sev_str)
-        except ValueError:
-            sev = ReviewSeverity.MUST_FIX
+    def _parse_severity(sev_str: str) -> ReviewSeverity:
+        """Resolve `ReviewSeverity` enum value without exception fallbacks."""
+        for candidate in ReviewSeverity:
+            if candidate.value == sev_str:
+                return candidate
+        return ReviewSeverity.MUST_FIX
 
+    @staticmethod
+    def _parse_comment_status(raw_status: str, is_resolved: bool) -> CommentStatus:
+        """Resolve `CommentStatus` enum value without exception fallbacks."""
+        for candidate in CommentStatus:
+            if candidate.value == raw_status:
+                if is_resolved and candidate == CommentStatus.OPEN:
+                    return CommentStatus.RESOLVED
+                return candidate
+        return CommentStatus.RESOLVED if is_resolved else CommentStatus.OPEN
+
+    @classmethod
+    def _row_to_comment(cls, row: sqlite3.Row) -> CommentModel:
+        """Hydrate a CommentModel from a SQLite row."""
+        row_keys = set(row.keys())
+        sev = cls._parse_severity(row["severity"])
         is_resolved = bool(row["resolved"])
         raw_status = row["status"] if ("status" in row_keys and row["status"]) else ""
-        try:
-            status = (
-                CommentStatus(raw_status)
-                if raw_status
-                else (CommentStatus.RESOLVED if is_resolved else CommentStatus.OPEN)
-            )
-        except ValueError:
-            status = CommentStatus.RESOLVED if is_resolved else CommentStatus.OPEN
-        if is_resolved and status == CommentStatus.OPEN:
-            status = CommentStatus.RESOLVED
+        status = cls._parse_comment_status(raw_status, is_resolved)
 
         c_uuid = row["uuid"] if ("uuid" in row_keys and row["uuid"]) else str(uuid_pkg.uuid4())
         c_commit = row["commit_hash"] if ("commit_hash" in row_keys and row["commit_hash"]) else ""
         notes = row["resolution_notes"] if ("resolution_notes" in row_keys and row["resolution_notes"]) else ""
+        patch = row["suggested_patch"] if ("suggested_patch" in row_keys and row["suggested_patch"]) else ""
+        rule_id = row["rule_id"] if ("rule_id" in row_keys and row["rule_id"]) else ""
+        doc_path = row["doc_path"] if ("doc_path" in row_keys and row["doc_path"]) else ""
+        bot_fp = row["bot_fingerprint"] if ("bot_fingerprint" in row_keys and row["bot_fingerprint"]) else ""
+        is_bot_flag = bool(row["is_bot"]) if "is_bot" in row_keys else False
+
         return CommentModel(
             id=row["id"],
             uuid=c_uuid,
@@ -181,8 +227,13 @@ class SQLiteReviewStore:
             body=row["body"],
             author=row["author"] or "Reviewer",
             code_snippet=row["code_snippet"] or "",
+            suggested_patch=patch,
+            rule_id=rule_id,
+            doc_path=doc_path,
+            bot_fingerprint=bot_fp,
+            is_bot=is_bot_flag,
             created_at=row["created_at"] or "",
-            resolved=status in (CommentStatus.RESOLVED, CommentStatus.CLOSED),
+            resolved=status in NON_OPEN_COMMENT_STATUSES,
             resolution_notes=notes,
             commit=c_commit,
         )
@@ -194,7 +245,6 @@ class SQLiteReviewStore:
             ReviewSessionModel if records exist, otherwise None.
         """
         with self._get_connection() as conn:
-            # Check if metadata exists
             meta_rows = conn.execute("SELECT key, value FROM metadata").fetchall()
             if not meta_rows:
                 return None
@@ -207,22 +257,26 @@ class SQLiteReviewStore:
             update_action = meta.get("update_action")
             summary = meta.get("summary", "")
             verdict_str = meta.get("verdict", ReviewStatus.IN_REVIEW.value)
-            try:
-                verdict = ReviewStatus(verdict_str)
-            except ValueError:
-                verdict = ReviewStatus.IN_REVIEW
+            verdict = ReviewStatus.IN_REVIEW
+            for v_cand in ReviewStatus:
+                if v_cand.value == verdict_str:
+                    verdict = v_cand
+                    break
 
-            repo_name = meta.get("repo_name", "hardware")
+            repo_name = meta.get("repo_name", DEFAULT_REPO_NAME)
             revs_raw = meta.get("revisions", "[]")
-            try:
-                revisions = json.loads(revs_raw) if revs_raw else []
-            except (json.JSONDecodeError, TypeError):
-                revisions = []
+            revisions: List[str] = []
+            if revs_raw:
+                try:
+                    parsed_revs = json.loads(revs_raw)
+                    if isinstance(parsed_revs, list):
+                        revisions = [str(item) for item in parsed_revs]
+                except json.JSONDecodeError:
+                    revisions = []
 
             created_at = meta.get("created_at", "")
             updated_at = meta.get("updated_at", "")
 
-            # Load commit updates
             update_rows = conn.execute(
                 "SELECT id, session_uuid, original_commit, current_commit, action, notes, timestamp "
                 "FROM commit_updates ORDER BY timestamp ASC"
@@ -240,26 +294,21 @@ class SQLiteReviewStore:
                 for ur in update_rows
             ]
 
-            # Load file states
             file_rows = conn.execute("SELECT path, status, notes FROM files ORDER BY path ASC").fetchall()
             files: Dict[str, FileStateModel] = {}
             for row in file_rows:
-                stat_str = row["status"]
-                try:
-                    f_stat = FileReviewStatus(stat_str)
-                except ValueError:
-                    f_stat = FileReviewStatus.PENDING
+                f_stat = FileReviewStatus.PENDING
+                for stat_cand in FileReviewStatus:
+                    if stat_cand.value == row["status"]:
+                        f_stat = stat_cand
+                        break
                 files[row["path"]] = FileStateModel(
                     path=row["path"],
                     status=f_stat,
                     notes=row["notes"] or "",
                 )
 
-            # Load comments
-            comment_rows = conn.execute(
-                "SELECT id, uuid, commit_hash, file_path, start_line, end_line, severity, status, body, author, "
-                "code_snippet, created_at, resolved, resolution_notes FROM comments ORDER BY created_at ASC"
-            ).fetchall()
+            comment_rows = conn.execute(f"SELECT {COMMENT_SELECT_SQL} FROM comments ORDER BY created_at ASC").fetchall()
             comments: List[CommentModel] = [self._row_to_comment(row) for row in comment_rows]
 
             return ReviewSessionModel(
@@ -286,7 +335,6 @@ class SQLiteReviewStore:
             session: The review session model to store.
         """
         with self._get_connection() as conn:
-            # 1. Update metadata
             revs_json = json.dumps(session.revisions)
             meta_entries = [
                 ("title", session.title),
@@ -307,7 +355,6 @@ class SQLiteReviewStore:
                     (key, val),
                 )
 
-            # 2. Sync commit updates
             for upd in session.commit_history:
                 conn.execute(
                     """
@@ -331,7 +378,6 @@ class SQLiteReviewStore:
                     ),
                 )
 
-            # 3. Sync files
             current_paths = set(session.files.keys())
             if current_paths:
                 placeholders = ",".join("?" for _ in current_paths)
@@ -346,7 +392,6 @@ class SQLiteReviewStore:
                     (f_state.path, f_state.status.value, f_state.notes),
                 )
 
-            # 4. Sync comments: scope deletion to session's revisions or commit to avoid deleting other commits' comments (BUG-236)
             current_cids = {c.id for c in session.comments}
             scope_commits = list(session.revisions) if session.revisions else []
             if session.commit_hash and session.commit_hash not in scope_commits:
@@ -389,13 +434,15 @@ class SQLiteReviewStore:
         c_uuid = comment.uuid or str(uuid_pkg.uuid4())
         body_clean = elide_personal_info(comment.body)
         snippet_clean = elide_personal_info(comment.code_snippet)
+        patch_clean = elide_personal_info(comment.suggested_patch or "")
         notes_clean = elide_personal_info(comment.resolution_notes or "")
         if comment.resolved and comment.status == CommentStatus.OPEN:
             comment.status = CommentStatus.RESOLVED
-        elif not comment.resolved and comment.status in (CommentStatus.RESOLVED, CommentStatus.CLOSED):
+        elif not comment.resolved and comment.status in NON_OPEN_COMMENT_STATUSES:
             comment.status = CommentStatus.OPEN
-        is_resolved = 1 if comment.status in (CommentStatus.RESOLVED, CommentStatus.CLOSED) else 0
+        is_resolved = 1 if comment.status in NON_OPEN_COMMENT_STATUSES else 0
         comment.resolved = bool(is_resolved)
+        is_bot_int = 1 if comment.is_bot else 0
 
         existing = conn.execute(
             "SELECT id, uuid FROM comments WHERE uuid = ? OR id = ?",
@@ -426,6 +473,11 @@ class SQLiteReviewStore:
                     body = ?,
                     author = ?,
                     code_snippet = ?,
+                    suggested_patch = ?,
+                    rule_id = ?,
+                    doc_path = ?,
+                    bot_fingerprint = ?,
+                    is_bot = ?,
                     created_at = ?,
                     resolved = ?,
                     resolution_notes = ?
@@ -443,6 +495,11 @@ class SQLiteReviewStore:
                     body_clean,
                     comment.author,
                     snippet_clean,
+                    patch_clean,
+                    comment.rule_id or "",
+                    comment.doc_path or "",
+                    comment.bot_fingerprint or "",
+                    is_bot_int,
                     comment.created_at,
                     is_resolved,
                     notes_clean,
@@ -454,8 +511,9 @@ class SQLiteReviewStore:
                 """
                 INSERT INTO comments (
                     id, uuid, commit_hash, file_path, start_line, end_line, severity, status, body,
-                    author, code_snippet, created_at, resolved, resolution_notes
-                ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+                    author, code_snippet, suggested_patch, rule_id, doc_path, bot_fingerprint, is_bot,
+                    created_at, resolved, resolution_notes
+                ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
                 """,
                 (
                     comment.id,
@@ -469,11 +527,24 @@ class SQLiteReviewStore:
                     body_clean,
                     comment.author,
                     snippet_clean,
+                    patch_clean,
+                    comment.rule_id or "",
+                    comment.doc_path or "",
+                    comment.bot_fingerprint or "",
+                    is_bot_int,
                     comment.created_at,
                     is_resolved,
                     notes_clean,
                 ),
             )
+
+    def get_rejected_bot_fingerprints(self) -> Set[str]:
+        """Return all `bot_fingerprint` values dismissed with `REJECTED` status in SQLite."""
+        with self._get_connection() as conn:
+            rows = conn.execute(
+                "SELECT bot_fingerprint FROM comments WHERE status = 'REJECTED' AND bot_fingerprint != ''"
+            ).fetchall()
+            return {str(r["bot_fingerprint"]) for r in rows if r["bot_fingerprint"]}
 
     def delete_comment(self, comment_id: str) -> None:
         """Delete a comment by its unique ID.
@@ -599,7 +670,6 @@ class SQLiteReviewStore:
                     update.timestamp,
                 ),
             )
-            # Also update session metadata
             conn.execute(
                 "INSERT INTO metadata (key, value) VALUES ('commit_hash', ?) ON CONFLICT(key) DO UPDATE SET value=excluded.value",
                 (current_commit,),
@@ -659,8 +729,7 @@ class SQLiteReviewStore:
         """
         with self._get_connection() as conn:
             row = conn.execute(
-                "SELECT id, uuid, commit_hash, file_path, start_line, end_line, severity, status, body, author, "
-                "code_snippet, created_at, resolved, resolution_notes FROM comments WHERE uuid = ?",
+                f"SELECT {COMMENT_SELECT_SQL} FROM comments WHERE uuid = ?",
                 (comment_uuid,),
             ).fetchone()
             if not row:
@@ -678,8 +747,7 @@ class SQLiteReviewStore:
         """
         with self._get_connection() as conn:
             row = conn.execute(
-                "SELECT id, uuid, commit_hash, file_path, start_line, end_line, severity, status, body, author, "
-                "code_snippet, created_at, resolved, resolution_notes FROM comments WHERE id = ? OR uuid = ?",
+                f"SELECT {COMMENT_SELECT_SQL} FROM comments WHERE id = ? OR uuid = ?",
                 (comment_id, comment_id),
             ).fetchone()
             if not row:

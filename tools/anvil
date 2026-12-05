@@ -59,10 +59,12 @@ RSYNC_EXCLUDES: tuple[str, ...] = (
     "*.mov",
     ".anvil.env*",
     ".anvil.lock*",
+    "bot_review_cache.sqlite*",
 )
 
 REMOTE_CARGO_PATH: str = (
     'export PATH="/workspace/miniforge3/bin:$HOME/.cargo/bin:/root/.cargo/bin:/home/ubuntu/.cargo/bin:$PATH" '
+    'BOT_REVIEW_CACHE_DIR="$(if [ -d /workspace ]; then echo /workspace/.cache/forge_bot_review; else echo $HOME/.cache/forge_bot_review; fi)" '
     "&& export OPENBLAS_NUM_THREADS=1 MKL_NUM_THREADS=1 OMP_NUM_THREADS=1 "
     "NUMEXPR_NUM_THREADS=1 VECLIB_MAXIMUM_THREADS=1 PYTEST_XDIST_AUTO_NUM_WORKERS=8 "
     'XLA_FLAGS="--xla_cpu_multi_thread_eigen=false"'

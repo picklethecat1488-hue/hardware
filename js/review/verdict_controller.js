@@ -70,11 +70,13 @@ export function updateSessionMetricsUI(ctx, state, config = {}) {
 
   const showClosedCb = resolveElement(ctx, "showClosedCommentsCb");
   const showClosed = showClosedCb ? Boolean(showClosedCb.checked) : false;
+  const botOnlyCb = resolveElement(ctx, "botOnlyCommentsCb");
+  const botOnly = botOnlyCb ? Boolean(botOnlyCb.checked) : false;
   const allComments = Array.isArray(state.session.comments) ? state.session.comments : [];
   const scopedComments = state.selectedCommit
     ? allComments.filter((c) => commentMatchesCommit(c, state.selectedCommit))
     : allComments;
-  const comments = scopedComments.filter((c) => isCommentVisible(c, showClosed));
+  const comments = scopedComments.filter((c) => isCommentVisible(c, showClosed, botOnly));
   const openCount = comments.filter(
     (c) => resolveCommentStatus(c) === COMMENT_STATUS.OPEN,
   ).length;
