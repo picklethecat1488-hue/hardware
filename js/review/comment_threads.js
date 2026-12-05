@@ -1,9 +1,9 @@
 /**
- * Inline Code Review Comment Rendering, File Reference Linking, & Comment CRUD (`comment_threads.js`).
+ * Inline Code Review Comment Rendering, Bot Suggestions, Patch Application, & Suppressions (`comment_threads.js`).
  *
- * Shared 100% byte-identically across `hardware` and `firmware` Code Review workstations.
- * Zero browser globals: all DOM construction, syntax highlighting, and HTTP requests
- * flow through an explicit `RuntimeContext` (`ctx`).
+ * Shared 100% byte-identically across `hardware` (`SHUB`) and `firmware` (`XERXES`)
+ * Code Review workstations. Zero browser globals: all DOM construction, syntax
+ * highlighting, and HTTP requests flow through an explicit `RuntimeContext` (`ctx`).
  */
 
 import { bindDelegatedEvent, createEl } from "../core/dom.js";
@@ -16,6 +16,7 @@ const TRAILING_PUNCT_REGEX = /[.,;:!?)]+$/;
 const FENCED_CODE_REGEX = /```(\w*)\r?\n([\s\S]*?)```/g;
 const INLINE_CODE_REGEX = /`([^`\r\n]+)`/g;
 const CLOSED_CARD_OPACITY = "0.72";
+const BOT_AUTHOR_NAMES = Object.freeze(["SHUB", "XERXES", "BOT"]);
 
 /**
  * Canonical lifecycle statuses for Code Review comments.
@@ -24,21 +25,34 @@ export const COMMENT_STATUS = Object.freeze({
   OPEN: "OPEN",
   RESOLVED: "RESOLVED",
   CLOSED: "CLOSED",
+  REJECTED: "REJECTED",
 });
 
 /**
- * Normalize the lifecycle status of a review comment (`OPEN`, `RESOLVED`, or `CLOSED`).
+ * Canonical suppression scopes for bot review findings.
+ */
+export const SUPPRESS_SCOPE = Object.freeze({
+  LINE: "LINE",
+  FILE: "FILE",
+  DOC_RULE: "DOC_RULE",
+});
+
+/**
+ * Normalize the lifecycle status of a review comment (`OPEN`, `RESOLVED`, `CLOSED`, or `REJECTED`).
  *
  * Falls back to `comment.resolved ? "RESOLVED" : "OPEN"` when `comment.status` is absent.
  *
  * @param {object|null|undefined} comment - Review comment model.
- * @returns {string} `"OPEN"` | `"RESOLVED"` | `"CLOSED"`.
+ * @returns {string} `"OPEN"` | `"RESOLVED"` | `"CLOSED"` | `"REJECTED"`.
  */
 export function resolveCommentStatus(comment) {
   if (!comment) {
     return COMMENT_STATUS.OPEN;
   }
   const raw = String(comment.status || "").trim().toUpperCase();
+  if (raw === COMMENT_STATUS.REJECTED) {
+    return COMMENT_STATUS.REJECTED;
+  }
   if (raw === COMMENT_STATUS.CLOSED) {
     return COMMENT_STATUS.CLOSED;
   }
@@ -52,26 +66,52 @@ export function resolveCommentStatus(comment) {
 }
 
 /**
- * Determine whether `comment` should be displayed in active diff/file views.
- *
- * `OPEN` and `RESOLVED` comments are always visible; `CLOSED` comments are hidden
- * unless `showClosed` is enabled.
+ * Determine whether `comment` was authored by an automated diff-review bot (`SHUB` / `XERXES`).
  *
  * @param {object|null|undefined} comment - Review comment model.
- * @param {boolean} [showClosed] - Whether closed comments should be shown.
+ * @returns {boolean} True when the comment is a bot finding.
+ */
+export function isBotComment(comment) {
+  if (!comment || typeof comment !== "object") {
+    return false;
+  }
+  if (comment.is_bot) {
+    return true;
+  }
+  if (comment.rule_id && String(comment.rule_id).trim()) {
+    return true;
+  }
+  const upperAuthor = String(comment.author || "").trim().toUpperCase();
+  return BOT_AUTHOR_NAMES.includes(upperAuthor);
+}
+
+/**
+ * Determine whether `comment` should be displayed in active diff/file views.
+ *
+ * `OPEN` and `RESOLVED` comments are visible by default; `CLOSED` and `REJECTED`
+ * comments are hidden unless `showClosed` is enabled. When `botOnly` is enabled,
+ * only bot-authored findings are shown.
+ *
+ * @param {object|null|undefined} comment - Review comment model.
+ * @param {boolean} [showClosed] - Whether closed/rejected comments should be shown.
+ * @param {boolean} [botOnly] - Whether to restrict to bot findings only.
  * @returns {boolean} True when comment should be displayed.
  */
-export function isCommentVisible(comment, showClosed = false) {
+export function isCommentVisible(comment, showClosed = false, botOnly = false) {
+  if (botOnly && !isBotComment(comment)) {
+    return false;
+  }
   if (showClosed) {
     return true;
   }
-  return resolveCommentStatus(comment) !== COMMENT_STATUS.CLOSED;
+  const status = resolveCommentStatus(comment);
+  return status !== COMMENT_STATUS.CLOSED && status !== COMMENT_STATUS.REJECTED;
 }
 
 /**
  * Resolve badge CSS class and display label for a comment lifecycle status.
  *
- * @param {string} status - `"OPEN"` | `"RESOLVED"` | `"CLOSED"`.
+ * @param {string} status - `"OPEN"` | `"RESOLVED"` | `"CLOSED"` | `"REJECTED"`.
  * @returns {{badgeClass: string, displayLabel: string}}
  */
 export function resolveStatusBadge(status) {
@@ -81,6 +121,8 @@ export function resolveStatusBadge(status) {
       return { badgeClass: "quake-badge-green", displayLabel: "RESOLVED" };
     case COMMENT_STATUS.CLOSED:
       return { badgeClass: "quake-badge-default", displayLabel: "CLOSED" };
+    case COMMENT_STATUS.REJECTED:
+      return { badgeClass: "quake-badge-rejected", displayLabel: "REJECTED" };
     default:
       return { badgeClass: "quake-badge-amber", displayLabel: "OPEN" };
   }
@@ -223,15 +265,67 @@ export function resolveSeverityBadge(severity) {
 }
 
 /**
- * Build a `.inline-comment-card` DOM element for an inline diff comment with delegated
- * lifecycle status (`Resolve`, `Close`, `Reopen`), Edit, Delete, and `@file:line` handlers.
+ * Build a syntax-colored unified diff preview element for a comment's `suggested_patch`.
  *
  * @param {import("../core/runtime_context.js").RuntimeContext} ctx - Runtime context.
- * @param {object} comment - Review comment model (`id`, `severity`, `status`, `resolved`, `start_line`, `end_line`, `author`, `created_at`, `body`, `code_snippet`, `resolution_notes`).
+ * @param {string} patchText - Unified diff patch string.
+ * @returns {HTMLElement} `.inline-comment-patch-box` element.
+ */
+export function renderUnifiedPatchPreview(ctx, patchText) {
+  const rawLines = String(patchText || "").replace(/\r\n/g, "\n").split("\n");
+  const lineEls = [];
+  for (const line of rawLines) {
+    if (!line && lineEls.length === rawLines.length - 1) {
+      continue;
+    }
+    let lineClass = "patch-line patch-line-ctx";
+    if (line.startsWith("+++") || line.startsWith("---")) {
+      lineClass = "patch-line patch-line-header";
+    } else if (line.startsWith("@@")) {
+      lineClass = "patch-line patch-line-hunk";
+    } else if (line.startsWith("+")) {
+      lineClass = "patch-line patch-line-add";
+    } else if (line.startsWith("-")) {
+      lineClass = "patch-line patch-line-del";
+    }
+    lineEls.push(
+      createEl(ctx, "div", {
+        className: lineClass,
+        text: line,
+      }),
+    );
+  }
+  return createEl(ctx, "div", {
+    className: "inline-comment-patch-box",
+    children: [
+      createEl(ctx, "div", {
+        className: "snippet-label",
+        text: "SUGGESTED PATCH:",
+      }),
+      createEl(ctx, "div", {
+        className: "patch-lines",
+        children: lineEls,
+      }),
+    ],
+  });
+}
+
+/**
+ * Build a `.inline-comment-card` DOM element for an inline diff comment with delegated
+ * lifecycle status (`Resolve`, `Reject`, `Close`, `Reopen`), Bot Patch (`Accept Patch`,
+ * `Accept & Amend`), `🔇 Suppress` (`Line`, `File`, `Docs`), Edit, Delete, and `@file:line` handlers.
+ *
+ * @param {import("../core/runtime_context.js").RuntimeContext} ctx - Runtime context.
+ * @param {object} comment - Review comment model.
  * @param {object} [options] - Card rendering options.
  * @param {string} [options.language] - Active file language for snippet/code highlighting.
  * @param {Array<string>} [options.authorBlacklist] - Dynamic personal tokens to redact.
+ * @param {string} [options.botName] - Repository bot persona name (`"SHUB"` | `"XERXES"`).
+ * @param {string} [options.botIcon] - Bot avatar SVG asset URL.
+ * @param {boolean} [options.canAmendHead] - True when viewing `HEAD` so `Accept & Amend` is available.
  * @param {Function|null} [options.onStatusChange] - `(commentId, newStatus) => void` callback.
+ * @param {Function|null} [options.onApplyPatch] - `(commentId, amend) => void` callback.
+ * @param {Function|null} [options.onSuppress] - `(commentId, scope, reason) => void` callback.
  * @param {Function|null} [options.onEdit] - `(commentId) => void` callback.
  * @param {Function|null} [options.onDelete] - `(commentId) => void` callback.
  * @param {Function|null} [options.onGotoRef] - `(filePath, lineNo) => void` callback.
@@ -244,18 +338,55 @@ export function createInlineCommentCard(ctx, comment, options = {}) {
   const commentStatus = resolveCommentStatus(comment);
   const { badgeClass: statusBadgeClass, displayLabel: statusLabel } =
     resolveStatusBadge(commentStatus);
+  const isBot = isBotComment(comment);
+  const hasPatch = Boolean(comment.suggested_patch && String(comment.suggested_patch).trim());
 
   const startLine = Number(comment.start_line || 1);
   const endLine = Number(comment.end_line || startLine);
   const rangeText = startLine !== endLine ? `Lines L${startLine}-L${endLine}` : `Lines L${startLine}`;
 
   const safeAuthor = sanitizeAuthor(comment.author, blacklist);
+  const botPersona = String(options.botName || safeAuthor || "BOT");
   const createdRaw = String(comment.created_at || "");
   const timePart = createdRaw.length >= 19 ? ` (${createdRaw.slice(11, 19)})` : "";
   const cidStr = String(comment.id || "");
 
   const actionButtons = [];
   if (commentStatus === COMMENT_STATUS.OPEN) {
+    if (hasPatch) {
+      actionButtons.push(
+        createEl(ctx, "button", {
+          className: "quake-btn quake-btn-green",
+          style: { padding: "1px 6px", fontSize: "8px" },
+          attrs: {
+            type: "button",
+            title: "Apply suggested patch to working tree and mark RESOLVED",
+          },
+          dataset: {
+            action: "apply-comment-patch",
+            commentId: cidStr,
+          },
+          text: "✓ Accept Patch",
+        }),
+      );
+      if (options.canAmendHead) {
+        actionButtons.push(
+          createEl(ctx, "button", {
+            className: "quake-btn quake-btn-gold",
+            style: { padding: "1px 6px", fontSize: "8px" },
+            attrs: {
+              type: "button",
+              title: "Apply suggested patch, amend HEAD commit, and mark RESOLVED",
+            },
+            dataset: {
+              action: "apply-comment-patch-amend",
+              commentId: cidStr,
+            },
+            text: "✓⚡ Accept & Amend",
+          }),
+        );
+      }
+    }
     actionButtons.push(
       createEl(ctx, "button", {
         className: "quake-btn quake-btn-green",
@@ -268,7 +399,38 @@ export function createInlineCommentCard(ctx, comment, options = {}) {
         },
         text: "Resolve ✓",
       }),
+      createEl(ctx, "button", {
+        className: "quake-btn quake-btn-red",
+        style: { padding: "1px 6px", fontSize: "8px" },
+        attrs: {
+          type: "button",
+          title: "Reject finding and persist dismissal fingerprint",
+        },
+        dataset: {
+          action: "set-comment-status",
+          status: COMMENT_STATUS.REJECTED,
+          commentId: cidStr,
+        },
+        text: "✕ Reject",
+      }),
     );
+    if (isBot) {
+      actionButtons.push(
+        createEl(ctx, "button", {
+          className: "quake-btn quake-btn-purple",
+          style: { padding: "1px 6px", fontSize: "8px" },
+          attrs: {
+            type: "button",
+            title: "Insert inline line, file, or documentation rule suppression pragma",
+          },
+          dataset: {
+            action: "toggle-suppress-menu",
+            commentId: cidStr,
+          },
+          text: "🔇 Suppress ▾",
+        }),
+      );
+    }
   } else if (commentStatus === COMMENT_STATUS.RESOLVED) {
     actionButtons.push(
       createEl(ctx, "button", {
@@ -299,7 +461,7 @@ export function createInlineCommentCard(ctx, comment, options = {}) {
       createEl(ctx, "button", {
         className: "quake-btn quake-btn-default",
         style: { padding: "1px 6px", fontSize: "8px" },
-        attrs: { type: "button", title: "Reopen closed comment to OPEN" },
+        attrs: { type: "button", title: "Reopen closed/rejected comment to OPEN" },
         dataset: {
           action: "set-comment-status",
           status: COMMENT_STATUS.OPEN,
@@ -327,40 +489,156 @@ export function createInlineCommentCard(ctx, comment, options = {}) {
     }),
   );
 
+  const leftBadges = [
+    createEl(ctx, "span", {
+      className: `quake-badge ${badgeClass}`,
+      text: `[${displayLabel}]`,
+    }),
+    createEl(ctx, "span", {
+      className: `quake-badge ${statusBadgeClass}`,
+      dataset: { commentStatus },
+      text: `[${statusLabel}]`,
+    }),
+  ];
+
+  if (isBot) {
+    const botBadgeChildren = [];
+    if (options.botIcon) {
+      botBadgeChildren.push(
+        createEl(ctx, "img", {
+          className: "bot-avatar-icon",
+          attrs: { src: String(options.botIcon), alt: "", width: "12", height: "12" },
+        }),
+      );
+    }
+    botBadgeChildren.push(
+      createEl(ctx, "span", {
+        text: `[${safeAuthor !== "User" ? safeAuthor : botPersona}]`,
+      }),
+    );
+    leftBadges.push(
+      createEl(ctx, "span", {
+        className: "quake-badge quake-badge-bot",
+        children: botBadgeChildren,
+      }),
+    );
+  }
+
+  if (comment.rule_id && String(comment.rule_id).trim()) {
+    const ruleStr = String(comment.rule_id).trim();
+    const docPath = comment.doc_path ? String(comment.doc_path).trim() : "";
+    if (docPath) {
+      leftBadges.push(
+        createEl(ctx, "span", {
+          className: "quake-badge quake-badge-cyan quake-file-ref",
+          attrs: { title: `Inspect rule ${ruleStr} in @${docPath}` },
+          dataset: { action: "goto-ref", file: docPath },
+          text: `[RULE: ${ruleStr}]`,
+        }),
+      );
+    } else {
+      leftBadges.push(
+        createEl(ctx, "span", {
+          className: "quake-badge quake-badge-cyan",
+          text: `[RULE: ${ruleStr}]`,
+        }),
+      );
+    }
+  }
+
+  leftBadges.push(
+    createEl(ctx, "span", {
+      style: { fontSize: "9px", color: "var(--quake-gold)", fontWeight: "700" },
+      text: rangeText,
+    }),
+    createEl(ctx, "span", {
+      className: "inline-comment-author",
+      style: { fontSize: "8px", color: "var(--quake-text-dim)" },
+      text: `by ${safeAuthor}${timePart}`,
+    }),
+  );
+
   const children = [
     createEl(ctx, "div", {
       className: "inline-comment-header",
       children: [
         createEl(ctx, "div", {
-          style: { display: "flex", alignItems: "center", gap: "8px" },
-          children: [
-            createEl(ctx, "span", {
-              className: `quake-badge ${badgeClass}`,
-              text: `[${displayLabel}]`,
-            }),
-            createEl(ctx, "span", {
-              className: `quake-badge ${statusBadgeClass}`,
-              dataset: { commentStatus },
-              text: `[${statusLabel}]`,
-            }),
-            createEl(ctx, "span", {
-              style: { fontSize: "9px", color: "var(--quake-gold)", fontWeight: "700" },
-              text: rangeText,
-            }),
-            createEl(ctx, "span", {
-              className: "inline-comment-author",
-              style: { fontSize: "8px", color: "var(--quake-text-dim)" },
-              text: `by ${safeAuthor}${timePart}`,
-            }),
-          ],
+          style: { display: "flex", alignItems: "center", gap: "6px", flexWrap: "wrap" },
+          children: leftBadges,
         }),
         createEl(ctx, "div", {
-          style: { display: "flex", alignItems: "center", gap: "4px" },
+          style: { display: "flex", alignItems: "center", gap: "4px", flexWrap: "wrap" },
           children: actionButtons,
         }),
       ],
     }),
   ];
+
+  let suppressBarEl = null;
+  let suppressReasonInput = null;
+  if (isBot && commentStatus === COMMENT_STATUS.OPEN) {
+    suppressReasonInput = createEl(ctx, "input", {
+      className: "quake-input suppress-reason-input",
+      attrs: {
+        type: "text",
+        placeholder: "Optional suppression reason...",
+      },
+    });
+    suppressBarEl = createEl(ctx, "div", {
+      className: "inline-suppress-bar",
+      style: { display: "none" },
+      children: [
+        createEl(ctx, "span", {
+          className: "suppress-bar-label",
+          text: "SUPPRESS PRAGMA:",
+        }),
+        suppressReasonInput,
+        createEl(ctx, "button", {
+          className: "quake-btn quake-btn-default",
+          style: { padding: "1px 6px", fontSize: "8px" },
+          attrs: {
+            type: "button",
+            title: "Insert inline bot-review: ignore[RULE_ID] on target line",
+          },
+          dataset: {
+            action: "confirm-suppress",
+            scope: SUPPRESS_SCOPE.LINE,
+            commentId: cidStr,
+          },
+          text: "Suppress Line",
+        }),
+        createEl(ctx, "button", {
+          className: "quake-btn quake-btn-default",
+          style: { padding: "1px 6px", fontSize: "8px" },
+          attrs: {
+            type: "button",
+            title: "Insert file-level bot-review: ignore-file[RULE_ID] at top of file",
+          },
+          dataset: {
+            action: "confirm-suppress",
+            scope: SUPPRESS_SCOPE.FILE,
+            commentId: cidStr,
+          },
+          text: "Suppress File",
+        }),
+        createEl(ctx, "button", {
+          className: "quake-btn quake-btn-purple",
+          style: { padding: "1px 6px", fontSize: "8px" },
+          attrs: {
+            type: "button",
+            title: "Add <!-- bot-review: disable --> to the rule section in Markdown docs",
+          },
+          dataset: {
+            action: "confirm-suppress",
+            scope: SUPPRESS_SCOPE.DOC_RULE,
+            commentId: cidStr,
+          },
+          text: "Suppress in Docs",
+        }),
+      ],
+    });
+    children.push(suppressBarEl);
+  }
 
   if (comment.code_snippet) {
     const highlightedSnippet = highlightCodeBlock(ctx, String(comment.code_snippet), language);
@@ -381,7 +659,15 @@ export function createInlineCommentCard(ctx, comment, options = {}) {
   bodyEl.innerHTML = renderCommentBody(ctx, String(comment.body || ""), language);
   children.push(bodyEl);
 
+  if (hasPatch) {
+    children.push(renderUnifiedPatchPreview(ctx, String(comment.suggested_patch)));
+  }
+
   if (comment.resolution_notes && String(comment.resolution_notes).trim()) {
+    const notesColor =
+      commentStatus === COMMENT_STATUS.REJECTED ? "var(--quake-red)" : "var(--quake-green)";
+    const notesPrefix =
+      commentStatus === COMMENT_STATUS.REJECTED ? "Rejected:" : "Resolution:";
     const notesEl = createEl(ctx, "div", {
       className: "inline-comment-resolution",
       style: {
@@ -389,10 +675,10 @@ export function createInlineCommentCard(ctx, comment, options = {}) {
         paddingTop: "4px",
         borderTop: "1px dashed var(--quake-border)",
         fontSize: "9px",
-        color: "var(--quake-green)",
+        color: notesColor,
       },
     });
-    notesEl.innerHTML = `<strong>Resolution:</strong> ${renderCommentBody(
+    notesEl.innerHTML = `<strong>${notesPrefix}</strong> ${renderCommentBody(
       ctx,
       String(comment.resolution_notes).trim(),
       language,
@@ -400,12 +686,21 @@ export function createInlineCommentCard(ctx, comment, options = {}) {
     children.push(notesEl);
   }
 
-  const cardStyle =
-    commentStatus === COMMENT_STATUS.CLOSED ? { opacity: CLOSED_CARD_OPACITY } : undefined;
+  const isDimmed =
+    commentStatus === COMMENT_STATUS.CLOSED || commentStatus === COMMENT_STATUS.REJECTED;
+  const cardStyle = isDimmed ? { opacity: CLOSED_CARD_OPACITY } : undefined;
+  const cardClasses = ["inline-comment-card"];
+  if (isBot) {
+    cardClasses.push("bot-comment-card");
+  }
   const card = createEl(ctx, "div", {
-    className: "inline-comment-card",
+    className: cardClasses.join(" "),
     style: cardStyle,
-    dataset: { commentId: cidStr, commentStatus },
+    dataset: {
+      commentId: cidStr,
+      commentStatus,
+      isBot: isBot ? "1" : "0",
+    },
     children,
   });
 
@@ -422,6 +717,23 @@ export function createInlineCommentCard(ctx, comment, options = {}) {
         actionEl.dataset.commentId || cidStr,
         actionEl.dataset.status || COMMENT_STATUS.RESOLVED,
       );
+    } else if (action === "apply-comment-patch" && typeof options.onApplyPatch === "function") {
+      options.onApplyPatch(actionEl.dataset.commentId || cidStr, false);
+    } else if (
+      action === "apply-comment-patch-amend" &&
+      typeof options.onApplyPatch === "function"
+    ) {
+      options.onApplyPatch(actionEl.dataset.commentId || cidStr, true);
+    } else if (action === "toggle-suppress-menu" && suppressBarEl) {
+      const nextHidden = suppressBarEl.style.display !== "none";
+      suppressBarEl.style.display = nextHidden ? "none" : "flex";
+      if (!nextHidden && suppressReasonInput && typeof suppressReasonInput.focus === "function") {
+        suppressReasonInput.focus();
+      }
+    } else if (action === "confirm-suppress" && typeof options.onSuppress === "function") {
+      const scope = actionEl.dataset.scope || SUPPRESS_SCOPE.LINE;
+      const reason = suppressReasonInput ? String(suppressReasonInput.value || "").trim() : "";
+      options.onSuppress(actionEl.dataset.commentId || cidStr, scope, reason);
     } else if (action === "edit-comment" && typeof options.onEdit === "function") {
       options.onEdit(actionEl.dataset.commentId || cidStr);
     } else if (action === "delete-comment" && typeof options.onDelete === "function") {
@@ -438,13 +750,13 @@ export function createInlineCommentCard(ctx, comment, options = {}) {
 }
 
 /**
- * Update the lifecycle status (`OPEN`, `RESOLVED`, `CLOSED`) of an existing review comment
- * via `POST /api/comment/status`.
+ * Update the lifecycle status (`OPEN`, `RESOLVED`, `CLOSED`, `REJECTED`) of an existing
+ * review comment via `POST /api/comment/status`.
  *
  * @param {import("../core/runtime_context.js").RuntimeContext} ctx - Runtime context.
  * @param {string} commentId - Target comment ID.
- * @param {string} status - `"OPEN"` | `"RESOLVED"` | `"CLOSED"`.
- * @param {string} [notes] - Optional resolution/acceptance/reopen notes.
+ * @param {string} status - `"OPEN"` | `"RESOLVED"` | `"CLOSED"` | `"REJECTED"`.
+ * @param {string} [notes] - Optional resolution/rejection/reopen notes.
  * @returns {Promise<object>} Parsed JSON response.
  */
 export async function updateReviewCommentStatus(ctx, commentId, status, notes = "") {
@@ -453,6 +765,59 @@ export async function updateReviewCommentStatus(ctx, commentId, status, notes = 
     payload.notes = notes;
   }
   return ctx.postJson("/api/comment/status", payload);
+}
+
+/**
+ * Run the offline local-LLM bot diff reviewer (`SHUB` / `XERXES`) via `POST /api/review/bot_run`.
+ *
+ * @param {import("../core/runtime_context.js").RuntimeContext} ctx - Runtime context.
+ * @param {object} [params] - `{ commit, filePath, useCache }`.
+ * @returns {Promise<object>} Parsed JSON bot review summary.
+ */
+export async function runBotReview(ctx, params = {}) {
+  const payload = {
+    commit: params.commit || "working",
+    use_cache: params.useCache !== false,
+  };
+  if (params.filePath) {
+    payload.file_path = params.filePath;
+  }
+  return ctx.postJson("/api/review/bot_run", payload);
+}
+
+/**
+ * Apply one or more comment `suggested_patch` diffs via `POST /api/comment/apply_patch`.
+ *
+ * @param {import("../core/runtime_context.js").RuntimeContext} ctx - Runtime context.
+ * @param {object} params - `{ ids, id, amend }`.
+ * @returns {Promise<object>} Parsed JSON patch application outcome.
+ */
+export async function applyCommentPatch(ctx, params = {}) {
+  const payload = {
+    amend: Boolean(params.amend),
+  };
+  if (Array.isArray(params.ids) && params.ids.length > 0) {
+    payload.ids = params.ids;
+  } else if (params.id) {
+    payload.id = params.id;
+  }
+  return ctx.postJson("/api/comment/apply_patch", payload);
+}
+
+/**
+ * Insert a line, file, or documentation-level suppression pragma for a bot comment
+ * via `POST /api/comment/suppress`.
+ *
+ * @param {import("../core/runtime_context.js").RuntimeContext} ctx - Runtime context.
+ * @param {object} params - `{ id, scope, reason }`.
+ * @returns {Promise<object>} Parsed JSON suppression outcome.
+ */
+export async function suppressReviewComment(ctx, params = {}) {
+  return ctx.postJson("/api/comment/suppress", {
+    id: params.id,
+    scope: params.scope || SUPPRESS_SCOPE.LINE,
+    reason: params.reason || "",
+  });
 }
 
 /**

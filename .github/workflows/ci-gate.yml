@@ -2,6 +2,7 @@ name: CI Gate Validation
 on:
   pull_request:
     types: [opened, synchronize, reopened, ready_for_review]
+  merge_group:
 
 concurrency:
   group: ${{ github.workflow }}-${{ github.event.pull_request.number || github.ref }}
@@ -15,6 +16,8 @@ jobs:
     steps:
       - name: Checkout code
         uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
 
       # Combined setup, mamba activation, and automated caching
       - name: Setup Mambaforge & Cache Environment
@@ -61,6 +64,28 @@ jobs:
         run: |
           set -o pipefail
           pytest -n 2 tests/ -m "not slow"
+
+      - name: Cache Offline Bot Review GGUF Model
+        uses: actions/cache@v4
+        with:
+          path: ~/.cache/forge_bot_review/models
+          key: gguf-qwen2.5-coder-3b-724fb256bec1ff06
+
+      - name: Run SHUB Offline Compliance Diff Review
+        shell: bash -el {0}
+        env:
+          PYTHONPATH: .:tools
+        run: |
+          python tools/bot_review.py prefetch
+          python tools/bot_review.py --ci --json-report bot_review_report.json
+
+      - name: Upload SHUB Review Report
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: shub-bot-review-report
+          path: bot_review_report.json
+          if-no-files-found: ignore
 
       - name: Run Smoke Tests
         shell: bash -el {0}

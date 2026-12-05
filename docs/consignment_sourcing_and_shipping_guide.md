@@ -1,3 +1,4 @@
+<!-- bot-review: ignore-doc reason="Logistics, customs, and consignment shipping guide" -->
 # Carrier Board Consignment Assembly Documents & Customs Declaration
 
 **Order Reference**: PCBWay Order `#T-E68W908185A`  

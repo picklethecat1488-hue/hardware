@@ -12,6 +12,41 @@ import { copyToClipboard, showToast } from "../core/toast.js";
 
 export const HIDE_MERGED_STORAGE_KEY = "diffview_hide_merged";
 const PR_BRANCH_PATTERN = /(?:^|\/)(?:pr|pull)[/-]?(\d+)\b/i;
+const DEFAULT_BOT_NAME = "BOT";
+
+/**
+ * Build a compact commit-pill button that triggers offline bot review (`SHUB` / `XERXES`).
+ *
+ * @param {import("../core/runtime_context.js").RuntimeContext} ctx - Runtime context.
+ * @param {string} commitHash - Target commit SHA or `"working"`.
+ * @param {object} [config] - Boot configuration (`botName`, `botIcon`).
+ * @returns {HTMLElement} Button element with `data-action="bot-review-commit"`.
+ */
+function buildBotReviewButton(ctx, commitHash, config = {}) {
+  const botName = String(config.botName || DEFAULT_BOT_NAME);
+  const botIcon = String(config.botIcon || "");
+  const btnChildren = [];
+  if (botIcon) {
+    btnChildren.push(
+      createEl(ctx, "img", {
+        className: "bot-pill-icon",
+        attrs: { src: botIcon, alt: "", width: "11", height: "11" },
+      }),
+    );
+  }
+  btnChildren.push(createEl(ctx, "span", { text: botName }));
+  return createEl(ctx, "button", {
+    className: "quake-btn quake-btn-default quake-btn-icon bot-review-commit-btn",
+    attrs: {
+      type: "button",
+      title: `Run ${botName} offline compliance diff review on ${
+        commitHash === "working" ? "working tree" : commitHash.slice(0, 7)
+      }`,
+    },
+    dataset: { action: "bot-review-commit", commit: commitHash },
+    children: btnChildren,
+  });
+}
 
 /**
  * Compute the repository web base URL for external branch/tag/PR links.
@@ -467,6 +502,7 @@ function buildCommitNodeElement(ctx, node, state, config) {
   const actionsRow = createEl(ctx, "div", {
     className: "node-actions-row",
     children: [
+      buildBotReviewButton(ctx, commitHash, config),
       createEl(ctx, "button", {
         className: `quake-btn quake-btn-default quake-btn-icon jump-cr-btn${node.cr_reviewed ? " cr-reviewed" : ""}`,
         attrs: { type: "button", title: "Jump to Code Review for this commit" },
@@ -546,6 +582,18 @@ export function renderSmartlogNodes(ctx, listElOrId, nodes, state, config = {}) 
       createEl(ctx, "div", {
         className: "node-subject",
         text: "Local working tree changes & staging area",
+      }),
+      createEl(ctx, "div", {
+        className: "node-actions-row",
+        children: [
+          buildBotReviewButton(ctx, "working", config),
+          createEl(ctx, "button", {
+            className: "quake-btn quake-btn-default quake-btn-icon jump-cr-btn",
+            attrs: { type: "button", title: "Jump to Code Review for working tree" },
+            dataset: { action: "jump-cr", commit: "working" },
+            children: [createEl(ctx, "span", { text: "🔍 CR" })],
+          }),
+        ],
       }),
     ],
   });
@@ -668,6 +716,11 @@ export function bindSmartlogEvents(ctx, listElOrId, state, config, callbacks) {
         case "jump-cr":
           if (typeof callbacks.onJumpToCR === "function") {
             callbacks.onJumpToCR(actionEl.dataset.commit || "");
+          }
+          return;
+        case "bot-review-commit":
+          if (typeof callbacks.onBotReviewCommit === "function") {
+            callbacks.onBotReviewCommit(actionEl.dataset.commit || "working");
           }
           return;
         case "create-issue":

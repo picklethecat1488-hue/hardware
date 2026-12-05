@@ -534,6 +534,28 @@ export function initDiffViewApp(ctx) {
     openWorkstationModal(`/review?revisions=${encodeURIComponent(commitHash)}`, targetName);
   };
 
+  const botReviewCommit = async (commitHash) => {
+    const rev = commitHash || "working";
+    const targetName = `${state.repoName}_code_review`;
+    const resp = await ctx.fetchRaw("/api/open_code_review", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ commits: [rev] }),
+    });
+    if (resp.ok) {
+      const res = await resp.json();
+      if (res && res.url) {
+        const sep = res.url.includes("?") ? "&" : "?";
+        openWorkstationModal(`${res.url}${sep}bot_run=1`, targetName);
+        return;
+      }
+    }
+    openWorkstationModal(
+      `/review?revisions=${encodeURIComponent(rev)}&bot_run=1`,
+      targetName,
+    );
+  };
+
   const openSelectedInCodeReview = async () => {
     let commits =
       state.selectedCommits.length > 0
@@ -652,6 +674,7 @@ export function initDiffViewApp(ctx) {
   bindSmartlogEvents(ctx, "smartlogList", state, config, {
     onSelectCommit: selectCommit,
     onJumpToCR: jumpToCR,
+    onBotReviewCommit: botReviewCommit,
     onOpenIssue: openIssueById,
     onCreateIssueForCommit: createIssueForCommit,
   });
@@ -894,6 +917,7 @@ export function initDiffViewApp(ctx) {
     setDiffMode,
     togglePane,
     toggleWordWrap,
+    botReviewCommit,
     dispose() {
       if (autoSyncTimer !== null) {
         ctx.clearInterval(autoSyncTimer);

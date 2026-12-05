@@ -218,7 +218,9 @@ def test_review_server_api_flow(tmp_path: Path) -> None:
             assert response.status == 200
             html_body = response.read().decode("utf-8")
             assert "QUAKE // CODE REVIEW TERMINAL" in html_body
-            assert "GLQUAKE v1.09" in html_body
+            pane_files_idx = html_body.index('id="paneFiles"')
+            assert html_body.index('id="filesProgressText"') > pane_files_idx
+            assert html_body.index('id="filesDiffStatsText"') > pane_files_idx
 
         # 2. Test GET /api/session
         with urllib.request.urlopen(f"{base_url}api/session") as response:

@@ -1456,6 +1456,104 @@
       border-radius: 3px;
       overflow: hidden;
     }
+    .bot-comment-card {
+      border-color: #a855f7 !important;
+      box-shadow: 0 4px 14px rgba(168, 85, 247, 0.22);
+    }
+    .quake-badge-bot {
+      display: inline-flex;
+      align-items: center;
+      gap: 4px;
+      background: rgba(168, 85, 247, 0.22);
+      border: 1px solid #a855f7;
+      color: #e9d5ff;
+      font-weight: 700;
+    }
+    .quake-badge-rejected {
+      background: rgba(239, 68, 68, 0.16);
+      border: 1px dashed var(--quake-red);
+      color: #fca5a5;
+    }
+    .quake-btn-purple {
+      background: rgba(168, 85, 247, 0.2);
+      border-color: #a855f7;
+      color: #e9d5ff;
+    }
+    .quake-btn-purple:hover {
+      background: rgba(168, 85, 247, 0.38);
+      border-color: #c084fc;
+      color: #ffffff;
+    }
+    .bot-avatar-icon,
+    .bot-pill-icon {
+      width: 12px;
+      height: 12px;
+      vertical-align: middle;
+      flex-shrink: 0;
+    }
+    .bot-review-commit-btn {
+      display: inline-flex;
+      align-items: center;
+      gap: 3px;
+      font-weight: 700;
+    }
+    .inline-comment-patch-box {
+      margin: 8px 0 4px 0;
+      background: #0f0804;
+      border: 1px solid var(--quake-border-light);
+      border-radius: 3px;
+      overflow: hidden;
+    }
+    .patch-lines {
+      padding: 4px 0;
+      font-family: var(--font-mono);
+      font-size: 9px;
+      line-height: 1.45;
+      overflow-x: auto;
+    }
+    .patch-line {
+      padding: 0 10px;
+      white-space: pre;
+    }
+    .patch-line-add {
+      background: var(--bg-diff-add);
+      color: #86efac;
+    }
+    .patch-line-del {
+      background: var(--bg-diff-del);
+      color: #fca5a5;
+    }
+    .patch-line-hunk {
+      color: var(--quake-gold);
+      background: rgba(255, 184, 0, 0.08);
+    }
+    .patch-line-header {
+      color: var(--quake-text-dim);
+    }
+    .inline-suppress-bar {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      flex-wrap: wrap;
+      margin: 6px 0;
+      padding: 6px 8px;
+      background: rgba(168, 85, 247, 0.1);
+      border: 1px dashed #a855f7;
+      border-radius: 3px;
+    }
+    .suppress-bar-label {
+      font-size: 8px;
+      font-weight: 700;
+      color: #e9d5ff;
+      letter-spacing: 0.04em;
+    }
+    .suppress-reason-input {
+      flex: 1;
+      min-width: 160px;
+      font-size: 8.5px;
+      padding: 2px 6px;
+      height: 20px;
+    }
     .snippet-label {
       font-size: 7.5px;
       font-weight: 700;
@@ -1614,6 +1712,27 @@
       background: rgba(255, 184, 0, 0.2);
       color: var(--quake-gold);
     }
+    .pane-stats-group {
+      display: inline-flex;
+      align-items: center;
+      gap: 4px;
+      flex-shrink: 0;
+    }
+    .pane-filter-row {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      flex-wrap: wrap;
+      font-size: 9px;
+      color: var(--quake-text-dim);
+    }
+    .pane-filter-label {
+      display: inline-flex;
+      align-items: center;
+      gap: 3px;
+      cursor: pointer;
+      user-select: none;
+    }
   </style>
 
   <!-- Syntax Highlighting Engine -->
@@ -1624,53 +1743,49 @@
   <!-- Top Status Bar -->
   <header class="review-header">
     <div class="brand-block">
-      <span class="brand-title">QUAKE // CODE REVIEW TERMINAL</span>
-      <span class="quake-badge quake-badge-gold">GLQUAKE v1.09</span>
+      <span class="brand-title" style="font-size:11.5px;">QUAKE // CODE REVIEW TERMINAL</span>
       <span id="reviewVerdictBadge" class="quake-badge quake-badge-amber">{{ session.verdict.value }}</span>
     </div>
 
     <div class="metrics-group">
-      <div class="metric-pill">
-        <span>Files:</span>
-        <span id="filesProgressText" class="metric-highlight">0/0 (0%)</span>
-      </div>
-      <div class="metric-pill">
-        <span>Comments:</span>
-        <span id="commentsCountText" class="metric-highlight">0 findings</span>
+      <div class="metric-pill" title="Review findings in active scope">
+        <span>💬</span>
+        <span id="commentsCountText" class="metric-highlight">0</span>
       </div>
       <div class="metric-pill" id="severityPills">
-        <!-- Dynamic severity breakdown -->
+        <!-- Dynamic abbreviated severity breakdown (MF / PROP / NIT) -->
       </div>
     </div>
 
     <div class="header-actions">
       <!-- UI Scale Selector (8715cab2) -->
-      <div style="display:flex;align-items:center;gap:4px;margin-right:4px;">
-        <span style="font-size:8px;color:var(--quake-text-dim);">SCALE:</span>
-        <select id="uiScaleSelect" class="quake-select" title="UI Scale (Shortcuts: Cmd/Ctrl +/- or 0 to reset)" style="padding: 2px 4px; font-size: 8.5px; height: 22px;">
-          <option value="75%">75%</option>
-          <option value="80%">80%</option>
-          <option value="90%">90%</option>
-          <option value="100%" selected>100%</option>
-          <option value="110%">110%</option>
-          <option value="125%">125%</option>
-          <option value="150%">150%</option>
-        </select>
-      </div>
+      <select id="uiScaleSelect" class="quake-select" title="UI Scale (Shortcuts: Cmd/Ctrl +/- or 0 to reset)" style="padding: 2px 4px; font-size: 8.5px; height: 22px;">
+        <option value="75%">75%</option>
+        <option value="80%">80%</option>
+        <option value="90%">90%</option>
+        <option value="100%" selected>100%</option>
+        <option value="110%">110%</option>
+        <option value="125%">125%</option>
+        <option value="150%">150%</option>
+      </select>
       <button id="btnBackToBugsHeader" class="quake-btn quake-btn-gold" data-action="return-to-tracker" title="Return to Bug Report Workstation" style="display:none; align-items:center; gap:4px; font-weight:700;">
-        ◀ Back to Bug Report
+        ◀ Tracker
       </button>
       <button id="btnBugTracker" class="quake-btn quake-btn-default" data-action="open-issue-tracker" title="Open Bug Report Tool">
-        <span>🐞 Bug Tracker</span>
+        <span>🐞 Bugs</span>
+      </button>
+      <button id="btnRunBotReview" type="button" class="quake-btn quake-btn-purple" data-action="run-bot-review" title="Run SHUB offline local-LLM compliance diff review against AGENTS.md &amp; docs/*.md" style="display:inline-flex;align-items:center;gap:4px;font-weight:700;">
+        <img src="/static/bot-shub.svg" alt="" width="12" height="12" class="bot-avatar-icon">
+        <span>SHUB</span>
       </button>
       <button id="btnSyncFeedback" class="quake-btn quake-btn-default" data-action="sync-feedback" title="Synchronize review feedback with feedback/ directory and merge commit feedback">
-        🔄 Sync Feedback
+        🔄 Sync
       </button>
       <button id="btnVerdictApprove" class="quake-btn quake-btn-green" data-action="set-verdict" data-verdict="APPROVED" title="Conclude review with Approval (LGTM), export build/CR.md, and return to Dashboard">
         ✓ Approve
       </button>
       <button id="btnVerdictChanges" class="quake-btn quake-btn-red" data-action="set-verdict" data-verdict="CHANGES_REQUESTED" title="Conclude review with Changes Requested, export build/CR.md, and return to Dashboard">
-        ✗ Request Changes
+        ✗ Changes
       </button>
       <a href="/" target="hardware_vcs_diff_viewer" data-action="close-workstation" class="quake-btn quake-btn-default modal-close-btn" style="text-decoration:none;display:inline-flex;align-items:center;justify-content:center;font-weight:bold;font-size:13px;padding:2px 10px;line-height:1;" title="Close workstation (Esc)">✕</a>
     </div>
@@ -1682,10 +1797,10 @@
     <div class="diff-toolbar-left">
       <div style="display: flex; gap: 4px; flex-shrink: 0;">
         <button id="btnBackToBugsToolbar" class="quake-btn quake-btn-gold quake-btn-sm" data-action="return-to-tracker" title="Return to Bug Report Workstation" style="display:none; align-items:center; gap:4px; font-weight:700;">
-          ◀ Back to Bug Report
+          ◀ Tracker
         </button>
-        <button id="btnToggleCommits" class="quake-btn quake-btn-default{% if not single_commit %} quake-btn-active{% endif %}" data-action="toggle-pane" data-pane="commits">📜 Stream</button>
-        <button id="btnToggleFiles" class="quake-btn quake-btn-default" data-action="toggle-pane" data-pane="files">📁 Files</button>
+        <button id="btnToggleCommits" class="quake-btn quake-btn-default{% if not single_commit %} quake-btn-active{% endif %}" data-action="toggle-pane" data-pane="commits" title="Toggle Commit Stream (Shortcut: [)">📜 Stream</button>
+        <button id="btnToggleFiles" class="quake-btn quake-btn-default" data-action="toggle-pane" data-pane="files" title="Toggle Changed Files Sidebar (Shortcut: ])">📁 Files</button>
         <button id="btnFocus" class="quake-btn quake-btn-default" data-action="toggle-focus" title="Focus Mode (Shortcut: \)">⛶ Focus</button>
       </div>
       <span id="activeFilePath" class="active-file-label" title="Active File">Select a file</span>
@@ -1699,14 +1814,15 @@
     </div>
 
     <div class="diff-toolbar-center">
-      <button id="btnPrevChange" class="quake-btn quake-btn-default" data-action="navigate-change" data-direction="-1" title="Previous Change (CLI: prev change / pc, Shortcut: K)">◀ Prev</button>
-      <button id="btnNextChange" class="quake-btn quake-btn-default" data-action="navigate-change" data-direction="1" title="Next Change (CLI: next change / nc, Shortcut: J)">Next ▶</button>
+      <button id="btnPrevChange" class="quake-btn quake-btn-default" data-action="navigate-change" data-direction="-1" title="Previous Change (CLI: prev change / pc, Shortcut: K)">◀</button>
+      <button id="btnNextChange" class="quake-btn quake-btn-default" data-action="navigate-change" data-direction="1" title="Next Change (CLI: next change / nc, Shortcut: J)">▶</button>
       <span style="border-left: 1px solid var(--quake-border); margin: 0 4px; height: 16px; align-self: center;"></span>
       <button id="btnModeSbs" class="quake-btn quake-btn-default quake-btn-active" data-action="set-diff-mode" data-mode="side_by_side" title="Side-by-Side View (Shortcut: S)">Split</button>
       <button id="btnModeUnified" class="quake-btn quake-btn-default" data-action="set-diff-mode" data-mode="unified" title="Unified View (Shortcut: U)">Unified</button>
       <button id="btnModeFull" class="quake-btn quake-btn-default" data-action="set-diff-mode" data-mode="full_file" title="Full File (Shortcut: F)">Full</button>
       <span style="border-left: 1px solid var(--quake-border); margin: 0 4px; height: 16px; align-self: center;"></span>
-      <button id="btnToggleWrap" class="quake-btn quake-btn-default" data-action="toggle-word-wrap" title="Toggle Word Wrap (Shortcut: W)">Wrap: Off</button>
+      <button id="btnToggleWrap" class="quake-btn quake-btn-default" data-action="toggle-word-wrap" title="Word Wrap: Off (Shortcut: W)">Wrap</button>
+      <button id="btnAcceptAllPatches" type="button" class="quake-btn quake-btn-green" data-action="accept-all-bot-patches" title="Apply all open suggested patches on this revision" style="display:none;">✓ Patches</button>
     </div>
 
     <div class="diff-toolbar-right">
@@ -1716,7 +1832,6 @@
         <button id="codeSearchClearBtn" type="button" class="quake-search-clear" title="Clear search" data-action="clear-code-search">✕</button>
       </div>
       <button class="quake-btn quake-btn-default" data-action="execute-code-search" title="Fuzzy search code/symbol references (nearest to active file first)">Find</button>
-      <button class="quake-btn quake-btn-default" data-action="copy-active-file" title="Copy file path">📋 Copy</button>
       <button class="quake-btn quake-btn-default" data-action="reload-diff" title="Reload Diff">🔄</button>
     </div>
   </div>
@@ -1755,16 +1870,23 @@
     <section id="paneFiles" class="pane-files">
       <div class="pane-header">
         <div class="pane-title-row">
-          <span id="filesCountHeader">Changed Files (0)</span>
-          <div style="display: flex; gap: 6px; align-items: center;">
-            <label style="font-size: 10px; color: var(--quake-text-dim); display: flex; align-items: center; gap: 3px; cursor: pointer; user-select: none;" title="Show closed review comments">
-              <input type="checkbox" id="showClosedCommentsCb"> Show Closed
-            </label>
-            <label style="font-size: 10px; color: var(--quake-text-dim); display: flex; align-items: center; gap: 3px; cursor: pointer; user-select: none;" title="Hide attachments in code review">
-              <input type="checkbox" id="hideAttachmentsCb" checked> Hide Attachments
-            </label>
+          <span id="filesCountHeader">Files (0)</span>
+          <div class="pane-stats-group">
+            <span class="quake-badge quake-badge-gold" title="Reviewed files progress">✓ <span id="filesProgressText">0/0 (0%)</span></span>
+            <span id="filesDiffStatsText" class="quake-badge quake-badge-cyan" title="Total lines added and deleted across visible files">+0/-0</span>
             <button class="quake-btn quake-btn-default" style="padding: 2px 6px;" data-action="toggle-pane" data-pane="files" title="Collapse Pane (Shortcut: ])">◀</button>
           </div>
+        </div>
+        <div class="pane-filter-row">
+          <label class="pane-filter-label" title="Show only SHUB bot review comments">
+            <input type="checkbox" id="botOnlyCommentsCb"> Bot
+          </label>
+          <label class="pane-filter-label" title="Show closed and rejected review comments">
+            <input type="checkbox" id="showClosedCommentsCb"> Closed
+          </label>
+          <label class="pane-filter-label" title="Hide attachments in code review">
+            <input type="checkbox" id="hideAttachmentsCb" checked> No Attach
+          </label>
         </div>
         <input type="text" id="fileSearchInput" class="quake-input" placeholder="Fuzzy filter files...">
       </div>
@@ -1860,6 +1982,16 @@
     </div>
   </div>
 
+  <div id="botReviewLoadingModal" class="quake-modal-backdrop" style="display:none; justify-content:center; align-items:center; z-index:9999;">
+    <div class="quake-card" style="padding: 24px 32px; text-align: center; border-color: #a855f7; box-shadow: 0 0 20px rgba(168, 85, 247, 0.45); max-width: 460px;">
+      <div style="font-size: 11px; font-weight: bold; color: #e9d5ff; margin-bottom: 8px; display: flex; align-items: center; justify-content: center; gap: 8px;">
+        <img src="/static/bot-shub.svg" alt="" width="16" height="16" class="bot-avatar-icon">
+        <span>// RUNNING SHUB OFFLINE DIFF REVIEW //</span>
+      </div>
+      <div id="botReviewLoadingStatus" style="font-size: 10px; color: var(--quake-text-muted); line-height: 1.5;">Auditing diff hunks against AGENTS.md &amp; docs/*.md...</div>
+    </div>
+  </div>
+
   <script id="app-boot-config" type="application/json">
     {
       "repoName": {{ (session.repo_name or "hardware") | tojson }},
@@ -1870,6 +2002,8 @@
       "trackerRoute": "/bugs",
       "issueLabel": "BUG",
       "openIssueApi": "/api/open_bug",
+      "botName": "SHUB",
+      "botIcon": "/static/bot-shub.svg",
       "authorBlacklist": {{ (session.author_blacklist if session and session.author_blacklist else []) | tojson }}
     }
   </script>

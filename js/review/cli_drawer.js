@@ -141,6 +141,10 @@ export async function executeParsedCliCommand(ctx, rawCmd, state, handlers) {
       logCli(ctx, "  sel / line <start> [end]     : Select line range in active file", "cyan");
       logCli(ctx, "  edit <id> <text>             : Edit existing comment body", "cyan");
       logCli(ctx, "  resolve <id> [notes]         : Mark comment as RESOLVED", "cyan");
+      logCli(ctx, "  dismiss <id> [notes]         : Mark comment as REJECTED (persists dismissal)", "cyan");
+      logCli(ctx, "  apply <id> [--amend]         : Apply comment's suggested patch to working tree", "cyan");
+      logCli(ctx, "  suppress <id> [line|file|doc]: Insert suppression pragma & mark RESOLVED", "cyan");
+      logCli(ctx, "  bot / shub / xerxes [rev]    : Run offline LLM compliance diff review", "cyan");
       logCli(ctx, "  close / accept <id> [notes]  : Verify and CLOSE resolved comment", "cyan");
       logCli(ctx, "  reopen <id> [notes]          : Reopen comment to OPEN", "cyan");
       logCli(ctx, "  approve / lgtm               : Conclude review with APPROVAL and export CR.md", "cyan");
@@ -256,6 +260,76 @@ export async function executeParsedCliCommand(ctx, rawCmd, state, handlers) {
       }
       if (typeof handlers.updateCommentStatus === "function") {
         await handlers.updateCommentStatus(commentId, "OPEN", notes);
+      }
+      break;
+    }
+
+    case "dismiss":
+    case "reject-comment":
+    case "reject_comment": {
+      const commentId = parts[1];
+      const notes = parts.slice(2).join(" ").trim();
+      if (!commentId) {
+        logCli(ctx, "Usage: dismiss <comment_id> [notes]", "red");
+        return;
+      }
+      if (typeof handlers.updateCommentStatus === "function") {
+        await handlers.updateCommentStatus(commentId, "REJECTED", notes);
+      }
+      break;
+    }
+
+    case "apply":
+    case "accept-patch":
+    case "accept_patch": {
+      const args = parts.slice(1);
+      const amend = args.includes("--amend") || args.includes("-a");
+      const commentId = args.find((tok) => !tok.startsWith("-")) || "";
+      if (!commentId) {
+        logCli(ctx, "Usage: apply <comment_id> [--amend]", "red");
+        return;
+      }
+      if (typeof handlers.applyCommentPatch === "function") {
+        await handlers.applyCommentPatch(commentId, amend);
+      }
+      break;
+    }
+
+    case "suppress":
+    case "sup": {
+      const commentId = parts[1];
+      if (!commentId) {
+        logCli(ctx, "Usage: suppress <comment_id> [line|file|doc] [reason]", "red");
+        return;
+      }
+      const rawScope = (parts[2] || "").toLowerCase();
+      let scope = "LINE";
+      let reasonStart = 2;
+      if (rawScope === "line") {
+        scope = "LINE";
+        reasonStart = 3;
+      } else if (rawScope === "file") {
+        scope = "FILE";
+        reasonStart = 3;
+      } else if (rawScope === "doc" || rawScope === "docs" || rawScope === "doc_rule") {
+        scope = "DOC_RULE";
+        reasonStart = 3;
+      }
+      const reason = parts.slice(reasonStart).join(" ").trim();
+      if (typeof handlers.suppressComment === "function") {
+        await handlers.suppressComment(commentId, scope, reason);
+      }
+      break;
+    }
+
+    case "bot":
+    case "bot-review":
+    case "bot_review":
+    case "shub":
+    case "xerxes": {
+      const revArg = parts[1] || "";
+      if (typeof handlers.runBotReview === "function") {
+        await handlers.runBotReview(revArg);
       }
       break;
     }
@@ -376,7 +450,15 @@ export async function executeParsedCliCommand(ctx, rawCmd, state, handlers) {
     case "reject":
     case "request_changes":
     case "request-changes":
-      await handlers.setVerdict("CHANGES_REQUESTED");
+      if (verb === "reject" && parts[1]) {
+        const commentId = parts[1];
+        const notes = parts.slice(2).join(" ").trim();
+        if (typeof handlers.updateCommentStatus === "function") {
+          await handlers.updateCommentStatus(commentId, "REJECTED", notes);
+        }
+      } else {
+        await handlers.setVerdict("CHANGES_REQUESTED");
+      }
       break;
 
     case "clear": {

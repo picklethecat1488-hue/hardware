@@ -1,0 +1,26 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 32 32" width="32" height="32">
+  <defs>
+    <linearGradient id="shub-bg" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0%" stop-color="#2b0f0c"/>
+      <stop offset="100%" stop-color="#110504"/>
+    </linearGradient>
+    <linearGradient id="shub-crimson" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0%" stop-color="#ff5533"/>
+      <stop offset="100%" stop-color="#a81c0e"/>
+    </linearGradient>
+    <linearGradient id="shub-gold" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0%" stop-color="#ffd700"/>
+      <stop offset="100%" stop-color="#c87a32"/>
+    </linearGradient>
+  </defs>
+  <!-- Quake Eldritch Rune Plaque -->
+  <rect x="1" y="1" width="30" height="30" rx="5" fill="url(#shub-bg)" stroke="#b33920" stroke-width="1.5"/>
+  <rect x="3" y="3" width="26" height="26" rx="3" fill="none" stroke="#4d180e" stroke-width="1"/>
+  <!-- Shub-Niggurath Spiked Crest / Horns -->
+  <path d="M6 12 C6 7, 11 5, 16 8 C21 5, 26 7, 26 12" fill="none" stroke="url(#shub-gold)" stroke-width="2" stroke-linecap="round"/>
+  <path d="M7 20 C8 25, 12 27, 16 25 C20 27, 24 25, 25 20" fill="none" stroke="url(#shub-crimson)" stroke-width="1.8" stroke-linecap="round"/>
+  <!-- Eldritch Slit Eye -->
+  <path d="M5.5 16 Q16 8.5 26.5 16 Q16 23.5 5.5 16 Z" fill="#1a0605" stroke="url(#shub-crimson)" stroke-width="2"/>
+  <ellipse cx="16" cy="16" rx="2.4" ry="5" fill="url(#shub-gold)"/>
+  <ellipse cx="16" cy="16" rx="0.9" ry="3.2" fill="#2b0504"/>
+</svg>
