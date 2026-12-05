@@ -7,7 +7,7 @@
 import { clearChildren, createEl, resolveElement } from "../core/dom.js";
 import { showToast } from "../core/toast.js";
 import { COMMENT_STATUS, isCommentVisible, resolveCommentStatus } from "./comment_threads.js";
-import { commentMatchesCommit } from "./file_tree.js";
+import { commentMatchesCommit, isAttachmentPath } from "./file_tree.js";
 
 const VERDICT_RETURN_DELAY_MS = 800;
 
@@ -55,14 +55,19 @@ export function updateSessionMetricsUI(ctx, state, config = {}) {
   }
 
   const sessionFiles = state.session.files || {};
-  const reviewedCount = Object.values(sessionFiles).filter(
-    (entry) => entry && entry.status === "REVIEWED",
-  ).length;
-  const totalCount =
-    (Array.isArray(state.files) && state.files.length) ||
-    Object.keys(sessionFiles).length ||
-    1;
-  const pct = Math.round((reviewedCount / totalCount) * 100);
+  const hideCb = resolveElement(ctx, "hideAttachmentsCb");
+  const hideAttachments = hideCb ? Boolean(hideCb.checked) : false;
+  const rawFiles = Array.isArray(state.files) ? state.files : [];
+  const visibleFiles = rawFiles.filter((f) => !(hideAttachments && isAttachmentPath(f.path)));
+  const reviewedCount =
+    visibleFiles.length > 0
+      ? visibleFiles.filter(
+          (f) => sessionFiles[f.path] && sessionFiles[f.path].status === "REVIEWED",
+        ).length
+      : Object.values(sessionFiles).filter((entry) => entry && entry.status === "REVIEWED")
+          .length;
+  const totalCount = visibleFiles.length || Object.keys(sessionFiles).length || 0;
+  const pct = totalCount > 0 ? Math.round((reviewedCount / totalCount) * 100) : 0;
   const progressEl = resolveElement(ctx, "filesProgressText");
   if (progressEl) {
     progressEl.textContent = `${reviewedCount}/${totalCount} (${pct}%)`;
@@ -84,8 +89,8 @@ export function updateSessionMetricsUI(ctx, state, config = {}) {
   if (commentsCountEl) {
     commentsCountEl.textContent =
       openCount < comments.length
-        ? `${comments.length} findings (${openCount} open)`
-        : `${comments.length} findings`;
+        ? `${comments.length} (${openCount} open)`
+        : `${comments.length}`;
   }
 
   const counts = { MUST_FIX: 0, PROPOSAL: 0, NIT: 0 };
@@ -106,18 +111,21 @@ export function updateSessionMetricsUI(ctx, state, config = {}) {
     pillsEl.appendChild(
       createEl(ctx, "span", {
         className: "quake-badge quake-badge-red",
-        text: `MUST FIX: ${counts.MUST_FIX}`,
+        attrs: { title: `Must Fix: ${counts.MUST_FIX}` },
+        text: `MF: ${counts.MUST_FIX}`,
       }),
     );
     pillsEl.appendChild(
       createEl(ctx, "span", {
         className: "quake-badge quake-badge-gold",
-        text: `PROPOSAL: ${counts.PROPOSAL}`,
+        attrs: { title: `Proposal: ${counts.PROPOSAL}` },
+        text: `PROP: ${counts.PROPOSAL}`,
       }),
     );
     pillsEl.appendChild(
       createEl(ctx, "span", {
         className: "quake-badge quake-badge-cyan",
+        attrs: { title: `Nit: ${counts.NIT}` },
         text: `NIT: ${counts.NIT}`,
       }),
     );

@@ -1,0 +1,24 @@
+{# bot-review: ignore-file -- LLM user prompt template #}
+REPOSITORY RULES CATALOG:
+{% for sec in rules %}
+=== RULE [{{ sec.rule_id }}] (doc: @{{ sec.doc_path }}) ===
+{{ sec.content }}
+{% if not loop.last %}
+
+{% endif %}
+{% endfor %}
+
+TARGET FILE: {{ chunk.file_path }}
+ADDED / MODIFIED LINE NUMBERS IN NEW FILE: {{ added_lines_label }}
+
+CHANGED DIFF HUNK:
+```diff
+{{ chunk.diff_text }}
+```
+
+NEW FILE LINES (1-based line numbers for `start_line`/`end_line` and `original_lines`):
+```text
+{{ chunk.numbered_context }}
+```
+
+{% raw %}Return JSON `{"analysis": "<1 short sentence>", "findings": [...]}`{% endraw %}.

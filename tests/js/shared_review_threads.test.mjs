@@ -151,6 +151,7 @@ describe("Shared Code Review Modules (Comment Threads, File Tree, Verdicts, CLI 
     doc.body.appendChild(createEl(ctx, "span", { id: "reviewVerdictBadge" }));
     doc.body.appendChild(createEl(ctx, "span", { id: "filesProgressText" }));
     doc.body.appendChild(createEl(ctx, "span", { id: "commentsCountText" }));
+    doc.body.appendChild(createEl(ctx, "div", { id: "severityPills" }));
     doc.body.appendChild(createEl(ctx, "div", { id: "terminationOverlay", style: { display: "none" } }));
     doc.body.appendChild(createEl(ctx, "div", { id: "terminationSub" }));
     doc.body.appendChild(createEl(ctx, "div", { id: "terminationBanner" }));
@@ -171,7 +172,10 @@ describe("Shared Code Review Modules (Comment Threads, File Tree, Verdicts, CLI 
     updateTargetUI(ctx, state, true);
     updateSessionMetricsUI(ctx, state);
     assert.equal(doc.getElementById("filesProgressText").textContent, "1/1 (100%)");
-    assert.equal(doc.getElementById("commentsCountText").textContent, "1 findings");
+    assert.equal(doc.getElementById("commentsCountText").textContent, "1");
+    assert.ok(doc.getElementById("severityPills").textContent.includes("MF: 1"));
+    assert.ok(doc.getElementById("severityPills").textContent.includes("PROP: 0"));
+    assert.ok(doc.getElementById("severityPills").textContent.includes("NIT: 0"));
 
     const submitted = [];
     const navEvents = [];
@@ -353,7 +357,7 @@ describe("Shared Code Review Modules (Comment Threads, File Tree, Verdicts, CLI 
     // On `working`, all 83 historical comments from 7c6e41fd must be excluded!
     assert.equal(doc.getElementById("filesList").textContent.includes("83"), false);
     assert.equal(doc.getElementById("diffContent").textContent.includes("Historical comment"), false);
-    assert.equal(doc.getElementById("commentsCountText").textContent, "0 findings");
+    assert.equal(doc.getElementById("commentsCountText").textContent, "0");
 
     // When inspecting commit 7c6e41fd directly, its 83 comments appear on `app/carrier_board.md`
     renderFilesList(ctx, {
@@ -384,6 +388,7 @@ describe("Shared Code Review Modules (Comment Threads, File Tree, Verdicts, CLI 
     doc.body.appendChild(createEl(ctx, "div", { id: "cliLog" }));
     doc.body.appendChild(createEl(ctx, "ul", { id: "filesList" }));
     doc.body.appendChild(createEl(ctx, "span", { id: "filesCountHeader" }));
+    doc.body.appendChild(createEl(ctx, "span", { id: "filesDiffStatsText" }));
     doc.body.appendChild(createEl(ctx, "span", { id: "commentsCountText" }));
     const showClosedCb = createEl(ctx, "input", {
       id: "showClosedCommentsCb",
@@ -452,15 +457,17 @@ describe("Shared Code Review Modules (Comment Threads, File Tree, Verdicts, CLI 
 
     renderFilesList(ctx, reviewState);
     updateSessionMetricsUI(ctx, reviewState);
+    assert.equal(doc.getElementById("filesCountHeader").textContent, "Files (1)");
+    assert.equal(doc.getElementById("filesDiffStatsText").textContent, "+4/-1");
     assert.ok(doc.getElementById("filesList").textContent.includes("💬 1"));
     assert.ok(doc.getElementById("filesList").querySelector(".quake-badge-green"));
-    assert.equal(doc.getElementById("commentsCountText").textContent, "1 findings (0 open)");
+    assert.equal(doc.getElementById("commentsCountText").textContent, "1 (0 open)");
 
     showClosedCb.checked = true;
     renderFilesList(ctx, reviewState);
     updateSessionMetricsUI(ctx, reviewState);
     assert.ok(doc.getElementById("filesList").textContent.includes("💬 2"));
-    assert.equal(doc.getElementById("commentsCountText").textContent, "2 findings (0 open)");
+    assert.equal(doc.getElementById("commentsCountText").textContent, "2 (0 open)");
 
     // Verify CLI commands: resolve, close, reopen
     const cliStatusCalls = [];

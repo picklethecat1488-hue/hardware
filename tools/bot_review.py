@@ -28,13 +28,13 @@ if str(_tools_dir) not in sys.path:
 if str(_repo_dir) not in sys.path:
     sys.path.insert(0, str(_repo_dir))
 
+from model.bot_review import resolve_bot_persona  # noqa: E402
 from model.code_review import CommentModel, CommentStatus, ReviewSeverity  # noqa: E402
 from provider.code_review.bot_reviewer import (  # noqa: E402
     BotDiffReviewer,
     DocumentationIndex,
     build_default_llm_backend,
     prefetch_default_model,
-    resolve_bot_persona,
 )
 
 

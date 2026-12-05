@@ -382,6 +382,7 @@ export function renderCommitsList(ctx, state, config = {}, callbacks = {}) {
 export function renderFilesList(ctx, state, callbacks = {}) {
   const listEl = resolveElement(ctx, "filesList");
   const headerEl = resolveElement(ctx, "filesCountHeader");
+  const diffStatsEl = resolveElement(ctx, "filesDiffStatsText");
   if (!listEl) {
     return;
   }
@@ -398,7 +399,10 @@ export function renderFilesList(ctx, state, callbacks = {}) {
     currentCommit.ignored_files.length > 0
   ) {
     if (headerEl) {
-      headerEl.textContent = `Changed Files (0) — ${currentCommit.ignored_files.join(", ")} filtered`;
+      headerEl.textContent = `Files (0) — ${currentCommit.ignored_files.join(", ")} filtered`;
+    }
+    if (diffStatsEl) {
+      diffStatsEl.textContent = "+0/-0";
     }
     for (const ignoredPath of currentCommit.ignored_files) {
       listEl.appendChild(
@@ -430,11 +434,20 @@ export function renderFilesList(ctx, state, callbacks = {}) {
   const searchInput = resolveElement(ctx, "fileSearchInput");
   const query = String((searchInput && searchInput.value) || "").trim();
 
-  const visibleUnfilteredCount = rawFiles.filter(
+  const visibleUnfilteredFiles = rawFiles.filter(
     (f) => !(hideAttachments && isAttachmentPath(f.path)),
-  ).length;
+  );
   if (headerEl) {
-    headerEl.textContent = `Changed Files (${visibleUnfilteredCount})`;
+    headerEl.textContent = `Files (${visibleUnfilteredFiles.length})`;
+  }
+  if (diffStatsEl) {
+    let totalAdd = 0;
+    let totalDel = 0;
+    for (const fileEntry of visibleUnfilteredFiles) {
+      totalAdd += Number(fileEntry.additions || 0);
+      totalDel += Number(fileEntry.deletions || 0);
+    }
+    diffStatsEl.textContent = `+${totalAdd}/-${totalDel}`;
   }
 
   const displayFiles = filterAndSortReviewFiles(rawFiles, {
