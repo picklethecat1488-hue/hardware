@@ -22,8 +22,8 @@ import contextlib
 import atexit
 from datetime import datetime, timezone
 import difflib
-from enum import Enum
 import fnmatch
+import functools
 import hashlib
 import json
 import os
@@ -31,12 +31,25 @@ from pathlib import Path
 import re
 import sqlite3
 import subprocess
-from typing import Any, Dict, Generator, List, Optional, Protocol, Sequence, Set, Tuple
+from typing import Any, Dict, Generator, List, Optional, Sequence, Set, Tuple
 import urllib.request
 import uuid as uuid_pkg
 
-from pydantic import BaseModel, Field
+import jinja2
 
+from model.bot_review import (
+    BotPersonaConfigModel,
+    BotRunResultModel,
+    DiffChunkModel,
+    DocCompatibilityIssueModel,
+    DocRuleMode,
+    DocRuleSectionModel,
+    FileSuppressionsModel,
+    LLMReviewBackend,
+    ParsedDocDirectiveModel,
+    RawBotFindingModel,
+    resolve_bot_persona,
+)
 from model.code_review import (
     NON_OPEN_COMMENT_STATUSES,
     CommentModel,
@@ -106,135 +119,22 @@ UNIFIED_HUNK_HEADER_RE: re.Pattern[str] = re.compile(r"^@@\s+-(\d+)(?:,(\d+))?\s
 ALLOWED_DOC_FLAGS: Set[str] = {"ignore-doc", "disable", "draft", "workflow-only", "enforce"}
 ALLOWED_DOC_KEYS: Set[str] = {"id", "status", "severity", "paths", "exclude-paths", "reason"}
 
-
-class DocRuleMode(str, Enum):
-    """Enforcement lifecycle state of a parsed documentation section."""
-
-    ENFORCE = "enforce"
-    DRAFT = "draft"
-    DISABLED = "disabled"
-    WORKFLOW_ONLY = "workflow-only"
-    IGNORE_DOC = "ignore-doc"
+SYSTEM_PROMPT_TEMPLATE_NAME: str = "bot_review_system_prompt.md.j2"
+USER_PROMPT_TEMPLATE_NAME: str = "bot_review_user_prompt.md.j2"
 
 
-class BotPersonaConfigModel(BaseModel):
-    """Repository-specific bot identity, icon asset, and database paths."""
-
-    repo_name: str
-    bot_name: str
-    bot_icon: str
-    cache_db_relpath: str
-    review_db_relpath: str
-    cr_md_relpath: str
-
-
-HARDWARE_PERSONA = BotPersonaConfigModel(
-    repo_name="hardware",
-    bot_name="SHUB",
-    bot_icon="/static/bot-shub.svg",
-    cache_db_relpath="build/bot_review_cache.sqlite",
-    review_db_relpath="build/code_review.sqlite",
-    cr_md_relpath="build/CR.md",
-)
-
-FIRMWARE_PERSONA = BotPersonaConfigModel(
-    repo_name="firmware",
-    bot_name="XERXES",
-    bot_icon="/static/bot-xerxes.svg",
-    cache_db_relpath="target/bot_review_cache.sqlite",
-    review_db_relpath="target/code_review.sqlite",
-    cr_md_relpath="target/CR.md",
-)
-
-
-class DocCompatibilityIssueModel(BaseModel):
-    """Single validation error found in `AGENTS.md` or `docs/*.md`."""
-
-    doc_path: str
-    line_no: int
-    message: str
-
-
-class DocRuleSectionModel(BaseModel):
-    """Parsed documentation section with rule ID, enforcement mode, and routing globs."""
-
-    doc_path: str
-    rule_id: str
-    heading: str
-    heading_line: int
-    content: str
-    mode: DocRuleMode = DocRuleMode.ENFORCE
-    severity_cap: Optional[ReviewSeverity] = None
-    include_globs: List[str] = Field(default_factory=list)
-    exclude_globs: List[str] = Field(default_factory=list)
-    sha256: str = ""
-
-
-class DiffChunkModel(BaseModel):
-    """Contiguous diff hunk group with surrounding 1-based new-file source context."""
-
-    file_path: str
-    diff_text: str
-    numbered_context: str
-    added_lines: List[int] = Field(default_factory=list)
-    start_line: int = 1
-    end_line: int = 1
-
-
-class RawBotFindingModel(BaseModel):
-    """Single structured finding emitted by the LLM backend prior to patch synthesis."""
-
-    rule_id: str
-    severity: ReviewSeverity = ReviewSeverity.MUST_FIX
-    start_line: int
-    end_line: int
-    violating_code: str = ""
-    message: str
-    original_lines: str = ""
-    replacement_lines: str = ""
-
-
-class BotRunResultModel(BaseModel):
-    """Summary returned by a `BotDiffReviewer` execution."""
-
-    bot_name: str
-    bot_icon: str
-    revision: str
-    reviewed_files: List[str] = Field(default_factory=list)
-    findings: List[CommentModel] = Field(default_factory=list)
-    open_must_fix_count: int = 0
-    open_proposal_count: int = 0
-    open_nit_count: int = 0
-    suppressed_count: int = 0
-    cache_hits: int = 0
-    llm_calls: int = 0
-
-
-class LLMReviewBackend(Protocol):
-    """Protocol implemented by local in-process GGUF or mock/HTTP LLM backends."""
-
-    @property
-    def backend_id(self) -> str:
-        """Unique identifier string incorporated into the content-addressed hunk cache."""
-        ...
-
-    def evaluate_chunk(
-        self,
-        *,
-        bot_name: str,
-        repo_name: str,
-        chunk: DiffChunkModel,
-        rules: Sequence[DocRuleSectionModel],
-    ) -> List[RawBotFindingModel]:
-        """Inspect `chunk` against `rules` and return structured findings."""
-        ...
-
-
-def resolve_bot_persona(repo_root: Path) -> BotPersonaConfigModel:
-    """Resolve `SHUB` (`hardware`) or `XERXES` (`firmware`) persona from `repo_root`."""
-    if (repo_root / "Cargo.toml").exists() or repo_root.name.lower() == "firmware":
-        return FIRMWARE_PERSONA
-    return HARDWARE_PERSONA
+@functools.lru_cache(maxsize=1)
+def _get_prompt_jinja_env() -> jinja2.Environment:
+    """Return cached Jinja2 environment pointing to the package `templates/` directory."""
+    provider_templates = Path(__file__).resolve().parents[1] / "templates"
+    dashboard_templates = Path(__file__).resolve().parents[2] / "templates"
+    templates_dir = provider_templates if provider_templates.is_dir() else dashboard_templates
+    return jinja2.Environment(
+        loader=jinja2.FileSystemLoader(str(templates_dir)),
+        trim_blocks=True,
+        lstrip_blocks=True,
+        autoescape=False,
+    )
 
 
 def resolve_default_cache_dir() -> Path:
@@ -318,16 +218,6 @@ def compute_bot_fingerprint(rule_id: str, file_path: str, code_snippet: str) -> 
     return hashlib.sha256(payload.encode("utf-8")).hexdigest()[:16]
 
 
-class _ParsedDirective(BaseModel):
-    """Internal representation of a parsed `<!-- bot-review: ... -->` directive."""
-
-    mode: Optional[DocRuleMode] = None
-    rule_id: str = ""
-    severity_cap: Optional[ReviewSeverity] = None
-    include_globs: List[str] = Field(default_factory=list)
-    exclude_globs: List[str] = Field(default_factory=list)
-
-
 class DocumentationIndex:
     """Discovers, validates, and routes `AGENTS.md` and `docs/*.md` architectural rules."""
 
@@ -367,13 +257,13 @@ class DocumentationIndex:
         raw_body: str,
         doc_rel: str,
         line_no: int,
-    ) -> Optional[_ParsedDirective]:
+    ) -> Optional[ParsedDocDirectiveModel]:
         """Validate and parse a `<!-- bot-review: ... -->` comment body."""
         stripped = raw_body.strip()
         if INLINE_IGNORE_RE.match(f"bot-review: {stripped}") or FILE_IGNORE_RE.match(f"bot-review: {stripped}"):
             return None
 
-        parsed = _ParsedDirective()
+        parsed = ParsedDocDirectiveModel()
         pos = 0
         while pos < len(stripped):
             while pos < len(stripped) and stripped[pos].isspace():
@@ -511,7 +401,7 @@ class DocumentationIndex:
         active_fence_ticks = 0
         fence_open_line = 0
         headings: List[Tuple[int, int, str]] = []
-        directives_by_line: Dict[int, _ParsedDirective] = {}
+        directives_by_line: Dict[int, ParsedDocDirectiveModel] = {}
 
         for idx, line in enumerate(lines, start=1):
             stripped = line.lstrip()
@@ -548,7 +438,7 @@ class DocumentationIndex:
             )
 
         first_h2_line = headings[0][0] if headings else len(lines) + 1
-        doc_level_dir = _ParsedDirective()
+        doc_level_dir = ParsedDocDirectiveModel()
         for line_no, p_dir in sorted(directives_by_line.items()):
             if line_no < first_h2_line:
                 if p_dir.mode == DocRuleMode.IGNORE_DOC:
@@ -582,12 +472,12 @@ class DocumentationIndex:
             )
             return
 
-        parent_h2_directive: Optional[_ParsedDirective] = None
+        parent_h2_directive: Optional[ParsedDocDirectiveModel] = None
         for h_idx, (h_line, h_level, h_title) in enumerate(headings):
             next_h_line = headings[h_idx + 1][0] if h_idx + 1 < len(headings) else len(lines) + 1
             has_h3_children = h_level == 2 and h_idx + 1 < len(headings) and headings[h_idx + 1][1] == 3
 
-            local_dir = _ParsedDirective()
+            local_dir = ParsedDocDirectiveModel()
             for d_line in range(h_line, next_h_line):
                 if d_line in directives_by_line:
                     d_obj = directives_by_line[d_line]
@@ -743,13 +633,6 @@ class DocumentationIndex:
         return routed
 
 
-class FileSuppressions(BaseModel):
-    """Parsed inline and file-wide `bot-review` suppression pragmas for one file."""
-
-    file_wide_rules: Set[str] = Field(default_factory=set)
-    line_rules: Dict[int, Set[str]] = Field(default_factory=dict)
-
-
 class SuppressionScanner:
     """Parses source-code suppression pragmas and matches rejected bot fingerprints."""
 
@@ -762,9 +645,9 @@ class SuppressionScanner:
         return tokens if tokens else {"*"}
 
     @classmethod
-    def parse_file_suppressions(cls, file_lines: Sequence[str]) -> FileSuppressions:
+    def parse_file_suppressions(cls, file_lines: Sequence[str]) -> FileSuppressionsModel:
         """Scan `file_lines` for `bot-review: ignore` and `bot-review: ignore-file` pragmas."""
-        suppressions = FileSuppressions()
+        suppressions = FileSuppressionsModel()
         for line_no, raw_line in enumerate(file_lines, start=1):
             file_m = FILE_IGNORE_RE.search(raw_line)
             if file_m:
@@ -779,7 +662,7 @@ class SuppressionScanner:
 
     @staticmethod
     def is_suppressed(
-        suppressions: FileSuppressions,
+        suppressions: FileSuppressionsModel,
         rule_id: str,
         start_line: int,
         end_line: int,
@@ -1148,52 +1031,17 @@ def _build_review_messages(
     rules: Sequence[DocRuleSectionModel],
 ) -> List[Dict[str, str]]:
     """Construct system and user chat messages for `SHUB` / `XERXES` diff compliance evaluation."""
-    rules_catalog_lines: List[str] = []
-    for sec in rules:
-        rules_catalog_lines.append(f"=== RULE [{sec.rule_id}] (doc: @{sec.doc_path}) ===\n{sec.content}")
-    rules_block = "\n\n".join(rules_catalog_lines)
-
-    system_prompt = (
-        f"You are {bot_name}, the automated architectural and documentation compliance code reviewer "
-        f"for the `{repo_name}` repository.\n"
-        "Compare ONLY the newly added (`+`) lines in `CHANGED DIFF HUNK` against every requirement "
-        "in `REPOSITORY RULES CATALOG`.\n\n"
-        "EVALUATION INSTRUCTIONS:\n"
-        '1. First write a 1-sentence `analysis` (at most 35 words) starting with `"COMPLIANT: ..."` when all '
-        "applicable requirements in `REPOSITORY RULES CATALOG` are satisfied by `NEW FILE LINES`, or starting with "
-        '`"VIOLATION (<RULE_ID> L<num>): ..."` when any added (`+`) line breaks a rule (`MUST`, `MUST NOT`, `NEVER`, '
-        "`Do NOT`, `ALWAYS`, `Always`, `must`, `Prefer`, `prohibited`, `forbidden`, `BANNED`).\n"
-        "2. Check ONLY rules that apply to the constructs present in `NEW FILE LINES`: do NOT demand constructs for "
-        'unrelated subsystems, and never flag code that already satisfies the rule (`"findings": []`).\n'
-        '3. Whenever `analysis` starts with `"VIOLATION"`, you MUST emit at least one entry in `findings` (covering '
-        "violations such as `**dict` unpacking, `getattr`/numeric fallbacks, non-Pydantic config dataclasses, missing "
-        "`@cached_property`, `try/except/pass` or empty `catch`, unused parameters, missing docstrings, magic numbers, "
-        "browser globals, inline HTML `<script>`/`on*=`, CSS `zoom`, AST/source-string test checks, non-canonical "
-        "refdes, tuple pins, or target-specific MCU/PAC/timing leaks).\n"
-        "4. Each item in `findings` MUST include:\n"
-        "   - `rule_id`: exact `RULE [...]` identifier from the catalog\n"
-        '   - `severity`: `"MUST_FIX"` (for MUST/NEVER/Do NOT/ALWAYS/Always/must/prohibited/forbidden/BANNED), '
-        '`"PROPOSAL"` (for Prefer), or `"NIT"`\n'
-        "   - `start_line` and `end_line`: integer 1-based line numbers from `NEW FILE LINES` (`L<num>:` -> `<num>`)\n"
-        "   - `violating_code`: exact verbatim snippet copied from `NEW FILE LINES` (never quote rule doc examples)\n"
-        "   - `message`: concise 1-sentence explanation of the violation and how to fix it\n"
-        "   - `original_lines` and `replacement_lines`: verbatim line(s) from `NEW FILE LINES` (without `L<num>: `) "
-        'and corrected code when a local fix is clear; otherwise `""`\n'
-        "5. Output ONLY valid JSON:\n"
-        '{"analysis": "...", "findings": [{"rule_id": "...", "severity": "MUST_FIX", '
-        '"start_line": 1, "end_line": 1, "violating_code": "...", "message": "...", '
-        '"original_lines": "...", "replacement_lines": "..."}]}'
-    )
-
-    added_str = ", ".join(f"L{ln}" for ln in chunk.added_lines)
+    env = _get_prompt_jinja_env()
+    system_prompt = env.get_template(SYSTEM_PROMPT_TEMPLATE_NAME).render(bot_name=bot_name, repo_name=repo_name).strip()
+    added_lines_label = ", ".join(f"L{ln}" for ln in chunk.added_lines)
     user_prompt = (
-        f"REPOSITORY RULES CATALOG:\n{rules_block}\n\n"
-        f"TARGET FILE: {chunk.file_path}\n"
-        f"ADDED / MODIFIED LINE NUMBERS IN NEW FILE: {added_str}\n\n"
-        f"CHANGED DIFF HUNK:\n```diff\n{chunk.diff_text}\n```\n\n"
-        f"NEW FILE LINES (1-based line numbers for `start_line`/`end_line` and `original_lines`):\n"
-        f"```text\n{chunk.numbered_context}\n```\n\n"
-        'Return JSON `{"analysis": "<1 short sentence>", "findings": [...]}`.'
+        env.get_template(USER_PROMPT_TEMPLATE_NAME)
+        .render(
+            rules=rules,
+            chunk=chunk,
+            added_lines_label=added_lines_label,
+        )
+        .strip()
     )
     return [
         {"role": "system", "content": system_prompt},
@@ -1725,7 +1573,7 @@ class BotDiffReviewer:
             if not rules:
                 continue
 
-            file_sup = suppressions_by_file.get(chunk.file_path, FileSuppressions())
+            file_sup = suppressions_by_file.get(chunk.file_path, FileSuppressionsModel())
             active_rules = [
                 r
                 for r in rules

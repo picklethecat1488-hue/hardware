@@ -167,7 +167,11 @@ export function initCodeReviewApp(ctx = getRuntimeContext()) {
   const updateWrapButtonState = (wrapped) => {
     const btn = resolveElement(ctx, "btnToggleWrap");
     if (btn) {
-      btn.textContent = wrapped ? "Wrap: On" : "Wrap: Off";
+      btn.textContent = "Wrap";
+      btn.setAttribute(
+        "title",
+        wrapped ? "Word Wrap: On (Shortcut: W)" : "Word Wrap: Off (Shortcut: W)",
+      );
       btn.classList.toggle("quake-btn-gold", wrapped);
       btn.classList.toggle("quake-btn-active", wrapped);
     }
@@ -437,7 +441,7 @@ export function initCodeReviewApp(ctx = getRuntimeContext()) {
     const patchable = getOpenPatchableComments();
     if (patchable.length > 0) {
       btn.style.display = "inline-flex";
-      btn.textContent = `✓ Accept All Patches (${patchable.length})`;
+      btn.textContent = `✓ Patches (${patchable.length})`;
     } else {
       btn.style.display = "none";
     }
@@ -750,6 +754,7 @@ export function initCodeReviewApp(ctx = getRuntimeContext()) {
     renderFilesList(ctx, state, {
       onSelectFile: (filePath) => goto(filePath),
     });
+    updateSessionMetricsUI(ctx, state, config);
   };
 
   const loadDiff = async () => {

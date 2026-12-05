@@ -2,11 +2,18 @@
 
 import json
 from pathlib import Path
+import shutil
 import subprocess
 import threading
 from typing import List, Sequence
 import urllib.request
 
+from model.bot_review import (
+    DiffChunkModel,
+    DocRuleMode,
+    DocRuleSectionModel,
+    RawBotFindingModel,
+)
 from model.code_review import CommentModel, CommentStatus, ReviewSeverity, SuppressScope
 from provider.code_review.bot_reviewer import (
     MAX_CONTEXT_CHARS_PER_CALL,
@@ -14,19 +21,18 @@ from provider.code_review.bot_reviewer import (
     MAX_RULES_CHARS_PER_BATCH,
     BotDiffReviewer,
     BotReviewCache,
-    DiffChunkModel,
     DiffExtractor,
-    DocRuleMode,
-    DocRuleSectionModel,
     DocumentationIndex,
-    RawBotFindingModel,
     SuppressionInserter,
     SuppressionScanner,
+    _build_review_messages,
     _partition_rule_batches,
 )
 from provider.code_review.markdown_exporter import MarkdownReviewExporter
 from provider.code_review.server import ReviewServer
 from provider.code_review.sqlite_store import SQLiteReviewStore
+
+BOT_FIXTURES_DIR = Path(__file__).resolve().parent / "resources" / "bot_temp_repo"
 
 
 class _DeterministicRuleBackend:
@@ -76,7 +82,8 @@ class _DeterministicRuleBackend:
 
 
 def _init_temp_git_repo(repo_dir: Path) -> None:
-    """Create an isolated temporary git repository with a baseline commit and AGENTS.md."""
+    """Create an isolated temporary git repository materialized from `resources/bot_temp_repo/repo`."""
+    shutil.copytree(BOT_FIXTURES_DIR / "repo", repo_dir, dirs_exist_ok=True)
     subprocess.run(["git", "init", "-b", "main"], cwd=str(repo_dir), check=True, capture_output=True)
     subprocess.run(["git", "config", "user.name", "User"], cwd=str(repo_dir), check=True, capture_output=True)
     subprocess.run(
@@ -85,25 +92,52 @@ def _init_temp_git_repo(repo_dir: Path) -> None:
         check=True,
         capture_output=True,
     )
-    (repo_dir / "AGENTS.md").write_text(
-        "# Rules\n\n"
-        "## 1. Clean Code\n"
-        "<!-- bot-review: id=AGENTS.CLEAN_CODE -->\n"
-        "* Never silently ignore exceptions with `try/except/pass`.\n",
-        encoding="utf-8",
-    )
-    (repo_dir / "calc.py").write_text(
-        '"""Calculator module."""\n\n\ndef compute(x: float) -> float:\n    """Return doubled value."""\n    return x * 2.0\n',
-        encoding="utf-8",
-    )
     subprocess.run(["git", "add", "AGENTS.md", "calc.py"], cwd=str(repo_dir), check=True, capture_output=True)
     subprocess.run(["git", "commit", "-m", "chore: initial commit"], cwd=str(repo_dir), check=True, capture_output=True)
 
 
+def test_jinja_prompt_templates_render_system_and_user_messages() -> None:
+    """Verify Jinja2 system and user prompt templates render structured catalog and diff context."""
+    chunk = DiffChunkModel(
+        file_path="provider/calc.py",
+        diff_text="@@ -5,1 +5,1 @@\n+        pass",
+        numbered_context="L5:     except Exception:\nL6:         pass",
+        added_lines=[6],
+        start_line=6,
+        end_line=6,
+    )
+    rules = [
+        DocRuleSectionModel(
+            doc_path="AGENTS.md",
+            rule_id="AGENTS.CLEAN_CODE",
+            heading="Clean Code",
+            heading_line=3,
+            content="* Never silently ignore exceptions with `try/except/pass`.",
+        )
+    ]
+    messages = _build_review_messages(
+        bot_name="SHUB",
+        repo_name="hardware",
+        chunk=chunk,
+        rules=rules,
+    )
+    assert len(messages) == 2
+    assert messages[0]["role"] == "system"
+    assert (
+        "You are SHUB, the automated architectural and documentation compliance code reviewer" in messages[0]["content"]
+    )
+    assert "for the `hardware` repository." in messages[0]["content"]
+    assert messages[1]["role"] == "user"
+    assert "=== RULE [AGENTS.CLEAN_CODE] (doc: @AGENTS.md) ===" in messages[1]["content"]
+    assert "TARGET FILE: provider/calc.py" in messages[1]["content"]
+    assert "ADDED / MODIFIED LINE NUMBERS IN NEW FILE: L6" in messages[1]["content"]
+
+
 def test_suppression_scanner_and_inserter_scopes(tmp_path: Path) -> None:
     """Verify inline, file-wide, and doc-rule suppression pragma insertion & scanning."""
+    samples_dir = BOT_FIXTURES_DIR / "samples"
     py_file = tmp_path / "sample.py"
-    py_file.write_text('"""Sample module."""\n\nx = 1\ny = 2\n', encoding="utf-8")
+    shutil.copy2(samples_dir / "sample.py", py_file)
     py_comment = CommentModel(
         id="c1",
         file_path="sample.py",
@@ -127,7 +161,7 @@ def test_suppression_scanner_and_inserter_scopes(tmp_path: Path) -> None:
     assert not SuppressionScanner.is_suppressed(sup, "AGENTS.OTHER_RULE", 4, 4)
 
     js_file = tmp_path / "whole_file.js"
-    js_file.write_text("export const VALUE = 1;\n", encoding="utf-8")
+    shutil.copy2(samples_dir / "whole_file.js", js_file)
     js_comment = CommentModel(
         id="c2",
         file_path="whole_file.js",
@@ -149,10 +183,7 @@ def test_suppression_scanner_and_inserter_scopes(tmp_path: Path) -> None:
     js_sup = SuppressionScanner.parse_file_suppressions(js_file.read_text(encoding="utf-8").splitlines())
     assert SuppressionScanner.is_suppressed(js_sup, "JS_STYLE.ZERO_GLOBALS", 2, 2)
 
-    (tmp_path / "AGENTS.md").write_text(
-        "# Rules\n\n## 1. Strict Rule\n<!-- bot-review: id=AGENTS.STRICT_RULE -->\n* Enforce strict rule.\n",
-        encoding="utf-8",
-    )
+    shutil.copy2(samples_dir / "strict_agents.md", tmp_path / "AGENTS.md")
     doc_idx_before = DocumentationIndex(tmp_path)
     assert len(doc_idx_before.enforceable_rules) == 1
     doc_comment = CommentModel(
@@ -184,17 +215,7 @@ def test_suppression_scanner_and_inserter_scopes(tmp_path: Path) -> None:
 def test_bot_reviewer_caching_rejection_and_patch_amend(tmp_path: Path) -> None:
     """Verify hunk caching, persistent REJECTED fingerprint dismissal, CR*.md roundtrip, and Accept & Amend."""
     _init_temp_git_repo(tmp_path)
-
-    (tmp_path / "calc.py").write_text(
-        '"""Calculator module."""\n\n\n'
-        "def compute(x: float) -> float:\n"
-        '    """Return reciprocal."""\n'
-        "    try:\n"
-        "        return 1.0 / x\n"
-        "    except Exception:\n"
-        "        pass\n",
-        encoding="utf-8",
-    )
+    shutil.copy2(BOT_FIXTURES_DIR / "samples" / "calc_bad.py", tmp_path / "calc.py")
     subprocess.run(["git", "add", "calc.py"], cwd=str(tmp_path), check=True, capture_output=True)
     subprocess.run(["git", "commit", "-m", "feat: add reciprocal"], cwd=str(tmp_path), check=True, capture_output=True)
     head_before = subprocess.run(
@@ -225,13 +246,11 @@ def test_bot_reviewer_caching_rejection_and_patch_amend(tmp_path: Path) -> None:
     assert "-        pass" in finding.suggested_patch
     assert '+        raise RuntimeError("calculation failed")' in finding.suggested_patch
 
-    # Second run hits SQLite hunk cache without invoking backend again
     second_run = reviewer.review_revision(revision=head_before, persist=True)
     assert second_run.cache_hits == 1
     assert second_run.llm_calls == 0
     assert second_run.open_must_fix_count == 1
 
-    # Verify MarkdownReviewExporter round-trips bot metadata and suggested_patch
     exporter = MarkdownReviewExporter(tmp_path)
     cr_commit_file = tmp_path / "feedback" / f"CR_{head_before}.md"
     assert cr_commit_file.is_file()
@@ -241,7 +260,6 @@ def test_bot_reviewer_caching_rejection_and_patch_amend(tmp_path: Path) -> None:
     assert parsed_session.comments[0].rule_id == "AGENTS.CLEAN_CODE"
     assert "raise RuntimeError" in parsed_session.comments[0].suggested_patch
 
-    # Apply suggested patch with amend=True via headless ReviewServer
     srv = ReviewServer(
         repo_root=tmp_path,
         port=0,
@@ -260,17 +278,7 @@ def test_bot_reviewer_caching_rejection_and_patch_amend(tmp_path: Path) -> None:
     assert 'raise RuntimeError("calculation failed")' in updated_src
     assert "        pass" not in updated_src
 
-    # Verify REJECTED fingerprint persistence across runs
-    (tmp_path / "calc.py").write_text(
-        '"""Calculator module."""\n\n\n'
-        "def compute(x: float) -> float:\n"
-        '    """Return reciprocal."""\n'
-        "    try:\n"
-        "        return 1.0 / x\n"
-        "    except Exception:\n"
-        "        pass\n",
-        encoding="utf-8",
-    )
+    shutil.copy2(BOT_FIXTURES_DIR / "samples" / "calc_bad.py", tmp_path / "calc.py")
     work_run = reviewer.review_revision(revision="working", persist=True)
     assert work_run.open_must_fix_count == 1
     work_cid = work_run.findings[0].id
@@ -284,16 +292,7 @@ def test_bot_reviewer_caching_rejection_and_patch_amend(tmp_path: Path) -> None:
 def test_review_server_bot_http_endpoints(tmp_path: Path) -> None:
     """Verify /api/review/bot_run, /api/review/merge_check, and /api/comment/suppress over HTTP."""
     _init_temp_git_repo(tmp_path)
-    (tmp_path / "calc.py").write_text(
-        '"""Calculator module."""\n\n\n'
-        "def compute(x: float) -> float:\n"
-        '    """Return reciprocal."""\n'
-        "    try:\n"
-        "        return 1.0 / x\n"
-        "    except Exception:\n"
-        "        pass\n",
-        encoding="utf-8",
-    )
+    shutil.copy2(BOT_FIXTURES_DIR / "samples" / "calc_bad.py", tmp_path / "calc.py")
 
     review_srv = ReviewServer(
         repo_root=tmp_path,

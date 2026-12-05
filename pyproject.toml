@@ -5,6 +5,7 @@ license = {text = "GPL-3.0-or-later"}
 
 [tool.pytest.ini_options]
 testpaths = ["tests", "projects/tests"]
+norecursedirs = ["resources"]
 pythonpath = [".", "tools"]
 addopts = "-qq -n auto --maxfail=1 --max-worker-restart=2 -m \"not slow\""
 markers = [
@@ -22,7 +23,7 @@ filterwarnings = [
 
 [tool.ruff]
 line-length = 120
-extend-exclude = [".git", ".sl", "feedback"]
+extend-exclude = [".git", ".sl", "feedback", "**/tests/resources"]
 
 [tool.ruff.format]
 quote-style = "double"
@@ -43,4 +44,5 @@ convention = "pep257"
 
 [tool.pyright]
 include = ["provider", "model", "projects", "projects_config", "tools", "tests"]
+exclude = ["tests/resources"]
 extraPaths = [".", "tools"]
