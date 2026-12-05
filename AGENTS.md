@@ -40,6 +40,7 @@ pytest
 ```
 
 ## Validation Guidelines
+<!-- bot-review: workflow-only -->
 1. **Execution**: Run `./tools/verify.py` locally or offload pre-commit validation and test suites (`tools/anvil verify`, `tools/anvil pytest`, `pytest -m "slow"`, `python tools/smoke.py`) to the `anvil` cloud server to free up local CPU/GPU compute for rapid iteration, CAD generation, and interactive experiments. `./tools/verify.py` automatically resolves the `cq` conda environment; when invoking individual tools manually, activate `cq` first.
 2. **Outcome Verification**: Confirm that `./tools/verify.py` (compileall, ruff format, ruff check, JS lint, JS unit tests, and pytest) exits with code `0`.
 3. **Resolution**: If any component fails (such as syntax error, ruff failure, JS lint error, or failing test), you must address the failure and re-run `./tools/verify.py` before concluding your work.
@@ -50,6 +51,7 @@ pytest
 ---
 
 ## Remote Cloud Server (`anvil`)
+<!-- bot-review: workflow-only -->
 
 For resource-intensive workloads, parameter sweeps, fluid dynamics simulations, integration smoke tests (`python tools/smoke.py`), validation experiments, and data collection, the `anvil` cloud server is available via Vast.ai:
 
@@ -74,6 +76,7 @@ Host anvil
 ## Core Architecture & Code Invariants
 
 ### 1. Test Isolation & Regression Unit Testing
+<!-- bot-review: id=AGENTS.TEST_ISOLATION -->
 * Unit tests MUST be completely isolated from implementation code. Core Python framework tests go in [tests/](tests/), project-specific Python tests go in [projects/tests/](projects/tests/), and JavaScript ES module unit tests go in [tests/js/](tests/js/) (`*.test.mjs`, executed in parallel via `node --test --test-concurrency=<WORKERS>`).
 * **Slow Tests**: 3D CAD boolean checks, PyBullet physics simulations, and JAX SPH fluid dynamics tests are highly resource-intensive and must be decorated with `@pytest.mark.slow` (or have `slow` in their test markers) so they do not block fast pre-commit checks:
   ```bash
@@ -86,12 +89,14 @@ Host anvil
 * **Omit Tests When Invariant Cannot Be Unit Tested**: If it is not possible to unit test a regression fix and existing test suites already verify logical invariants, omit adding an artificial regression test rather than introducing a meaningless test that merely wraps other tests.
 
 ### 2. Geometry Providers & Discoverability
+<!-- bot-review: id=AGENTS.GEOMETRY_PROVIDERS -->
 * Custom geometry projects must be packages nested within [projects/](projects/).
 * The provider class must inherit from `Provider` and be decorated with `@discover_provider` (imported from [provider/utils.py](provider/utils.py)). Always export the provider at the package level (`__init__.py`) and import it in [projects/\_\_init\_\_.py](projects/__init__.py).
 * **Project Manifest Integration**: All custom geometry parts, components, clips, or support structures that participate in assemblies or are needed for manufacturing MUST be explicitly registered in the project's `manifest.yaml` to ensure correct build-chain discovery and inclusion in build artifacts.
 * Builder methods should return shape/build geometries (e.g., `BuildPart`), while diagram/view actions should populate a `Room` object via `room.add(...)` or `room.add_label(...)`.
 
 ### 3. Configuration & Data Model Integrity
+<!-- bot-review: id=AGENTS.CONFIGURATION_DATA_MODEL -->
 * Always use `@cached_property` for `default_config` and any sub-tools (Builders, Configurators) in your provider class to guarantee correct orchestration timing and minimize expensive CAD allocations.
 * **Geometry Parametrization**: Define base geometry parameters in the project's `measurements.yaml` and read them dynamically via config settings. Compute derived geometry coordinates, dimensions, and branch comparison thresholds dynamically relative to these settings rather than hardcoding numeric literals.
 * **Data Model Integrity & Validation**: Settings and configuration schemas must use Pydantic models (subclassing `BaseModel`) defined under [projects_config/](projects_config/). Prefer strongly typed data models over runtime dynamic attribute parsing (`hasattr` / `getattr`). Prefer Pydantic validation over manual checks in code; if dynamic validation is necessary, raise a descriptive `ValueError`.
@@ -99,19 +104,24 @@ Host anvil
 * **Method Parameterization**: Pass parameters and configuration models explicitly into methods and functions rather than having them read instance attributes or parent provider properties internally.
 * **Configuration Persistence**: For configuration actions, persist saved settings to the Pydantic environment file (`.env`) in addition to updating source data files (`measurements.yaml`).
 * **No Fallback Constants**: Do NOT place fallback constants directly in the codebase when parsing configs or settings (e.g., ternary fallbacks or `getattr` defaults like `0.004` or `0.90`). All configuration fields must be strongly typed and resolved dynamically. Fallbacks of `0`, `0.0`, or `None` are acceptable to represent unconfigured properties.
+
+### 4. Declarative PCB & Footprint Architecture
+<!-- bot-review: id=AGENTS.DECLARATIVE_PCB_INVARIANTS paths="**/*pcb*,**/*footprint*,**/*schematic*,**/*wiring*,**/*carrier_board*" -->
 * **Context Manager Variable Referencing for Declarative PCB & Wiring**: When declaring electrical connections, schematic sheets, routing traces, or assembly test steps in declarative PCB code, ALWAYS reference components, pins, and nets directly via the variables and object handles returned by their context managers (`ComponentInstance`, `PinRef`, `NetModel` / `Net`) rather than using raw string literals or string tuples (e.g. use `mcu.pin("VSS")`, `mcu["VSS"]`, `mcu.named_pin.VSS`, `mcu.name`, and `net.name` instead of raw `("U1", "J8")`, `"U1"`, or `"VBUS"`). This guarantees compile-time pin validation, prevents reference designator desynchronization, and enforces single-source netlist topology.
 * **Chaining Identical Component Placements with Locations**: In declarative PCB component layout blocks (`BuildComponents`), ALWAYS chain identical component placements (such as bypass capacitor arrays, current-limiting resistors, LED indicators, or filter banks) using `with Locations([...]):` context managers rather than repeating duplicate `Component(...)` instantiations with manual `position` arguments. This leverages build123d's ambient `LocationList` context and continuous auto-numbering, eliminates boilerplate repetition, and keeps layout definitions declarative and DRY.
 * **Declarative Component Footprints**: Standard SMD, Through-Hole, and IC component footprints must be implemented declaratively using build123d primitives under `provider/footprints/` (`smd.py`, `thru_hole.py`, `ic.py`) using `BuildFootprint`, `Pad`, `PadShape`, `PadType`, and the `@footprint` decorator. Footprints integrate 3D physical package bodies with 2D copper pads and are registered in `provider/footprints/manifest.yaml`. Every footprint is discoverable via `FootprintProvider` and inspectable with 3D CAD dimensions and copper pads via `python tools/scope.py footprints/<package_name>`. Legacy footprint YAML files (`projects/footprints/*.yaml`) and test step YAML files (`pcb_test_steps.yaml`) are prohibited.
 * **Single-Source PCB Subsystem Accessors & Sub-Context Managers**: PCB metadata, schematic sheets, test steps, net classes, and design rules must be defined as single `@cached_property` or `@property` methods on the provider or listing class (`self.sheets`, `self.tests`, `self.design_rules`, `self.net_classes`) and registered into root `BuildPcb` / `BuildFlexPCB` contexts via sub-context managers (`with BuildSchematic() as bs: bs.add(self.sheets)`). Symbol tables are synthesized transparently inside `Wiring.from_models` from component metadata; never manually manipulate symbol tables in user project code. Trace routing uses declarative `with BuildTraces() ... with BuildLine(): Polyline(...) / Line(...) / make_trace(...)` and `BuildVias() ... Via(...)` serialized into strongly typed Python modules (`carrier_board_routing.py`) generated from Jinja2 templates (`pcb_routing.py.j2`).
 * **Native 3D PCB CAD Assembly & Multi-Layer Viewing**: Complete 3D PCB assemblies must be generated via `PCB3DAssembler` (or `pcb.populate_room(room, prefix)` / `pcb.to_cad_assembly()`) with vectorized batch compounding for substrate, components, copper pads, front/back trace ribbons, and vias (< 0.5s). In interactive CAD inspection (native CAD/PCB workstation via `tools/scope.py`), individual layers must be exposed as distinct named items in `Room` to allow toggling visibility. In simulation/URDF contexts (`mode == Mode.SIMULATE` or `room.is_simulate == True`), the rigid body link must remain a single unified shape attached to the link to preserve URDF single-root integrity.
 
-### 4. Strict Code Cleanliness & Hygiene
+### 5. Strict Code Cleanliness & Hygiene
+<!-- bot-review: id=AGENTS.STRICT_CODE_CLEANLINESS -->
 * **No Dead Code**: Unused code (dangling clauses, functions, or parameters that do nothing) and settings that do not affect anything must be removed from the repository.
 * **No Backward Compatibility Shims**: Do NOT introduce, retain, or propose backward compatibility shims, aliases, legacy wrappers, deprecated fallbacks, or obsolete re-exports. Update callers, imports, and tests directly to canonical current names and purge obsolete identifiers completely.
 * **Parameter & Signature Hygiene**: When modifying, refactoring, or simplifying functions, subroutines, or methods, any parameters that become unused MUST be immediately pruned from both the function signature and all caller invocations with each change.
 * **Error Handling Guardrails**: Use explicit bounds checking and validation rather than generic `try/except` blocks. Do NOT use `try/except` structures in core computation or logic paths except to guard I/O operations (filesystem, network, database). Never silently ignore errors with `try/except/pass` blocks; exceptions must be logged, raised descriptively, or allowed to propagate.
 
-### 5. Documentation, JavaScript Zero-Globals & Lint Style
+### 6. Documentation, JavaScript Zero-Globals & Lint Style
+<!-- bot-review: id=AGENTS.DOCUMENTATION_JS_STYLE -->
 * Code documentation MUST be comprehensive: PEP-257 docstrings in Python and JSDoc (`/** ... */`) docstrings in JavaScript for all custom classes, methods, exported functions, and properties.
 * **JavaScript Canonical Root & Strict Zero-Globals Rule**: All browser ES modules and static assets reside under [js/](js/) (including unminified Three.js and style-compliant addons under `js/static/vendor/three/`). Jinja2 workstation templates (`.html.j2`) must contain zero inline executable `<script>` blocks and zero inline `on*="..."` HTML attributes, passing server state solely via `<script id="app-boot-config" type="application/json">`. Only `js/core/runtime_context.js` may touch `globalThis` (`getRuntimeContext()` / `createMockRuntimeContext()`); feature and modifiable vendor modules must never access `window`, `document`, `localStorage`, `fetch`, or `requestAnimationFrame` directly, nor attach globals onto `window.*`. Never use CSS `zoom` on `html`/`body` (use `--ui-scale` and physical `devicePixelRatio` canvas backing stores).
 * **String Enums for Keys**: Prefer defining structured string enums (subclassing `str` and `Enum` in Python, or `Object.freeze({ ... })` in JavaScript) over passing raw string literals directly for dictionary keys, joint/link labels, or configuration modes.
@@ -120,13 +130,15 @@ Host anvil
 * **Import Placement**: Imports should be placed at the top of the file, unless doing so would cause circular dependencies.
 * **Markdown Preview Asset Location**: All markdown preview galleries, rendered frame previews, inspection figures, and simulation snapshots intended for visual evaluation MUST be placed inside the workspace under `recordings/previews/` using relative image paths.
 
-### 6. Personal Privacy & Identity Redaction
+### 7. Personal Privacy & Identity Redaction
+<!-- bot-review: id=AGENTS.PERSONAL_PRIVACY -->
 * **Zero Personal Name & Email Leaks**: The user's personal real name, local usernames, and personal email addresses MUST NEVER be leaked into git-tracked files, code comments, documentation guides (e.g. consignment guides), bug reports, or code review summaries. Use generic placeholders like `[Customer Name]`, `<username>`, or `User`.
 * **VCS Engine & UI Sanitization**: Git interaction layers (`GitEngine`), smartlog DAG generation, commit inspect APIs, and VCS web workstation views (`code_review.html.j2`, `diff_view.html.j2`) MUST automatically sanitize commit authors and email addresses (e.g. historical user handles and personal email domains) to `User` and `user@workspace`.
 
 ---
 
 ## Workflow & Issue Tracking Principles
+<!-- bot-review: workflow-only -->
 
 ### 1. Work Tracking & Task Management
 * **Task List (`TODO.md`)**: Maintain and track planned tasks, active implementation steps, outstanding engineering checklist items, and completed work in `TODO.md` in the workspace root. Keep checklist items updated (`[ ]` -> `[x]`) as subtasks progress.
@@ -167,6 +179,7 @@ Host anvil
 ---
 
 ## Modular Subsystem & Domain Architecture Guides
+<!-- bot-review: workflow-only -->
 
 To minimize global context overhead and prevent unnecessary token burn, domain- and subsystem-specific architectural mandates are maintained in dedicated reference documents under `docs/`:
 

@@ -1,18 +1,19 @@
 """Markdown export engine for code review findings and feedback.
 
-Converts review session states, line comments, and file annotations into a
-GitHub-flavored Markdown document (CR.md) with clickable links, code snippets,
-severity badges, and action checklists.
+Converts review session states, line comments, bot patch suggestions, and file
+annotations into a GitHub-flavored Markdown document (CR.md) with clickable links,
+code snippets, severity badges, and action checklists.
 """
 
 from datetime import datetime, timezone
 import json
 from pathlib import Path
 import re
-from typing import Dict, List, Optional
+from typing import Dict, List, Optional, Set, Tuple
 import uuid as uuid_pkg
 
 from model.code_review import (
+    NON_OPEN_COMMENT_STATUSES,
     CommentModel,
     CommentStatus,
     FileReviewStatus,
@@ -21,6 +22,13 @@ from model.code_review import (
 )
 from provider.sanitizer import elide_personal_info
 from provider.vcs.git_engine import is_file_ignored
+
+BOT_AUTHORS: Tuple[str, ...] = ("SHUB", "XERXES")
+
+SUGGESTED_PATCH_BLOCK_RE: re.Pattern[str] = re.compile(
+    r"(?:\n|^)\*\*Suggested Patch\*\*:\s*\n```diff\n(.*?)\n```",
+    re.DOTALL,
+)
 
 
 class MarkdownReviewExporter:
@@ -75,11 +83,25 @@ class MarkdownReviewExporter:
                 if self._is_content_unchanged(disk_content, md_text):
                     return output_path
             except OSError:
-                pass
+                md_text = ""
 
         md_text = elide_personal_info(self.render_markdown(session, total_repo_files=total_repo_files))
         output_path.write_text(md_text, encoding="utf-8")
         return output_path
+
+    @staticmethod
+    def _format_review_timestamp(raw_date: str) -> str:
+        """Normalize an ISO or UTC timestamp string without catching generic logic exceptions."""
+        cleaned = raw_date.strip()
+        if "UTC" in cleaned:
+            return cleaned
+        iso_candidate = cleaned.replace("Z", "+00:00")
+        if re.match(r"^\d{4}-\d{2}-\d{2}[T ]", iso_candidate):
+            dt = datetime.fromisoformat(iso_candidate)
+            if dt.tzinfo is None:
+                dt = dt.replace(tzinfo=timezone.utc)
+            return dt.astimezone(timezone.utc).strftime("%Y-%m-%d %H:%M:%S UTC")
+        return cleaned
 
     def render_markdown(self, session: ReviewSessionModel, total_repo_files: int = 0) -> str:
         """Render review session to a structured Markdown string.
@@ -92,15 +114,7 @@ class MarkdownReviewExporter:
             Formatted Markdown document string.
         """
         if session.created_at and session.created_at.strip():
-            raw_date = session.created_at.strip()
-            if "UTC" in raw_date:
-                now_str = raw_date
-            else:
-                try:
-                    dt = datetime.fromisoformat(raw_date.replace("Z", "+00:00"))
-                    now_str = dt.astimezone(timezone.utc).strftime("%Y-%m-%d %H:%M:%S UTC")
-                except ValueError:
-                    now_str = raw_date
+            now_str = self._format_review_timestamp(session.created_at)
         else:
             now_str = datetime.now(timezone.utc).strftime("%Y-%m-%d %H:%M:%S UTC")
             session.created_at = now_str
@@ -154,7 +168,6 @@ class MarkdownReviewExporter:
                 )
             lines.append("")
 
-        # Severity breakdown table
         lines.extend(
             [
                 "## Findings by Severity",
@@ -168,7 +181,6 @@ class MarkdownReviewExporter:
             ]
         )
 
-        # Group comments by file
         comments_by_file: Dict[str, List[CommentModel]] = {}
         for comment in session.comments:
             comments_by_file.setdefault(comment.file_path, []).append(comment)
@@ -221,7 +233,7 @@ class MarkdownReviewExporter:
                     eff_status = comment.status
                     if comment.resolved and eff_status == CommentStatus.OPEN:
                         eff_status = CommentStatus.RESOLVED
-                    elif not comment.resolved and eff_status in (CommentStatus.RESOLVED, CommentStatus.CLOSED):
+                    elif not comment.resolved and eff_status in NON_OPEN_COMMENT_STATUSES:
                         eff_status = CommentStatus.OPEN
 
                     lines.extend(
@@ -234,6 +246,14 @@ class MarkdownReviewExporter:
                         lines.append(f"<!-- comment-commit: {comment.commit} -->")
                     if eff_status != CommentStatus.OPEN:
                         lines.append(f"<!-- comment-status: {eff_status.value} -->")
+                    if comment.is_bot:
+                        lines.append("<!-- comment-bot: true -->")
+                    if comment.rule_id:
+                        lines.append(f"<!-- comment-rule: {comment.rule_id} -->")
+                    if comment.doc_path:
+                        lines.append(f"<!-- comment-doc: {comment.doc_path} -->")
+                    if comment.bot_fingerprint:
+                        lines.append(f"<!-- comment-bot-fingerprint: {comment.bot_fingerprint} -->")
                     lines.append("")
 
                     if comment.code_snippet.strip():
@@ -253,6 +273,16 @@ class MarkdownReviewExporter:
                             "",
                         ]
                     )
+                    if comment.suggested_patch.strip():
+                        lines.extend(
+                            [
+                                "**Suggested Patch**:",
+                                "```diff",
+                                comment.suggested_patch.strip(),
+                                "```",
+                                "",
+                            ]
+                        )
                     if comment.resolution_notes.strip():
                         lines.extend(
                             [
@@ -261,7 +291,6 @@ class MarkdownReviewExporter:
                             ]
                         )
 
-        # Action checklist
         lines.extend(
             [
                 "## Action Items Checklist",
@@ -283,9 +312,9 @@ class MarkdownReviewExporter:
                 eff_status = comment.status
                 if comment.resolved and eff_status == CommentStatus.OPEN:
                     eff_status = CommentStatus.RESOLVED
-                elif not comment.resolved and eff_status in (CommentStatus.RESOLVED, CommentStatus.CLOSED):
+                elif not comment.resolved and eff_status in NON_OPEN_COMMENT_STATUSES:
                     eff_status = CommentStatus.OPEN
-                checked = "x" if eff_status in (CommentStatus.RESOLVED, CommentStatus.CLOSED) else " "
+                checked = "x" if eff_status in NON_OPEN_COMMENT_STATUSES else " "
                 summary_snippet = comment.body.splitlines()[0] if comment.body else "Review item"
                 summary_formatted = self._format_file_references(summary_snippet)
                 sev_tag = comment.severity.value.replace("_", " ")
@@ -302,6 +331,10 @@ class MarkdownReviewExporter:
         match suffix:
             case ".py":
                 return "python"
+            case ".rs":
+                return "rust"
+            case ".toml":
+                return "toml"
             case ".yaml" | ".yml":
                 return "yaml"
             case ".json":
@@ -310,7 +343,7 @@ class MarkdownReviewExporter:
                 return "markdown"
             case ".sh" | ".bash" | ".zsh":
                 return "bash"
-            case ".html" | ".htm":
+            case ".html" | ".htm" | ".j2":
                 return "html"
             case ".css":
                 return "css"
@@ -349,7 +382,7 @@ class MarkdownReviewExporter:
 
         pattern = re.compile(r"(@\[([^\]]+)\]|(?:^|(?<=\s))@([a-zA-Z0-9_./\\-]+(?::L?\d+(?:-L?\d+)?)?))")
 
-        def _replacer(match: re.Match) -> str:
+        def _replacer(match: re.Match[str]) -> str:
             bracketed = match.group(2)
             plain = match.group(3)
             trailing_punct = ""
@@ -381,9 +414,25 @@ class MarkdownReviewExporter:
             return None
         try:
             data = json.loads(path.read_text(encoding="utf-8"))
-            return ReviewSessionModel.model_validate(data)
-        except (json.JSONDecodeError, ValueError):
+        except (OSError, json.JSONDecodeError):
             return None
+        return ReviewSessionModel.model_validate(data)
+
+    @staticmethod
+    def _resolve_severity(sev_str: str) -> ReviewSeverity:
+        """Resolve `ReviewSeverity` enum value cleanly."""
+        for candidate in ReviewSeverity:
+            if candidate.value == sev_str:
+                return candidate
+        return ReviewSeverity.MUST_FIX
+
+    @staticmethod
+    def _resolve_status(status_str: str) -> Optional[CommentStatus]:
+        """Resolve `CommentStatus` enum value cleanly."""
+        for candidate in CommentStatus:
+            if candidate.value == status_str:
+                return candidate
+        return None
 
     def parse_markdown_text(self, content: str) -> ReviewSessionModel:
         """Parse raw CR.md or CR_<commit>.md text content into a ReviewSessionModel.
@@ -402,7 +451,6 @@ class MarkdownReviewExporter:
 
         session = ReviewSessionModel(title=title, created_at=created_at)
 
-        # Parse checklist items to extract resolution states: - [x] or - [ ]
         checklist_data: Dict[str, bool] = {}
         for line in content.splitlines():
             chk_m = re.match(
@@ -419,7 +467,6 @@ class MarkdownReviewExporter:
                     checklist_data[uuid_str] = is_resolved
                 checklist_data[f"{fpath}:{s_line}-{e_line}"] = is_resolved
 
-        # Parse inline comment sections (strip trailing Action Items Checklist first so it never leaks into the final comment)
         findings_content = content.split("\n## Action Items Checklist", 1)[0]
         comment_blocks = re.split(r"\n(?=####\s+\*\*\[)", findings_content)
         for block in comment_blocks:
@@ -432,10 +479,7 @@ class MarkdownReviewExporter:
                 continue
 
             sev_str = header_m.group(1).strip().replace(" ", "_").upper()
-            try:
-                sev = ReviewSeverity(sev_str)
-            except ValueError:
-                sev = ReviewSeverity.MUST_FIX
+            sev = self._resolve_severity(sev_str)
 
             fpath = header_m.group(2).strip()
             start_line = int(header_m.group(3))
@@ -448,27 +492,43 @@ class MarkdownReviewExporter:
             c_commit = commit_m.group(1).strip() if commit_m else ""
 
             status_m = re.search(
-                r"<!--\s*comment-status:\s*(OPEN|RESOLVED|CLOSED)\s*-->",
+                r"<!--\s*comment-status:\s*(OPEN|RESOLVED|CLOSED|REJECTED)\s*-->",
                 block_clean,
                 re.IGNORECASE,
             )
             tag_status: Optional[CommentStatus] = None
             if status_m:
-                try:
-                    tag_status = CommentStatus(status_m.group(1).strip().upper())
-                except ValueError:
-                    tag_status = None
+                tag_status = self._resolve_status(status_m.group(1).strip().upper())
 
-            snippet_m = re.search(r"```[a-zA-Z0-9_-]*\n(.*?)\n```", block_clean, re.DOTALL)
-            code_snippet = snippet_m.group(1).strip() if snippet_m else ""
+            bot_m = re.search(r"<!--\s*comment-bot:\s*(true|1|false|0)\s*-->", block_clean, re.IGNORECASE)
+            rule_m = re.search(r"<!--\s*comment-rule:\s*([^\s>]+)\s*-->", block_clean)
+            doc_m = re.search(r"<!--\s*comment-doc:\s*([^\s>]+)\s*-->", block_clean)
+            fp_m = re.search(r"<!--\s*comment-bot-fingerprint:\s*([^\s>]+)\s*-->", block_clean)
+
+            rule_id = rule_m.group(1).strip() if rule_m else ""
+            doc_path = doc_m.group(1).strip() if doc_m else ""
+            bot_fp = fp_m.group(1).strip() if fp_m else ""
 
             resolution_notes = ""
             res_m = re.search(r"(?:\n|^)>\s+\*\*Resolution\*\*:\s*(.*?)$", block_clean, re.DOTALL)
             if res_m:
                 resolution_notes = re.sub(r"\[`(@[^`]+)`\]\([^)]+\)", r"\1", res_m.group(1).strip())
-                block_for_body = block_clean[: res_m.start()].strip()
+                block_without_res = block_clean[: res_m.start()].strip()
             else:
-                block_for_body = block_clean
+                block_without_res = block_clean
+
+            suggested_patch = ""
+            patch_m = SUGGESTED_PATCH_BLOCK_RE.search(block_without_res)
+            if patch_m:
+                suggested_patch = patch_m.group(1).strip()
+                block_for_body = (
+                    block_without_res[: patch_m.start()] + "\n" + block_without_res[patch_m.end() :]
+                ).strip()
+            else:
+                block_for_body = block_without_res
+
+            snippet_m = re.search(r"```[a-zA-Z0-9_-]*\n(.*?)\n```", block_for_body, re.DOTALL)
+            code_snippet = snippet_m.group(1).strip() if snippet_m else ""
 
             body_m = re.search(
                 r">\s+\*\*Reviewer\s*\((.*?)\)\*\*:\s*(.*?)$",
@@ -481,8 +541,18 @@ class MarkdownReviewExporter:
                 author = body_m.group(1).strip()
                 body = body_m.group(2).strip()
             else:
-                body_lines = [l.lstrip("> ").strip() for l in block_for_body.splitlines() if l.startswith(">")]
+                body_lines = [
+                    line_item.lstrip("> ").strip()
+                    for line_item in block_for_body.splitlines()
+                    if line_item.startswith(">")
+                ]
                 body = "\n".join(body_lines).strip()
+
+            is_bot = (
+                bool(bot_m and bot_m.group(1).strip().lower() in ("true", "1"))
+                or author.upper() in BOT_AUTHORS
+                or bool(rule_id)
+            )
 
             body = re.sub(r"\[`(@[^`]+)`\]\([^)]+\)", r"\1", body)
             chk_resolved: Optional[bool] = checklist_data.get(
@@ -492,7 +562,10 @@ class MarkdownReviewExporter:
             if chk_resolved is False:
                 status = CommentStatus.OPEN
             elif chk_resolved is True:
-                status = CommentStatus.CLOSED if tag_status == CommentStatus.CLOSED else CommentStatus.RESOLVED
+                if tag_status in (CommentStatus.CLOSED, CommentStatus.REJECTED):
+                    status = tag_status
+                else:
+                    status = CommentStatus.RESOLVED
             else:
                 status = tag_status or CommentStatus.OPEN
 
@@ -507,14 +580,37 @@ class MarkdownReviewExporter:
                 body=body,
                 author=author,
                 code_snippet=code_snippet,
+                suggested_patch=suggested_patch,
+                rule_id=rule_id,
+                doc_path=doc_path,
+                bot_fingerprint=bot_fp,
+                is_bot=is_bot,
                 created_at=datetime.now(timezone.utc).isoformat(),
-                resolved=status in (CommentStatus.RESOLVED, CommentStatus.CLOSED),
+                resolved=status in NON_OPEN_COMMENT_STATUSES,
                 resolution_notes=resolution_notes,
                 commit=c_commit,
             )
             session.comments.append(comment)
 
         return session
+
+    def get_rejected_fingerprints_from_dir(self, feedback_dir: Path) -> Set[str]:
+        """Scan `CR*.md` files in `feedback_dir` and return all `REJECTED` bot fingerprints."""
+        rejected: Set[str] = set()
+        if not feedback_dir.exists() or not feedback_dir.is_dir():
+            return rejected
+        for cr_file in sorted(feedback_dir.glob("CR*.md")):
+            if not cr_file.is_file():
+                continue
+            try:
+                content = cr_file.read_text(encoding="utf-8")
+            except OSError:
+                continue
+            parsed = self.parse_markdown_text(content)
+            for comment in parsed.comments:
+                if comment.status == CommentStatus.REJECTED and comment.bot_fingerprint:
+                    rejected.add(comment.bot_fingerprint)
+        return rejected
 
     def merge_commit_feedback(self, session: ReviewSessionModel, cr_commit_file: Path) -> ReviewSessionModel:
         """Auto-merge CR feedback if the CR file already exists for a commit.
@@ -528,52 +624,66 @@ class MarkdownReviewExporter:
         """
         if not cr_commit_file.exists() or not cr_commit_file.is_file():
             return session
+        commit_from_filename = ""
+        if cr_commit_file.stem.startswith("CR_") and cr_commit_file.stem != "CR":
+            commit_from_filename = cr_commit_file.stem[3:]
+
         try:
-            commit_from_filename = ""
-            if cr_commit_file.stem.startswith("CR_") and cr_commit_file.stem != "CR":
-                commit_from_filename = cr_commit_file.stem[3:]
-
             content = cr_commit_file.read_text(encoding="utf-8")
-            parsed_session = self.parse_markdown_text(content)
-            if parsed_session.title and (
-                not session.title
-                or session.title == "Code Review"
-                or session.title == f"Code Review: {session.repo_name}"
-            ):
-                session.title = parsed_session.title
-            if parsed_session.created_at:
-                session.created_at = parsed_session.created_at
-            existing_by_uuid = {c.uuid: c for c in session.comments if c.uuid}
-            existing_by_loc = {(c.commit or "", c.file_path, c.start_line, c.end_line): c for c in session.comments}
-            status_rank = {CommentStatus.OPEN: 0, CommentStatus.RESOLVED: 1, CommentStatus.CLOSED: 2}
+        except OSError:
+            return session
 
-            for pc in parsed_session.comments:
-                if not pc.commit and commit_from_filename:
-                    pc.commit = commit_from_filename
+        parsed_session = self.parse_markdown_text(content)
+        if parsed_session.title and (
+            not session.title or session.title == "Code Review" or session.title == f"Code Review: {session.repo_name}"
+        ):
+            session.title = parsed_session.title
+        if parsed_session.created_at:
+            session.created_at = parsed_session.created_at
+        existing_by_uuid = {c.uuid: c for c in session.comments if c.uuid}
+        existing_by_loc = {(c.commit or "", c.file_path, c.start_line, c.end_line): c for c in session.comments}
+        status_rank = {
+            CommentStatus.OPEN: 0,
+            CommentStatus.RESOLVED: 1,
+            CommentStatus.CLOSED: 2,
+            CommentStatus.REJECTED: 3,
+        }
 
-                loc_key = (pc.commit or "", pc.file_path, pc.start_line, pc.end_line)
-                match_c = None
-                if pc.uuid and pc.uuid in existing_by_uuid:
-                    match_c = existing_by_uuid[pc.uuid]
-                elif loc_key in existing_by_loc:
-                    match_c = existing_by_loc[loc_key]
+        for pc in parsed_session.comments:
+            if not pc.commit and commit_from_filename:
+                pc.commit = commit_from_filename
 
-                if match_c:
-                    if status_rank[pc.status] > status_rank[match_c.status]:
-                        match_c.set_status(pc.status, pc.resolution_notes or None)
-                    elif pc.resolution_notes and not match_c.resolution_notes:
-                        match_c.resolution_notes = pc.resolution_notes
-                    if pc.body and pc.body != match_c.body:
-                        match_c.body = pc.body
-                    if pc.commit and match_c.commit != pc.commit:
-                        match_c.commit = pc.commit
-                else:
-                    session.comments.append(pc)
-                    if pc.uuid:
-                        existing_by_uuid[pc.uuid] = pc
-                    existing_by_loc[loc_key] = pc
-        except Exception:
-            pass
+            loc_key = (pc.commit or "", pc.file_path, pc.start_line, pc.end_line)
+            match_c = None
+            if pc.uuid and pc.uuid in existing_by_uuid:
+                match_c = existing_by_uuid[pc.uuid]
+            elif loc_key in existing_by_loc:
+                match_c = existing_by_loc[loc_key]
+
+            if match_c:
+                if status_rank[pc.status] > status_rank[match_c.status]:
+                    match_c.set_status(pc.status, pc.resolution_notes or None)
+                elif pc.resolution_notes and not match_c.resolution_notes:
+                    match_c.resolution_notes = pc.resolution_notes
+                if pc.body and pc.body != match_c.body:
+                    match_c.body = pc.body
+                if pc.suggested_patch and not match_c.suggested_patch:
+                    match_c.suggested_patch = pc.suggested_patch
+                if pc.rule_id and not match_c.rule_id:
+                    match_c.rule_id = pc.rule_id
+                if pc.doc_path and not match_c.doc_path:
+                    match_c.doc_path = pc.doc_path
+                if pc.bot_fingerprint and not match_c.bot_fingerprint:
+                    match_c.bot_fingerprint = pc.bot_fingerprint
+                if pc.is_bot:
+                    match_c.is_bot = True
+                if pc.commit and match_c.commit != pc.commit:
+                    match_c.commit = pc.commit
+            else:
+                session.comments.append(pc)
+                if pc.uuid:
+                    existing_by_uuid[pc.uuid] = pc
+                existing_by_loc[loc_key] = pc
         return session
 
     def export_commit_markdown(
@@ -601,7 +711,6 @@ class MarkdownReviewExporter:
         safe_sha = commit_sha.replace("/", "_").strip()
         target_path = feedback_dir / f"CR_{safe_sha}.md"
 
-        # Filter comments for commit_sha
         commit_comments = [
             c
             for c in session.comments
@@ -622,7 +731,7 @@ class MarkdownReviewExporter:
                 try:
                     target_path.unlink()
                 except OSError:
-                    pass
+                    return None
             return None
 
         commit_session = session.model_copy(deep=True)
@@ -643,7 +752,7 @@ class MarkdownReviewExporter:
                 if self._is_content_unchanged(disk_content, md_text):
                     return target_path
             except OSError:
-                pass
+                md_text = ""
 
         md_text = elide_personal_info(self.render_markdown(commit_session, total_repo_files=total_repo_files))
         target_path.write_text(md_text, encoding="utf-8")

@@ -12,7 +12,9 @@ import {
 import { initCodeReviewApp } from "../../js/review/code_review_app.js";
 import {
   COMMENT_STATUS,
+  SUPPRESS_SCOPE,
   createInlineCommentCard,
+  isBotComment,
   isCommentVisible,
   parseFileReferences,
   renderCommentBody,
@@ -25,6 +27,7 @@ import {
   getFileChanges,
   isAttachmentPath,
   isLfsFile,
+  renderCommitsList,
   renderFilesList,
 } from "../../js/review/file_tree.js";
 import {
@@ -472,5 +475,127 @@ describe("Shared Code Review Modules (Comment Threads, File Tree, Verdicts, CLI 
       { id: "c1", status: "CLOSED", notes: "Verified LGTM" },
       { id: "c1", status: "OPEN", notes: "Still reproduces" },
     ]);
+  });
+
+  it("renders SHUB/XERXES bot cards with suggested patches, Accept/Amend/Reject/Suppress actions, and commit-pill bot buttons", async () => {
+    assert.equal(isBotComment({ author: "SHUB", is_bot: true }), true);
+    assert.equal(isBotComment({ author: "XERXES", rule_id: "AGENTS.CLEAN_CODE" }), true);
+    assert.equal(isBotComment({ author: "Reviewer" }), false);
+    assert.equal(resolveCommentStatus({ status: "REJECTED" }), COMMENT_STATUS.REJECTED);
+    assert.equal(isCommentVisible({ status: "REJECTED", is_bot: true }, false), false);
+    assert.equal(isCommentVisible({ status: "REJECTED", is_bot: true }, true), true);
+    assert.equal(isCommentVisible({ status: "OPEN", author: "Reviewer" }, false, true), false);
+
+    for (const persona of [
+      { botName: "SHUB", botIcon: "/static/bot-shub.svg" },
+      { botName: "XERXES", botIcon: "/static/bot-xerxes.svg" },
+    ]) {
+      const ctx = createMockRuntimeContext();
+      const doc = ctx.getDocument();
+      const events = [];
+
+      const card = createInlineCommentCard(
+        ctx,
+        {
+          id: "bot-42",
+          author: persona.botName,
+          is_bot: true,
+          rule_id: "AGENTS.STRICT_CODE_CLEANLINESS",
+          doc_path: "AGENTS.md",
+          severity: "MUST_FIX",
+          status: "OPEN",
+          start_line: 18,
+          end_line: 18,
+          body: "Silent try/except/pass is prohibited.",
+          suggested_patch: "@@ -17,3 +17,3 @@\n except Exception:\n-    pass\n+    raise RuntimeError('failed')",
+        },
+        {
+          language: "python",
+          botName: persona.botName,
+          botIcon: persona.botIcon,
+          canAmendHead: true,
+          onApplyPatch: (id, amend) => events.push({ op: "patch", id, amend }),
+          onStatusChange: (id, status) => events.push({ op: "status", id, status }),
+          onSuppress: (id, scope, reason) => events.push({ op: "suppress", id, scope, reason }),
+          onGotoRef: (file) => events.push({ op: "goto", file }),
+        },
+      );
+
+      assert.ok(card.classList.contains("bot-comment-card"));
+      assert.ok(card.textContent.includes(`[${persona.botName}]`));
+      assert.ok(card.textContent.includes("[RULE: AGENTS.STRICT_CODE_CLEANLINESS]"));
+      const iconImg = card.querySelector(".bot-avatar-icon");
+      assert.ok(iconImg);
+      assert.equal(iconImg.tagName, "IMG");
+      assert.equal(iconImg.getAttribute("src"), persona.botIcon);
+
+      const patchBox = card.querySelector(".inline-comment-patch-box");
+      assert.ok(patchBox);
+      assert.ok(patchBox.querySelector(".patch-line-del"));
+      assert.ok(patchBox.querySelector(".patch-line-add"));
+
+      card.querySelector('[data-action="apply-comment-patch"]').click();
+      card.querySelector('[data-action="apply-comment-patch-amend"]').click();
+      card.querySelector('[data-status="REJECTED"]').click();
+
+      const suppressBar = card.querySelector(".inline-suppress-bar");
+      assert.equal(suppressBar.style.display, "none");
+      card.querySelector('[data-action="toggle-suppress-menu"]').click();
+      assert.equal(suppressBar.style.display, "flex");
+
+      const reasonInput = card.querySelector(".suppress-reason-input");
+      reasonInput.value = "offline bringup";
+      card.querySelector(`[data-scope="${SUPPRESS_SCOPE.LINE}"]`).click();
+      card.querySelector(`[data-scope="${SUPPRESS_SCOPE.FILE}"]`).click();
+      card.querySelector(`[data-scope="${SUPPRESS_SCOPE.DOC_RULE}"]`).click();
+
+      assert.deepEqual(events, [
+        { op: "patch", id: "bot-42", amend: false },
+        { op: "patch", id: "bot-42", amend: true },
+        { op: "status", id: "bot-42", status: "REJECTED" },
+        { op: "suppress", id: "bot-42", scope: "LINE", reason: "offline bringup" },
+        { op: "suppress", id: "bot-42", scope: "FILE", reason: "offline bringup" },
+        { op: "suppress", id: "bot-42", scope: "DOC_RULE", reason: "offline bringup" },
+      ]);
+
+      // Commit stream pills render per-commit bot review button
+      const commitsList = createEl(ctx, "ul", { id: "commitsList" });
+      doc.body.appendChild(commitsList);
+      const botPillClicks = [];
+      renderCommitsList(
+        ctx,
+        {
+          selectedCommit: "abc12345",
+          commits: [{ commit_hash: "abc12345", short_hash: "abc1234", author: "User", subject: "Test" }],
+        },
+        persona,
+        { onBotReviewCommit: (sha) => botPillClicks.push(sha) },
+      );
+      const pillBtn = commitsList.querySelector('[data-action="bot-review-commit"]');
+      assert.ok(pillBtn);
+      assert.ok(pillBtn.textContent.includes(persona.botName));
+      pillBtn.click();
+      assert.deepEqual(botPillClicks, ["abc12345"]);
+
+      // CLI bot/apply/dismiss/suppress commands
+      doc.body.appendChild(createEl(ctx, "div", { id: "cliLog" }));
+      const cliOps = [];
+      const cliHandlers = {
+        runBotReview: async (rev) => cliOps.push({ op: "bot", rev }),
+        applyCommentPatch: async (id, amend) => cliOps.push({ op: "apply", id, amend }),
+        updateCommentStatus: async (id, status, notes) => cliOps.push({ op: "status", id, status, notes }),
+        suppressComment: async (id, scope, reason) => cliOps.push({ op: "suppress", id, scope, reason }),
+      };
+      await executeParsedCliCommand(ctx, `${persona.botName.toLowerCase()} abc12345`, {}, cliHandlers);
+      await executeParsedCliCommand(ctx, "apply bot-42 --amend", {}, cliHandlers);
+      await executeParsedCliCommand(ctx, "dismiss bot-42 false positive", {}, cliHandlers);
+      await executeParsedCliCommand(ctx, "suppress bot-42 doc drafting new section", {}, cliHandlers);
+      assert.deepEqual(cliOps, [
+        { op: "bot", rev: "abc12345" },
+        { op: "apply", id: "bot-42", amend: true },
+        { op: "status", id: "bot-42", status: "REJECTED", notes: "false positive" },
+        { op: "suppress", id: "bot-42", scope: "DOC_RULE", reason: "drafting new section" },
+      ]);
+    }
   });
 });

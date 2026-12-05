@@ -1,3 +1,4 @@
+<!-- bot-review: ignore-doc reason="CLI usage and workstation reference guide" -->
 # CLI Tools, Build & Workstation Workflows
 
 This guide covers environment setup, target syntax, CAD/PCB compilation, interactive visualization in Scope (`tools/scope.py`), VCS/review/bug tracking in Forge (`tools/forge.py`), and pre-commit verification (`./tools/verify.py`).

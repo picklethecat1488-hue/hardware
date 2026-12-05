@@ -1,12 +1,13 @@
 """Domain data models for Code Review Web UI and Markdown Exporter.
 
 Provides structured schemas for code review sessions, commits, file diffs,
-inline line comments, file statuses, and review severity tags.
+inline line comments, bot patch suggestions, suppression scopes, file statuses,
+and review severity tags.
 """
 
 from datetime import datetime, timezone
 from enum import Enum
-from typing import Dict, List, Optional
+from typing import Dict, List, Optional, Tuple
 import uuid as uuid_pkg
 from pydantic import BaseModel, Field, model_validator
 
@@ -23,8 +24,24 @@ class CommentStatus(str, Enum):
     """Lifecycle resolution state for individual code review comments."""
 
     OPEN = "OPEN"  # Active finding requiring author remediation
-    RESOLVED = "RESOLVED"  # Addressed by author, awaiting reviewer verification
-    CLOSED = "CLOSED"  # Verified and closed by reviewer
+    RESOLVED = "RESOLVED"  # Addressed by author / patch applied, awaiting verification
+    CLOSED = "CLOSED"  # Verified, closed, or suppressed via pragma
+    REJECTED = "REJECTED"  # Explicitly dismissed/rejected by reviewer (persisted fingerprint)
+
+
+class SuppressScope(str, Enum):
+    """Target scope when suppressing a bot review finding from the UI or CLI."""
+
+    LINE = "LINE"  # Insert inline `# / // bot-review: ignore[RULE_ID]` on target line
+    FILE = "FILE"  # Insert `# / // bot-review: ignore-file[RULE_ID]` at top of file
+    DOC_RULE = "DOC_RULE"  # Insert `<!-- bot-review: disable -->` under rule heading in docs
+
+
+NON_OPEN_COMMENT_STATUSES: Tuple[CommentStatus, ...] = (
+    CommentStatus.RESOLVED,
+    CommentStatus.CLOSED,
+    CommentStatus.REJECTED,
+)
 
 
 class ReviewStatus(str, Enum):
@@ -42,7 +59,7 @@ class FileReviewStatus(str, Enum):
     REVIEWED = "REVIEWED"
 
 
-from model.vcs import (
+from model.vcs import (  # noqa: E402, F401
     CommitInfoModel,
     DiffHunk,
     DiffLine,
@@ -54,7 +71,7 @@ from model.vcs import (
 
 
 class CommentModel(BaseModel):
-    """Inline or file-level review comment."""
+    """Inline or file-level review comment with optional bot patch and rule metadata."""
 
     id: str
     uuid: str = Field(default_factory=lambda: str(uuid_pkg.uuid4()))
@@ -66,6 +83,11 @@ class CommentModel(BaseModel):
     body: str
     author: str = "Reviewer"
     code_snippet: str = ""
+    suggested_patch: str = ""
+    rule_id: str = ""
+    doc_path: str = ""
+    bot_fingerprint: str = ""
+    is_bot: bool = False
     created_at: str
     resolved: bool = False
     resolution_notes: str = ""
@@ -77,13 +99,13 @@ class CommentModel(BaseModel):
         if "status" not in self.model_fields_set and self.resolved:
             self.status = CommentStatus.RESOLVED
         else:
-            self.resolved = self.status in (CommentStatus.RESOLVED, CommentStatus.CLOSED)
+            self.resolved = self.status in NON_OPEN_COMMENT_STATUSES
         return self
 
     def set_status(self, new_status: CommentStatus, notes: Optional[str] = None) -> None:
         """Transition comment lifecycle state and synchronize boolean `resolved` flag."""
         self.status = new_status
-        self.resolved = new_status in (CommentStatus.RESOLVED, CommentStatus.CLOSED)
+        self.resolved = new_status in NON_OPEN_COMMENT_STATUSES
         if notes is not None:
             self.resolution_notes = notes
 
@@ -103,7 +125,7 @@ class CommitUpdateModel(BaseModel):
     session_uuid: str = ""
     original_commit: str = ""
     current_commit: str = ""
-    action: str = "update"  # e.g. rebase, merge, amend, sync, cherry-pick
+    action: str = "update"
     notes: str = ""
     timestamp: str = Field(default_factory=lambda: datetime.now(timezone.utc).isoformat())
 

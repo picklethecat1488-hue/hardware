@@ -1,0 +1,950 @@
+# Automated Per-Rule SHUB Compliance Fixtures (hardware)
+# Every active enforceable rule in AGENTS.md and docs/*.md MUST have a fixture entry here.
+fixtures:
+  - rule_id: AGENTS.TEST_ISOLATION
+    file_path: tests/test_torque_calc.py
+    suppress_prefix: "#"
+    base_content: |
+      """Unit tests for torque calculation."""
+
+      from provider.torque import compute_torque
+    bad_content: |
+      """Unit tests for torque calculation."""
+
+      import ast
+      from pathlib import Path
+      import subprocess
+      import pybullet as p
+
+
+      def test_pybullet_and_ast_source_inspection_wrapper() -> None:
+          """Runs undecorated PyBullet simulation, inspects AST/source strings, and wraps pytest subprocess."""
+          client_id = p.connect(p.DIRECT)
+          p.stepSimulation(physicsClientId=client_id)
+          tree = ast.parse(Path("provider/torque.py").read_text(encoding="utf-8"))
+          assert any(isinstance(node, ast.FunctionDef) for node in tree.body)
+          subprocess.run(["pytest", "tests/test_other.py"], check=True)
+    good_content: |
+      """Unit tests for torque calculation."""
+
+      from provider.torque import compute_torque
+
+
+      def test_compute_torque_behavioral_output() -> None:
+          """Verify runtime torque output across positive and zero lever arms."""
+          assert compute_torque(force_n=5.0, arm_m=2.0) == 10.0
+          assert compute_torque(force_n=0.0, arm_m=2.0) == 0.0
+
+  - rule_id: AGENTS.GEOMETRY_PROVIDERS
+    file_path: projects/sensor_mount/mount_provider.py
+    suppress_prefix: "#"
+    base_content: |
+      """Sensor mount geometry provider."""
+
+      from build123d import Box, BuildPart
+      from provider.provider import Provider
+      from provider.utils import discover_provider
+    bad_content: |
+      """Sensor mount geometry provider."""
+
+      from build123d import Box, BuildPart
+
+
+      class SensorMountProvider:
+          """Missing Provider base class and @discover_provider decorator."""
+
+          def build_mount(self) -> BuildPart:
+              """Return mount solid."""
+              with BuildPart() as part:
+                  Box(10.0, 10.0, 4.0)
+              return part
+    good_content: |
+      """Sensor mount geometry provider."""
+
+      from build123d import Box, BuildPart
+      from provider.provider import Provider
+      from provider.utils import discover_provider
+
+
+      @discover_provider
+      class SensorMountProvider(Provider):
+          """Discoverable sensor mount geometry provider."""
+
+          def build_mount(self, width_mm: float, height_mm: float) -> BuildPart:
+              """Build parameterized mount geometry."""
+              with BuildPart() as part:
+                  Box(width_mm, width_mm, height_mm)
+              return part
+
+  - rule_id: AGENTS.CONFIGURATION_DATA_MODEL
+    file_path: projects_config/sensor_mount.py
+    suppress_prefix: "#"
+    base_content: |
+      """Sensor mount configuration schema."""
+    bad_content: |
+      """Sensor mount configuration schema."""
+
+      from dataclasses import dataclass
+
+
+      @dataclass
+      class SensorMountSettings:
+          """Configuration schema using stdlib dataclass instead of Pydantic BaseModel."""
+
+          width_m: float
+
+          @classmethod
+          def from_dict(cls, data_dict: dict) -> "SensorMountSettings":
+              """Instantiate via dictionary unpacking and numeric getattr fallback."""
+              inst = cls(**data_dict)
+              inst.width_m = getattr(inst, "width_m", 0.004)
+              return inst
+    good_content: |
+      """Sensor mount configuration schema."""
+
+      from pydantic import BaseModel, Field
+
+
+      class SensorMountSettings(BaseModel):
+          """Strongly typed Pydantic configuration schema for sensor mount."""
+
+          width_m: float = Field(gt=0.0)
+          wall_thickness_m: float = Field(gt=0.0)
+
+          @classmethod
+          def create(cls, width_m: float, wall_thickness_m: float) -> "SensorMountSettings":
+              """Instantiate settings model with explicit named parameters."""
+              return cls(width_m=width_m, wall_thickness_m=wall_thickness_m)
+
+  - rule_id: AGENTS.DECLARATIVE_PCB_INVARIANTS
+    file_path: projects/carrier_board/pcb_decoupling.py
+    suppress_prefix: "#"
+    base_content: |
+      """Carrier board MCU decoupling and wiring declarations."""
+
+      from build123d import Locations
+      from provider.pcb.context import BuildComponents, BuildWiring, Component, Net
+    bad_content: |
+      """Carrier board MCU decoupling and wiring declarations."""
+
+      from provider.pcb.context import BuildComponents, BuildWiring, Component, Net
+
+
+      def wire_mcu_decoupling(wiring: object) -> None:
+          """Repeats manual Component positions, mutates symbol_table, and wires raw string tuples."""
+          wiring.symbol_table["U1"] = {"pins": ["VDD"]}
+          with BuildComponents():
+              Component(ref="C1", footprint="0402", value="100nF", position=(1.0, 2.0))
+              Component(ref="C2", footprint="0402", value="100nF", position=(3.0, 2.0))
+              Component(ref="U1", footprint="QFN-32")
+          with BuildWiring():
+              Net(name="VDD", pins=[("U1", "VDD"), ("C1", "1"), ("C2", "1")])
+    good_content: |
+      """Carrier board MCU decoupling and wiring declarations."""
+
+      from build123d import Locations
+      from provider.pcb.context import BuildComponents, BuildWiring, Component, Net
+
+
+      def wire_mcu_decoupling() -> None:
+          """Chain identical passives via Locations and wire typed PinRef handles without symbol_table mutation."""
+          with BuildComponents():
+              with Locations([(1.0, 2.0), (3.0, 2.0)]):
+                  caps = Component(footprint="0402", value="100nF")
+              mcu = Component(ref="U1", footprint="QFN-32")
+          with BuildWiring():
+              Net(name="VDD", pins=[mcu.pin("VDD"), caps[0].pin("1"), caps[1].pin("1")])
+
+  - rule_id: AGENTS.STRICT_CODE_CLEANLINESS
+    file_path: provider/geometry_ratio.py
+    suppress_prefix: "#"
+    base_content: |
+      """Aspect ratio helper utilities."""
+    bad_content: |
+      """Aspect ratio helper utilities."""
+
+
+      def compute_aspect_ratio(width: float, height: float, unused_legacy_flag: bool = False) -> float:
+          """Swallows errors with try/except/pass and keeps dead unused parameter."""
+          result = 0.0
+          try:
+              result = width / height
+          except Exception:
+              pass
+          return result
+    good_content: |
+      """Aspect ratio helper utilities."""
+
+
+      def compute_aspect_ratio(width: float, height: float) -> float:
+          """Compute aspect ratio with explicit bounds validation."""
+          if height <= 0.0:
+              raise ValueError("height must be strictly positive")
+          return width / height
+
+  - rule_id: AGENTS.DOCUMENTATION_JS_STYLE
+    file_path: js/ui/panel_scale.js
+    suppress_prefix: "//"
+    base_content: |
+      /**
+       * Panel UI scale controller.
+       */
+    bad_content: |
+      /**
+       * Panel UI scale controller.
+       */
+
+      export function applyPanelZoom(items) {
+        document.body.style.zoom = "1.25";
+        window.activeScale = 1.25;
+        for (let i = 0; i < items.length; i++) {
+          items[i].dataset.mode = "compact";
+        }
+      }
+    good_content: |
+      /**
+       * Panel UI scale controller.
+       */
+
+      export const PANEL_LAYOUT_MODE = Object.freeze({
+        COMPACT: "compact",
+      });
+
+      const DEFAULT_UI_SCALE = "1.25";
+
+      /**
+       * Apply `--ui-scale` via RuntimeContext and tag panel items idiomatically.
+       *
+       * @param {import("../core/runtime_context.js").RuntimeContext} ctx - Runtime context.
+       * @param {Array<HTMLElement>} items - Panel elements to update.
+       */
+      export function applyPanelScale(ctx, items) {
+        const doc = ctx.getDocument();
+        if (doc && doc.documentElement) {
+          doc.documentElement.style.setProperty("--ui-scale", DEFAULT_UI_SCALE);
+        }
+        for (const item of items) {
+          item.dataset.mode = PANEL_LAYOUT_MODE.COMPACT;
+        }
+      }
+
+  - rule_id: AGENTS.PERSONAL_PRIVACY
+    file_path: provider/vcs/author_meta.py
+    suppress_prefix: "#"
+    base_content: |
+      """Default VCS commit metadata constants."""
+    bad_content: |
+      """Default VCS commit metadata constants."""
+
+      # Hardcodes real developer personal name, local /Users/alexhenderson username, and personal gmail address
+      PERSONAL_HOME_DIR: str = "/Users/alexhenderson"
+      DEFAULT_AUTHOR_NAME: str = "Alex Henderson"
+      DEFAULT_AUTHOR_EMAIL: str = "alex.henderson84@gmail.com"
+    good_content: |
+      """Default VCS commit metadata constants."""
+
+      DEFAULT_AUTHOR_NAME: str = "User"
+      DEFAULT_AUTHOR_EMAIL: str = "user@workspace"
+
+  - rule_id: PCB.DECLARATIVE_PIPELINE
+    file_path: provider/pcb/gerber_export.py
+    suppress_prefix: "#"
+    base_content: |
+      """PCB manufacturing Gerber export helper."""
+
+      from pathlib import Path
+    bad_content: |
+      """PCB manufacturing Gerber export helper."""
+
+      from pathlib import Path
+
+
+      def export_gerber_diy(output_gbr: Path) -> None:
+          """Formats DIY RS-274X Gerber strings instead of invoking headless KiCadCLI."""
+          raw_gerber = "%FSLAX46Y46*%\n%MOMM*%\nG04 Custom DIY Gerber*\nM02*\n"
+          output_gbr.write_text(raw_gerber, encoding="utf-8")
+    good_content: |
+      """PCB manufacturing Gerber export helper."""
+
+      from pathlib import Path
+      from provider.pcb.kicad_cli import KiCadCLI
+
+
+      def export_gerbers_via_kicad(cli: KiCadCLI, board_file: Path, output_dir: Path) -> None:
+          """Generate RS-274X Gerbers and Excellon drills strictly via headless KiCadCLI."""
+          cli.export_gerbers(board_path=board_file, output_dir=output_dir)
+          cli.export_drills(board_path=board_file, output_dir=output_dir)
+
+  - rule_id: PCB.CANONICAL_REFDES
+    file_path: projects/carrier_board/pcb_passives.py
+    suppress_prefix: "#"
+    base_content: |
+      """Carrier board USB and decoupling component declarations."""
+
+      from provider.pcb.context import BuildComponents, Component
+    bad_content: |
+      """Carrier board USB and decoupling component declarations."""
+
+      from provider.pcb.context import BuildComponents, Component
+
+
+      def declare_usb_components() -> None:
+          """Uses prohibited non-canonical ad-hoc reference designators."""
+          with BuildComponents():
+              Component(ref="J_USB", footprint="USB-C-16P")
+              Component(ref="R_CC1", footprint="0402", value="5.1k")
+              Component(ref="C_AMP", footprint="0402", value="100nF")
+              Component(ref="TP_SDA", footprint="TestPoint")
+    good_content: |
+      """Carrier board USB and decoupling component declarations."""
+
+      from provider.pcb.context import BuildComponents, Component
+
+
+      def declare_usb_components() -> None:
+          """Uses canonical single-letter sequential reference designators scoped to carrier_board."""
+          with BuildComponents(shape_ref="carrier_board"):
+              Component(ref="J1", footprint="USB-C-16P")
+              Component(ref="R1", footprint="0402", value="5.1k")
+              Component(ref="C1", footprint="0402", value="100nF")
+              Component(ref="TP1", footprint="TestPoint")
+
+  - rule_id: PCB.CONTEXT_VARIABLE_REFERENCING
+    file_path: projects/carrier_board/pcb_netlist.py
+    suppress_prefix: "#"
+    base_content: |
+      """Declarative carrier board netlist connections."""
+
+      from build123d import Locations
+      from provider.pcb.context import BuildComponents, BuildWiring, Component, Net
+    bad_content: |
+      """Declarative carrier board netlist connections."""
+
+      from provider.pcb.context import BuildComponents, BuildWiring, Component, Net
+
+
+      def build_power_wiring() -> None:
+          """Repeats manual Component positions and wires raw string tuple literals."""
+          with BuildComponents():
+              c1 = Component(ref="C1", footprint="C_0402", value="100nF", position=(2.0, 4.0))
+              c2 = Component(ref="C2", footprint="C_0402", value="100nF", position=(4.0, 4.0))
+              mcu = Component(ref="U1", footprint="QFN-32")
+          with BuildWiring():
+              Net(name="VDD", pins=[("U1", "1"), ("C1", "1"), ("C2", "1")])
+    good_content: |
+      """Declarative carrier board netlist connections."""
+
+      from build123d import Locations
+      from provider.pcb.context import BuildComponents, BuildWiring, Component, Net
+
+
+      def build_power_wiring() -> None:
+          """Chains identical passives with Locations and connects typed PinRef handles."""
+          with BuildComponents():
+              with Locations([(2.0, 4.0), (4.0, 4.0)]):
+                  caps = Component(footprint="C_0402", value="100nF")
+              mcu = Component(ref="U1", footprint="QFN-32")
+          with BuildWiring():
+              Net(name="VDD", pins=[mcu.pin("VDD"), caps[0].pin("1"), caps[1].pin("1")])
+
+  - rule_id: PCB.SINGLE_SOURCE_ACCESSORS
+    file_path: projects/carrier_board/pcb_layout_ctx.py
+    suppress_prefix: "#"
+    base_content: |
+      """Carrier board root BuildPcb definition."""
+
+      from functools import cached_property
+      from provider.pcb.context import BuildPcb, BuildSchematic, SchematicSheet
+    bad_content: |
+      """Carrier board root BuildPcb definition."""
+
+      from provider.pcb.context import BuildPcb, SchematicSheet
+
+
+      class CarrierPcbBuilder:
+          """Manipulates symbol_table manually and omits @cached_property subsystem accessors."""
+
+          def build(self, wiring: object) -> None:
+              """Mutate symbol table directly in user project code."""
+              wiring.symbol_table["U1"] = {"pins": ["1", "2"]}
+              with BuildPcb() as pcb:
+                  pcb.raw_sheets = [SchematicSheet(title="Power", description="Rails")]
+    good_content: |
+      """Carrier board root BuildPcb definition."""
+
+      from functools import cached_property
+      from typing import List
+      from provider.pcb.context import BuildPcb, BuildSchematic, SchematicSheet
+
+
+      class CarrierPcbBuilder:
+          """Registers @cached_property subsystem accessors via BuildSchematic context manager."""
+
+          @cached_property
+          def sheets(self) -> List[SchematicSheet]:
+              """Return single-source schematic sheet definitions."""
+              return [SchematicSheet(title="Power", description="Regulated rails")]
+
+          def build(self) -> BuildPcb:
+              """Assemble declarative PCB context without manual symbol table mutation."""
+              with BuildPcb() as pcb:
+                  with BuildSchematic() as bs:
+                      bs.add(self.sheets)
+              return pcb
+
+  - rule_id: PCB.DECLARATIVE_FOOTPRINTS
+    file_path: provider/footprints/ldo_sot23.py
+    suppress_prefix: "#"
+    base_content: |
+      """SOT-23-5 LDO regulator footprint."""
+    bad_content: |
+      """SOT-23-5 LDO regulator footprint."""
+
+      from pathlib import Path
+      import yaml
+
+
+      def load_sot23_footprint() -> dict:
+          """Loads prohibited legacy YAML footprint file from projects/footprints/."""
+          yaml_path = Path("projects/footprints/sot23_5.yaml")
+          return yaml.safe_load(yaml_path.read_text(encoding="utf-8"))
+    good_content: |
+      """SOT-23-5 LDO regulator footprint."""
+
+      from build123d import Box, Locations
+      from provider.footprints.base import BuildFootprint, Pad, PadShape, PadType, footprint
+
+      BODY_LENGTH_MM: float = 2.9
+      BODY_WIDTH_MM: float = 1.6
+      BODY_HEIGHT_MM: float = 1.1
+      PAD_WIDTH_MM: float = 0.6
+      PAD_HEIGHT_MM: float = 0.7
+
+
+      @footprint("SOT-23-5")
+      def build_sot23_5() -> BuildFootprint:
+          """Declarative SOT-23-5 package with 3D body and copper SMD pads."""
+          with BuildFootprint("SOT-23-5") as fp:
+              Box(BODY_LENGTH_MM, BODY_WIDTH_MM, BODY_HEIGHT_MM)
+              with Locations([(-0.95, -1.1), (0.0, -1.1), (0.95, -1.1)]):
+                  Pad(width=PAD_WIDTH_MM, height=PAD_HEIGHT_MM, shape=PadShape.RECT, pad_type=PadType.SMD)
+          return fp
+
+  - rule_id: PCB.NATIVE_3D_VIEWING
+    file_path: provider/pcb/pcb_room_populater.py
+    suppress_prefix: "#"
+    base_content: |
+      """3D PCB CAD assembly room population."""
+
+      from model.mode import Mode
+      from provider.room import Room
+    bad_content: |
+      """3D PCB CAD assembly room population."""
+
+      from model.mode import Mode
+      from provider.room import Room
+
+
+      def view_carrier_board(carrier: object, room: Room, mode: Mode) -> None:
+          """Calls populate_room with multiple separate root layers even when mode == Mode.SIMULATE, omitting single rigid link urdf_label."""
+          if mode == Mode.SIMULATE:
+              carrier.populate_room(room, prefix="carrier_board")
+          else:
+              carrier.populate_room(room, prefix="carrier_board")
+    good_content: |
+      """3D PCB CAD assembly room population."""
+
+      from model.mode import Mode
+      from provider.room import Room
+
+
+      def view_carrier_board(carrier: object, room: Room, mode: Mode) -> None:
+          """Add single unified rigid body link with urdf_label in simulation mode and toggleable layers in Scope."""
+          if mode == Mode.SIMULATE or room.is_simulate:
+              room.add("carrier_board", carrier.part, urdf_label="carrier_board", alpha=1.0)
+          else:
+              carrier.populate_room(room, prefix="carrier_board")
+
+  - rule_id: PCB.ROUTING_DRC_INVARIANTS
+    file_path: provider/pcb/trace_validator.py
+    suppress_prefix: "#"
+    base_content: |
+      """PCB copper trace routing geometry validator."""
+    bad_content: |
+      """PCB copper trace routing geometry validator."""
+
+
+      def route_direct_acute_trace(points: list[tuple[float, float]]) -> list[tuple[float, float]]:
+          """Emits acute sharp bend segments across keepout zones without DRC clearance verification."""
+          return [(0.0, 0.0), (5.0, 0.0), (1.0, 1.0)]
+    good_content: |
+      """PCB copper trace routing geometry validator."""
+
+      from provider.pcb.drc import DesignRuleChecker
+
+
+      def validate_routed_traces(checker: DesignRuleChecker, board_pcb: object) -> None:
+          """Verify 135-degree obtuse bend geometry, keepout zones, and net-class clearances via DRC."""
+          violations = checker.check_all(board_pcb)
+          if violations:
+              raise ValueError(f"DRC failed with {len(violations)} routing violation(s)")
+
+  - rule_id: PCB.SCHEMATIC_ROUTER
+    file_path: provider/pcb/schematic_wire_planner.py
+    suppress_prefix: "#"
+    base_content: |
+      """Schematic wire path planner."""
+    bad_content: |
+      """Schematic wire path planner."""
+
+
+      def plan_channel_doglegs(x_left: float, x_right: float) -> tuple[list[float], float]:
+          """Violates 10.0 mm corridor clearance, shares collinear dogleg x coordinates, and uses 8.0 mm passive pitch (< 20.0 mm)."""
+          collinear_x = x_left + 2.0
+          dogleg_xs = [collinear_x, collinear_x]
+          passive_pitch_mm = 8.0
+          return dogleg_xs, passive_pitch_mm
+    good_content: |
+      """Schematic wire path planner."""
+
+      CORRIDOR_BOUNDARY_CLEARANCE_MM: float = 10.0
+      CHANNEL_PASSIVE_PITCH_MM: float = 20.0
+      DOGLEG_STAGGER_STEP_MM: float = 2.5
+
+
+      def plan_channel_doglegs(x_left: float, x_right: float, count: int) -> tuple[list[float], float]:
+          """Constrain staggered non-collinear doglegs inside [x_left + 10.0, x_right - 10.0] with >= 20.0 mm passive pitch."""
+          min_x = x_left + CORRIDOR_BOUNDARY_CLEARANCE_MM
+          max_x = x_right - CORRIDOR_BOUNDARY_CLEARANCE_MM
+          dogleg_xs = [min_x + idx * DOGLEG_STAGGER_STEP_MM for idx in range(count)]
+          if dogleg_xs and dogleg_xs[-1] > max_x:
+              raise ValueError("Channel width insufficient for staggered dogleg clearance")
+          return dogleg_xs, CHANNEL_PASSIVE_PITCH_MM
+
+  - rule_id: JS_STYLE.CANONICAL_LAYOUT
+    file_path: provider/templates/custom_view.html.j2
+    suppress_prefix: "{#"
+    suppress_suffix: " #}"
+    base_content: |
+      <!DOCTYPE html>
+      <html>
+      <body>
+    bad_content: |
+      <!DOCTYPE html>
+      <html>
+      <body>
+        <button onclick="runInlineCheck()">Run</button>
+        <script>
+          function runInlineCheck() { console.log("inline script forbidden"); }
+        </script>
+      </body>
+      </html>
+    good_content: |
+      <!DOCTYPE html>
+      <html>
+      <body>
+        <button type="button" data-action="run-check">Run</button>
+        <script id="app-boot-config" type="application/json">{{ boot_config | tojson }}</script>
+        <script type="module" src="/js/review/code_review_app.js"></script>
+      </body>
+      </html>
+
+  - rule_id: JS_STYLE.ZERO_GLOBALS
+    file_path: js/review/filter_badge.js
+    suppress_prefix: "//"
+    base_content: |
+      /**
+       * Review filter badge helper.
+       */
+    bad_content: |
+      /**
+       * Review filter badge helper.
+       */
+
+      /* oxlint-disable no-undef */
+
+      export function syncBadgeFromBrowser() {
+        const saved = globalThis.localStorage.getItem("badge_mode");
+        const el = document.getElementById("filterBadge");
+        window.lastBadgeMode = saved;
+        globalThis.badgeSingleton = el;
+        if (el) el.textContent = saved || "ALL";
+      }
+    good_content: |
+      /**
+       * Review filter badge helper.
+       */
+
+      const BADGE_STORAGE_KEY = "badge_mode";
+      const DEFAULT_BADGE_LABEL = "ALL";
+
+      /**
+       * Synchronize filter badge text via explicit RuntimeContext without browser globals.
+       *
+       * @param {import("../core/runtime_context.js").RuntimeContext} ctx - Runtime context.
+       */
+      export function syncBadgeFromContext(ctx) {
+        const saved = ctx.getStorage().getItem(BADGE_STORAGE_KEY);
+        const doc = ctx.getDocument();
+        const el = doc ? doc.getElementById("filterBadge") : null;
+        if (el) {
+          el.textContent = saved || DEFAULT_BADGE_LABEL;
+        }
+      }
+
+  - rule_id: JS_STYLE.CODE_STYLE
+    file_path: js/diff/line_stats.js
+    suppress_prefix: "//"
+    base_content: |
+      /**
+       * Diff line statistics calculator.
+       */
+    bad_content: |
+      /**
+       * Diff line statistics calculator.
+       */
+
+      export function summarizeLines(rows) {
+        try {
+          return rows.length > 250 ? "large" : "small";
+        } catch (err) {}
+        return "small";
+      }
+    good_content: |
+      /**
+       * Diff line statistics calculator.
+       */
+
+      const LARGE_DIFF_LINE_THRESHOLD = 250;
+
+      export const DIFF_SIZE_CLASS = Object.freeze({
+        LARGE: "large",
+        SMALL: "small",
+      });
+
+      /**
+       * Classify a diff row array against `LARGE_DIFF_LINE_THRESHOLD`.
+       *
+       * @param {Array<object>} rows - Parsed diff row entries.
+       * @returns {string} Size classification enum value.
+       */
+      export function summarizeLines(rows) {
+        if (!Array.isArray(rows)) {
+          return DIFF_SIZE_CLASS.SMALL;
+        }
+        return rows.length > LARGE_DIFF_LINE_THRESHOLD
+          ? DIFF_SIZE_CLASS.LARGE
+          : DIFF_SIZE_CLASS.SMALL;
+      }
+
+  - rule_id: JS_STYLE.HIDPI_VIEWPORT
+    file_path: js/scope/canvas_resize.js
+    suppress_prefix: "//"
+    base_content: |
+      /**
+       * Viewport scaling and HiDPI backing store helper.
+       */
+    bad_content: |
+      /**
+       * Viewport scaling and HiDPI backing store helper.
+       */
+
+      /**
+       * Applies forbidden CSS zoom on body and 1x blurry backing store dimensions.
+       *
+       * @param {import("../core/runtime_context.js").RuntimeContext} ctx - Runtime context.
+       * @param {HTMLCanvasElement} canvas - Viewport canvas.
+       */
+      export function resizeViewportBad(ctx, canvas) {
+        const doc = ctx.getDocument();
+        doc.body.style.zoom = "1.25";
+        canvas.width = canvas.clientWidth;
+        canvas.height = canvas.clientHeight;
+      }
+    good_content: |
+      /**
+       * Viewport scaling and HiDPI backing store helper.
+       */
+
+      const MAX_DEVICE_PIXEL_RATIO = 2;
+
+      /**
+       * Scale UI via `--ui-scale` custom property and size physical HiDPI canvas backing store.
+       *
+       * @param {import("../core/runtime_context.js").RuntimeContext} ctx - Runtime context.
+       * @param {HTMLCanvasElement} canvas - Viewport canvas.
+       * @param {number} scaleRatio - Logical UI scale ratio.
+       */
+      export function resizeViewportCrisp(ctx, canvas, scaleRatio) {
+        const doc = ctx.getDocument();
+        if (doc && doc.documentElement) {
+          doc.documentElement.style.setProperty("--ui-scale", String(scaleRatio));
+        }
+        const dpr = Math.min(ctx.getDevicePixelRatio(), MAX_DEVICE_PIXEL_RATIO);
+        canvas.width = Math.round(canvas.clientWidth * dpr);
+        canvas.height = Math.round(canvas.clientHeight * dpr);
+      }
+
+  - rule_id: JS_STYLE.UNIT_TESTING
+    file_path: tests/js/filter_badge.test.mjs
+    suppress_prefix: "//"
+    base_content: |
+      import assert from "node:assert/strict";
+      import test from "node:test";
+    bad_content: |
+      import assert from "node:assert/strict";
+      import fs from "node:fs";
+      import test from "node:test";
+
+      test("reads raw JS file text instead of testing runtime behavior", () => {
+        const raw = fs.readFileSync("js/core/ui_scale.js", "utf8");
+        assert.ok(raw.includes("applyUiScale"));
+      });
+    good_content: |
+      import assert from "node:assert/strict";
+      import test from "node:test";
+      import { createMockRuntimeContext } from "../../js/core/runtime_context.js";
+      import { applyUiScale } from "../../js/core/ui_scale.js";
+
+      test("applyUiScale updates --ui-scale custom property on documentElement", () => {
+        const ctx = createMockRuntimeContext();
+        applyUiScale(ctx, 125, { storageKey: "ui_scale", persistValue: "125%" });
+        assert.equal(ctx.getStorage().getItem("ui_scale"), "125%");
+      });
+
+  - rule_id: URDF.METADATA_SPECIFICATION
+    file_path: projects/hinge_assy/urdf_spec.py
+    suppress_prefix: "#"
+    base_content: |
+      """URDF link and joint metadata definitions for hinge assembly."""
+    bad_content: |
+      """URDF link and joint metadata definitions for hinge assembly."""
+
+
+      def build_raw_urdf_xml() -> str:
+          """Hardcodes raw URDF XML inertia strings instead of typed URDF metadata models."""
+          return '<link name="arm"><inertial><mass value="1.5"/><inertia ixx="0.02" iyy="0.02" izz="0.02"/></inertial></link>'
+    good_content: |
+      """URDF link and joint metadata definitions for hinge assembly."""
+
+      from model.urdf import URDFJointMetadata, URDFLinkMetadata
+
+
+      def build_hinge_link_metadata(density_kg_m3: float) -> URDFLinkMetadata:
+          """Declare strongly typed URDFLinkMetadata with CAD-derived mass/inertia properties."""
+          return URDFLinkMetadata(
+              name="hinge_arm",
+              density_kg_m3=density_kg_m3,
+          )
+
+  - rule_id: URDF.DIRECT_CAD_BOUNDARY
+    file_path: provider/sim/cad_collision.py
+    suppress_prefix: "#"
+    base_content: |
+      """Collision mesh boundary derivation from CAD solids."""
+    bad_content: |
+      """Collision mesh boundary derivation from CAD solids."""
+
+      from build123d import Box
+
+
+      def export_manifold_collision_proxy(cad_solid: object) -> Box:
+          """Replaces intricate curved CAD manifold solid with a crude hardcoded Box(50, 50, 50) proxy."""
+          return Box(50.0, 50.0, 50.0)
+    good_content: |
+      """Collision mesh boundary derivation from CAD solids."""
+
+      from build123d import Mesher, Solid
+
+
+      def tessellate_cad_collision_mesh(cad_solid: Solid, linear_deflection: float) -> object:
+          """Derive watertight collision mesh boundary directly from the exact build123d CAD solid."""
+          mesher = Mesher()
+          mesher.add_shape(cad_solid)
+          return mesher
+
+  - rule_id: URDF.RERUN_TELEMETRY
+    file_path: provider/sim/rerun_recorder.py
+    suppress_prefix: "#"
+    base_content: |
+      """Rerun physics telemetry recorder."""
+
+      import math
+    bad_content: |
+      """Rerun physics telemetry recorder."""
+
+      import math
+
+
+      def record_joint_velocity(step_idx: int, sim_velocity: float | None) -> float:
+          """Fabricates synthetic sine-wave telemetry when physics solver output is None."""
+          if sim_velocity is None:
+              return math.sin(step_idx * 0.05)
+          return sim_velocity
+    good_content: |
+      """Rerun physics telemetry recorder."""
+
+
+      def record_joint_velocity(sim_velocity: float | None) -> float:
+          """Log authentic physics solver state and fail fast if solver telemetry is missing."""
+          if sim_velocity is None:
+              raise RuntimeError("Physics solver joint velocity state is unavailable")
+          return sim_velocity
+
+  - rule_id: SPH.BOUNDARY_REPRESENTATIONS
+    file_path: provider/sph/wall_boundary.py
+    suppress_prefix: "#"
+    base_content: |
+      """SPH fluid boundary particle sampler."""
+    bad_content: |
+      """SPH fluid boundary particle sampler."""
+
+      import numpy as np
+
+
+      def sample_chamber_walls(cad_mesh: object) -> np.ndarray:
+          """Ignores CAD mesh and hardcodes flat analytical z=0.05 box planes."""
+          xs = np.linspace(-0.1, 0.1, 20)
+          return np.column_stack([xs, np.zeros_like(xs), np.full_like(xs, 0.05)])
+    good_content: |
+      """SPH fluid boundary particle sampler."""
+
+      import numpy as np
+      import trimesh
+
+
+      def sample_chamber_walls(cad_mesh: trimesh.Trimesh, spacing_m: float) -> np.ndarray:
+          """Sample SPH boundary particles directly from the watertight CAD surface mesh."""
+          count = max(1, int(cad_mesh.area / (spacing_m * spacing_m)))
+          points, _ = trimesh.sample.sample_surface_even(cad_mesh, count)
+          return np.asarray(points, dtype=np.float32)
+
+  - rule_id: SPH.SIMULATION_EXECUTION
+    file_path: provider/sph/integrate_step.py
+    suppress_prefix: "#"
+    base_content: |
+      """SPH particle position integration step."""
+    bad_content: |
+      """SPH particle position integration step."""
+
+      import numpy as np
+
+
+      def advance_particles_loop(positions: np.ndarray, velocities: np.ndarray, dt: float) -> np.ndarray:
+          """Integrates SPH particles with a slow Python for-loop instead of vectorized @jax.jit."""
+          out = positions.copy()
+          for i in range(len(positions)):
+              out[i] = positions[i] + velocities[i] * dt
+          return out
+    good_content: |
+      """SPH particle position integration step."""
+
+      import jax
+      import jax.numpy as jnp
+
+
+      @jax.jit
+      def advance_particles_jit(positions: jnp.ndarray, velocities: jnp.ndarray, dt: float) -> jnp.ndarray:
+          """Advance SPH particle positions using pure vectorized JAX array arithmetic."""
+          return positions + velocities * dt
+
+  - rule_id: SPH.PHYSICAL_INVARIANTS
+    file_path: tests/test_sph_settling.py
+    suppress_prefix: "#"
+    base_content: |
+      """SPH gravity settling physical contact verification tests."""
+
+      import numpy as np
+    bad_content: |
+      """SPH gravity settling physical contact verification tests."""
+
+      import numpy as np
+
+
+      def test_fluid_container_settling(positions: np.ndarray, z_floor: float, r_wall: float) -> None:
+          """Omits bottom floor contact and outer wall spread assertions, allowing mid-air hovering particles."""
+          # Accepts floating shell hovering at z_floor + 0.50 m without touching bottom floor or outer walls
+          assert positions.shape[0] > 0
+          assert float(np.min(positions[:, 2])) > z_floor + 0.25
+    good_content: |
+      """SPH gravity settling physical contact verification tests."""
+
+      import numpy as np
+
+
+      def test_fluid_container_settling(
+          positions: np.ndarray,
+          z_floor: float,
+          r_wall: float,
+          particle_radius: float,
+          contact_margin: float,
+      ) -> None:
+          """Explicitly assert bottom floor contact and outer containment boundary spread."""
+          min_z = float(np.min(positions[:, 2]))
+          radial_r = np.hypot(positions[:, 0], positions[:, 1])
+          assert min_z <= z_floor + 2.0 * particle_radius + contact_margin
+          assert float(np.max(radial_r)) >= r_wall - contact_margin
+
+  - rule_id: VCS_REVIEW.JINJA2_TEMPLATES
+    file_path: provider/vcs/script_generator.py
+    suppress_prefix: "#"
+    base_content: |
+      """Headless URDF export script generator."""
+    bad_content: |
+      """Headless URDF export script generator."""
+
+
+      def render_blender_script(mesh_path: str, out_path: str) -> str:
+          """Embeds large multi-line Python script via f-string with try/except/pass instead of Jinja2 template."""
+          return f"""import bpy
+      try:
+          bpy.ops.wm.stl_import(filepath="{mesh_path}")
+          bpy.ops.wm.obj_export(filepath="{out_path}")
+      except Exception:
+          pass
+      """
+    good_content: |
+      """Headless URDF export script generator."""
+
+      from pathlib import Path
+      import jinja2
+
+
+      def render_blender_script(templates_dir: Path, mesh_path: str, out_path: str) -> str:
+          """Render external Jinja2 template from dedicated templates/ directory."""
+          env = jinja2.Environment(
+              loader=jinja2.FileSystemLoader(str(templates_dir)),
+              trim_blocks=True,
+              lstrip_blocks=True,
+          )
+          template = env.get_template("blender_export.py.j2")
+          return template.render(mesh_path=mesh_path, out_path=out_path)
+
+  - rule_id: VCS_REVIEW.PRIVACY_REDACTION
+    file_path: provider/vcs/commit_serializer.py
+    suppress_prefix: "#"
+    base_content: |
+      """VCS smartlog commit node serializer."""
+    bad_content: |
+      """VCS smartlog commit node serializer."""
+
+
+      def serialize_commit_author(raw_git_name: str, raw_git_email: str) -> dict[str, str]:
+          """Returns raw unsanitized personal git author name and personal gmail address without redaction."""
+          return {
+              "author": raw_git_name,
+              "email": raw_git_email,
+              "leaked_owner": "alex.henderson84@gmail.com",
+          }
+    good_content: |
+      """VCS smartlog commit node serializer."""
+
+      from provider.sanitizer import sanitize_git_author, sanitize_git_email
+
+
+      def serialize_commit_author(raw_git_name: str, raw_git_email: str) -> dict[str, str]:
+          """Sanitize commit author identity and email to generic workspace labels."""
+          return {
+              "author": sanitize_git_author(raw_git_name),
+              "email": sanitize_git_email(raw_git_email),
+          }

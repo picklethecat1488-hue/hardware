@@ -50,7 +50,7 @@ from model.bug_report import (
     ReviewTaskModel,
     ReviewTaskStatus,
 )
-from model.code_review import CommentModel, CommentStatus, ReviewSeverity, ReviewStatus
+from model.code_review import CommentModel, CommentStatus, ReviewSeverity, ReviewStatus, SuppressScope
 from provider.dashboard.server import DashboardServer, ensure_high_fd_limit
 from provider.vcs.git_engine import GitEngine, extract_line_snippet, get_git_root
 
@@ -78,6 +78,11 @@ def parse_arguments(args: Optional[List[str]] = None) -> argparse.Namespace:
         "accept-comment",
         "reopen-comment",
         "reject-comment",
+        "dismiss-comment",
+        "bot-review",
+        "apply-patch",
+        "suppress-comment",
+        "merge-check",
         "set-verdict",
     }
     has_subcommand = any(a in subcommand_names for a in raw_args)
@@ -491,12 +496,43 @@ def parse_arguments(args: Optional[List[str]] = None) -> argparse.Namespace:
     # reopen-comment
     p_reopen_c = subparsers.add_parser(
         "reopen-comment",
-        aliases=["reject-comment"],
-        help="Reopen a resolved or closed review comment ID to OPEN.",
+        help="Reopen a resolved, closed, or rejected review comment ID to OPEN.",
     )
     p_reopen_c.add_argument("id", nargs="?", default="", help="Comment ID.")
     p_reopen_c.add_argument("--id", dest="comment_id", default="")
     p_reopen_c.add_argument("--notes", default="", help="Optional reopen feedback notes.")
+
+    # reject-comment
+    p_reject_c = subparsers.add_parser(
+        "reject-comment",
+        aliases=["dismiss-comment"],
+        help="Reject/dismiss a review or bot comment ID (persisting bot_fingerprint suppression).",
+    )
+    p_reject_c.add_argument("id", nargs="?", default="", help="Comment ID.")
+    p_reject_c.add_argument("--id", dest="comment_id", default="")
+    p_reject_c.add_argument("--notes", default="", help="Optional rejection notes.")
+
+    # bot-review
+    p_bot_r = subparsers.add_parser("bot-review", help="Run offline SHUB diff compliance review.")
+    p_bot_r.add_argument("--rev", default="working", help="Target commit or range (default: working).")
+    p_bot_r.add_argument("--file", dest="bot_file", default="", help="Optional file path filter.")
+
+    # apply-patch
+    p_app_p = subparsers.add_parser("apply-patch", help="Apply a suggested bot patch for a comment ID.")
+    p_app_p.add_argument("id", nargs="?", default="", help="Comment ID.")
+    p_app_p.add_argument("--id", dest="comment_id", default="")
+    p_app_p.add_argument("--amend", action="store_true", help="Also amend HEAD commit with the patched file.")
+
+    # suppress-comment
+    p_sup_c = subparsers.add_parser("suppress-comment", help="Insert LINE, FILE, or DOC_RULE suppression for comment.")
+    p_sup_c.add_argument("id", nargs="?", default="", help="Comment ID.")
+    p_sup_c.add_argument("--id", dest="comment_id", default="")
+    p_sup_c.add_argument("--scope", choices=["line", "file", "doc"], default="line", help="Suppression scope.")
+    p_sup_c.add_argument("--notes", default="", help="Optional suppression rationale.")
+
+    # merge-check
+    p_mrg_c = subparsers.add_parser("merge-check", help="Run SHUB diff review & check zero open MUST_FIX findings.")
+    p_mrg_c.add_argument("revs", nargs="*", default=[], help="Optional revisions to check.")
 
     # set-verdict
     p_verd = subparsers.add_parser("set-verdict", help="Set overall review verdict from CLI.")
@@ -1369,7 +1405,7 @@ def main(cli_args: Optional[List[str]] = None) -> None:
                 sys.exit(1)
             print(f"Closed comment [{target_c.id}] on {target_c.file_path}:{target_c.start_line}")
             return
-        case "reopen-comment" | "reject-comment":
+        case "reopen-comment":
             comment_id = getattr(args, "comment_id", "") or getattr(args, "id", "")
             if not comment_id:
                 print("Error: Comment ID is required.", file=sys.stderr)
@@ -1381,6 +1417,62 @@ def main(cli_args: Optional[List[str]] = None) -> None:
                 sys.exit(1)
             print(f"Reopened comment [{target_c.id}] on {target_c.file_path}:{target_c.start_line}")
             return
+        case "reject-comment" | "dismiss-comment":
+            comment_id = getattr(args, "comment_id", "") or getattr(args, "id", "")
+            if not comment_id:
+                print("Error: Comment ID is required.", file=sys.stderr)
+                sys.exit(1)
+            notes = getattr(args, "notes", "") or "Rejected by user"
+            target_c = server.review_server.update_comment_status(comment_id, CommentStatus.REJECTED, notes=notes)
+            if not target_c:
+                print(f"Comment '{comment_id}' not found.", file=sys.stderr)
+                sys.exit(1)
+            print(f"Rejected comment [{target_c.id}] on {target_c.file_path}:{target_c.start_line}")
+            return
+        case "bot-review":
+            rev = getattr(args, "rev", "working") or "working"
+            bot_file = getattr(args, "bot_file", "") or None
+            res = server.review_server.run_bot_review(commit=rev, file_path=bot_file)
+            print(
+                f"[{res['bot_name']}] Reviewed {rev}: {res['added_count']} finding(s), "
+                f"{res['open_must_fix_count']} open MUST_FIX."
+            )
+            if res["open_must_fix_count"] > 0:
+                sys.exit(1)
+            return
+        case "apply-patch":
+            comment_id = getattr(args, "comment_id", "") or getattr(args, "id", "")
+            if not comment_id:
+                print("Error: Comment ID is required.", file=sys.stderr)
+                sys.exit(1)
+            res = server.review_server.apply_comment_patches(
+                comment_ids=[comment_id],
+                amend=bool(getattr(args, "amend", False)),
+            )
+            print(f"Applied patch for {res['applied_ids']} -> {', '.join(res['touched_files'])}")
+            return
+        case "suppress-comment":
+            comment_id = getattr(args, "comment_id", "") or getattr(args, "id", "")
+            if not comment_id:
+                print("Error: Comment ID is required.", file=sys.stderr)
+                sys.exit(1)
+            scope_map = {"line": SuppressScope.LINE, "file": SuppressScope.FILE, "doc": SuppressScope.DOC_RULE}
+            scope = scope_map[getattr(args, "scope", "line")]
+            res = server.review_server.suppress_comment(
+                comment_id=comment_id,
+                scope=scope,
+                reason=getattr(args, "notes", ""),
+            )
+            print(res["note"])
+            return
+        case "merge-check":
+            revs = list(getattr(args, "revs", []) or [])
+            res = server.review_server.check_merge_readiness(revisions=revs or None)
+            if res["merge_ready"]:
+                print("✅ Merge check PASSED: 0 open MUST_FIX findings.")
+                return
+            print(f"❌ Merge check FAILED: {res['blocking_count']} open MUST_FIX finding(s).", file=sys.stderr)
+            sys.exit(1)
         case "set-verdict":
             server.review_server.session.verdict = ReviewStatus(args.verdict)
             server.review_server.save_and_sync()

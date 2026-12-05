@@ -41,6 +41,7 @@ RESERVED_IDENTIFIERS: Set[str] = {
     "reviewer",
     "root",
     "runner",
+    "shub",
     "system",
     "tmp",
     "tree",
@@ -50,6 +51,7 @@ RESERVED_IDENTIFIERS: Set[str] = {
     "vagrant",
     "var",
     "working",
+    "xerxes",
     "github-actions",
     "github-actions[bot]",
 }
