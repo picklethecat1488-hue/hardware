@@ -744,12 +744,23 @@
     }
 
     .node-actions-row {
-
       display: flex;
       align-items: center;
       justify-content: flex-end;
       gap: 6px;
       margin-top: 4px;
+    }
+    .bot-review-commit-btn {
+      display: inline-flex;
+      align-items: center;
+      gap: 4px;
+      font-weight: 700;
+    }
+    .bot-pill-icon {
+      width: 11px;
+      height: 11px;
+      vertical-align: middle;
+      flex-shrink: 0;
     }
 
     /* Working Tree & File list items */
@@ -1162,6 +1173,23 @@
             <span class="node-author-date">Uncommitted</span>
           </div>
           <div class="node-subject">Local working tree changes &amp; staging area</div>
+          <div class="node-actions-row">
+            <button type="button"
+                    class="quake-btn quake-btn-default quake-btn-icon bot-review-commit-btn"
+                    data-action="bot-review-commit"
+                    data-commit="working"
+                    title="Run SHUB offline compliance diff review on working tree">
+              <img src="/static/bot-shub.svg" alt="" width="11" height="11" class="bot-pill-icon">
+              <span>SHUB</span>
+            </button>
+            <button type="button"
+                    class="quake-btn quake-btn-default quake-btn-icon jump-cr-btn"
+                    data-action="jump-cr"
+                    data-commit="working"
+                    title="Jump to Code Review for working tree">
+              <span>🔍 CR</span>
+            </button>
+          </div>
         </div>
 
         <!-- Render Commit Nodes -->
@@ -1273,6 +1301,14 @@
 
             <!-- Actions Row (BUG-199) -->
             <div class="node-actions-row">
+              <button type="button"
+                      class="quake-btn quake-btn-default quake-btn-icon bot-review-commit-btn"
+                      data-action="bot-review-commit"
+                      data-commit="{{ node.commit_hash }}"
+                      title="Run SHUB offline compliance diff review on {{ node.short_hash }}">
+                <img src="/static/bot-shub.svg" alt="" width="11" height="11" class="bot-pill-icon">
+                <span>SHUB</span>
+              </button>
               <button type="button"
                       class="quake-btn quake-btn-default quake-btn-icon jump-cr-btn {% if node.cr_reviewed %}cr-reviewed{% endif %}"
                       data-action="jump-cr"
@@ -1565,6 +1601,8 @@
     "issueKind": "bug",
     "trackerRoute": "/bugs",
     "issueLabel": "BUG",
+    "botName": "SHUB",
+    "botIcon": "/static/bot-shub.svg",
     "branches": [
       {% for b in session.branches %}
       {

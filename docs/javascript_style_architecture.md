@@ -5,6 +5,7 @@ Architectural invariants, coding style standards, zero-globals isolation rules, 
 ---
 
 ## 1. Canonical Single-Root Module Layout & Zero Inline Template JS
+<!-- bot-review: id=JS_STYLE.CANONICAL_LAYOUT -->
 
 * **Single Canonical JS Directory**: All browser JavaScript ES modules live under a single root directory per repository:
   - `hardware`: `js/` (`js/core/`, `js/diff/`, `js/vcs/`, `js/review/`, `js/tracker/`, `js/scope/`, and `js/static/`)
@@ -19,6 +20,7 @@ Architectural invariants, coding style standards, zero-globals isolation rules, 
 ---
 
 ## 2. Strict Zero-Globals & `RuntimeContext` Accessor Mandate
+<!-- bot-review: id=JS_STYLE.ZERO_GLOBALS -->
 
 * **No Ambient Browser Globals**: `.oxlintrc.json` explicitly omits `"browser"` from `env` and enforces `eslint(no-undef)` with `--deny-warnings`. Undeclared browser globals (`window`, `document`, `localStorage`, `sessionStorage`, `navigator`, `location`, `history`, `fetch`, `requestAnimationFrame`, `ResizeObserver`, `CustomEvent`, etc.) are compile/lint errors everywhere outside `runtime_context.js`.
 * **Single Controlled Boundary (`js/core/runtime_context.js`)**:
@@ -30,6 +32,7 @@ Architectural invariants, coding style standards, zero-globals isolation rules, 
 ---
 
 ## 3. Code Style & Cleanliness Parity with Python & Rust
+<!-- bot-review: id=JS_STYLE.CODE_STYLE -->
 
 JavaScript modules are held to the exact same engineering rigor as Python and Rust production code:
 
@@ -43,6 +46,7 @@ JavaScript modules are held to the exact same engineering rigor as Python and Ru
 ---
 
 ## 4. Full Diff View Visibility & Cross-Repository Synchronization
+<!-- bot-review: workflow-only -->
 
 * **Unminified Source & Zero `.js` VCS Exclusions**: Ship readable, unminified ES modules across `js/` (including `js/static/vendor/three/three.module.js` and `js/static/vendor/three/addons/*.js`). `GitEngine` (`provider/vcs/git_engine.py` / `tools/vcs/git_engine.py`) must maintain **zero `.js` or `.mjs` path exclusions** so every JavaScript module—including the 3D engine—is inspectable and reviewable line-by-line in Forge Diff View and Code Review.
 * **Byte-for-Byte Cross-Repo Parity**: Shared workstation modules (`js/core/`, `js/diff/`, `js/vcs/`, `js/review/`, `js/tracker/`) and their corresponding unit test suites (`shared_*.test.mjs`, `runtime_context.test.mjs`) MUST remain byte-for-byte identical between `hardware/js/` and `firmware/tools/js/`. Any bug fix or enhancement in one repository must be mirrored immediately to the other.
@@ -50,6 +54,7 @@ JavaScript modules are held to the exact same engineering rigor as Python and Ru
 ---
 
 ## 5. Retina HiDPI, Crisp Typography & 60–120 FPS CAD/PCB/Sim Viewport
+<!-- bot-review: id=JS_STYLE.HIDPI_VIEWPORT -->
 
 * **Never Use Document-Level CSS `zoom`**: Never set `document.documentElement.style.zoom` (which causes browsers to render `<canvas>` backing stores at fractional logical sizes and bilinearly upscale them). Drive HUD font and control scaling strictly via `--ui-scale` CSS custom properties (`js/core/ui_scale.js`).
 * **Native Physical `devicePixelRatio` Backing Stores**:
@@ -65,6 +70,7 @@ JavaScript modules are held to the exact same engineering rigor as Python and Ru
 ---
 
 ## 6. Isolated Parallel Unit Testing & Pre-Commit Validation
+<!-- bot-review: id=JS_STYLE.UNIT_TESTING -->
 
 * **Test Isolation**: All JavaScript unit tests live in `tests/js/*.test.mjs` (`hardware`) and `tools/tests/js/*.test.mjs` (`firmware`), completely separated from production modules under `js/`.
 * **Parallel Execution**: Run the Node built-in test runner concurrently across CPU cores:

@@ -26,11 +26,19 @@ from model.code_review import (
     ReviewSessionModel,
     ReviewSeverity,
     ReviewStatus,
+    SuppressScope,
 )
 from provider.vcs.git_engine import (
     GitEngine,
     extract_line_snippet,
     get_git_root,
+)
+from provider.code_review.bot_reviewer import (
+    BotDiffReviewer,
+    LLMReviewBackend,
+    PatchApplier,
+    SuppressionInserter,
+    build_default_llm_backend,
 )
 from provider.code_review.markdown_exporter import MarkdownReviewExporter, comment_matches_revisions
 from provider.code_review.sqlite_store import SQLiteReviewStore
@@ -111,6 +119,10 @@ class ReviewRequestHandler(BaseHTTPRequestHandler):
                 self.send_header("Access-Control-Allow-Origin", "*")
                 self.end_headers()
                 self.wfile.write(raw_bytes)
+            case "/api/review/merge_check":
+                rev_param = query.get("revisions", [""])[0]
+                revs = [r.strip() for r in rev_param.split(",") if r.strip()] if rev_param else None
+                self._send_json(self.server.check_merge_readiness(revisions=revs))
             case _:
                 self.send_error(404, "Endpoint not found")
 
@@ -136,6 +148,15 @@ class ReviewRequestHandler(BaseHTTPRequestHandler):
                 self._handle_edit_comment(data)
             case "/api/comment/status" | "/api/review/comment/status":
                 self._handle_update_comment_status(data)
+            case "/api/comment/apply_patch" | "/api/review/comment/apply_patch":
+                self._handle_apply_patch(data)
+            case "/api/comment/suppress" | "/api/review/comment/suppress":
+                self._handle_suppress_comment(data)
+            case "/api/review/bot_run" | "/api/bot_run":
+                self._handle_bot_run(data)
+            case "/api/review/merge_check":
+                revs = data.get("revisions") if isinstance(data, dict) else None
+                self._send_json(self.server.check_merge_readiness(revisions=revs))
             case "/api/file_status":
                 self._handle_update_file_status(data)
             case "/api/verdict":
@@ -386,6 +407,59 @@ class ReviewRequestHandler(BaseHTTPRequestHandler):
         self.server.save_and_sync()
         self._send_json({"status": "ok", "update": update.model_dump(mode="json")})
 
+    def _handle_bot_run(self, data: dict) -> None:
+        """Execute offline `SHUB` / `XERXES` diff compliance review on requested revision."""
+        commit = str(data.get("commit", "working")).strip() or "working"
+        file_path_raw = str(data.get("file_path", "") or data.get("file", "")).strip()
+        file_path = file_path_raw if file_path_raw else None
+        try:
+            res = self.server.run_bot_review(commit=commit, file_path=file_path)
+        except (OSError, RuntimeError, ValueError) as exc:
+            self._send_json({"status": "error", "error": str(exc)}, status=400)
+            return
+        self._send_json(res)
+
+    def _handle_apply_patch(self, data: dict) -> None:
+        """Apply one or more bot-suggested unified diff patches to the working tree."""
+        ids_raw = data.get("ids")
+        single_id = str(data.get("id", "")).strip()
+        comment_ids = [str(x).strip() for x in ids_raw if str(x).strip()] if isinstance(ids_raw, list) else []
+        if single_id and single_id not in comment_ids:
+            comment_ids.append(single_id)
+        if not comment_ids:
+            self._send_json({"status": "error", "error": "Missing comment id(s)"}, status=400)
+            return
+        amend = bool(data.get("amend", False))
+        try:
+            res = self.server.apply_comment_patches(comment_ids=comment_ids, amend=amend)
+        except (OSError, RuntimeError, ValueError) as exc:
+            self._send_json({"status": "error", "error": str(exc)}, status=400)
+            return
+        self._send_json(res)
+
+    def _handle_suppress_comment(self, data: dict) -> None:
+        """Insert a `LINE`, `FILE`, or `DOC_RULE` suppression directive and close comment."""
+        cid = str(data.get("id", "")).strip()
+        scope_raw = str(data.get("scope", "LINE")).strip().upper()
+        reason = str(data.get("reason", "") or data.get("notes", "")).strip()
+        if not cid:
+            self._send_json({"status": "error", "error": "Missing comment id"}, status=400)
+            return
+        matched_scope: Optional[SuppressScope] = None
+        for cand in SuppressScope:
+            if cand.value == scope_raw:
+                matched_scope = cand
+                break
+        if matched_scope is None:
+            self._send_json({"status": "error", "error": f"Invalid suppress scope: {scope_raw}"}, status=400)
+            return
+        try:
+            res = self.server.suppress_comment(comment_id=cid, scope=matched_scope, reason=reason)
+        except (OSError, ValueError) as exc:
+            self._send_json({"status": "error", "error": str(exc)}, status=400)
+            return
+        self._send_json(res)
+
     def _send_json(self, payload: dict | list, status: int = 200) -> None:
         """Serialize and send JSON response."""
         content = json.dumps(payload).encode("utf-8")
@@ -422,9 +496,11 @@ class ReviewServer(ThreadingHTTPServer):
         revisions: Optional[list[str]] = None,
         fresh: bool = False,
         bind_and_activate: bool = True,
+        bot_backend: Optional[LLMReviewBackend] = None,
     ) -> None:
         """Initialize review HTTP server with config and persistent paths."""
         self.repo_root = repo_root or get_git_root()
+        self.bot_backend = bot_backend
         self.git_engine = GitEngine(repo_root=self.repo_root)
         self.exporter = MarkdownReviewExporter(repo_root=self.repo_root)
 
@@ -761,3 +837,165 @@ class ReviewServer(ThreadingHTTPServer):
     def get_url(self) -> str:
         """Return the browser URL for accessing the review dashboard."""
         return f"http://{self.host}:{self.actual_port}/"
+
+    def _build_bot_reviewer(self) -> BotDiffReviewer:
+        """Construct `BotDiffReviewer` bound to this server's SQLite store and feedback directory."""
+        backend = self.bot_backend if self.bot_backend is not None else build_default_llm_backend(auto_prefetch=True)
+        return BotDiffReviewer(
+            repo_root=self.repo_root,
+            backend=backend,
+            review_store=self.sqlite_store,
+            feedback_dir=self.feedback_dir,
+        )
+
+    def run_bot_review(self, commit: str = "working", file_path: Optional[str] = None) -> dict[str, Any]:
+        """Run offline bot diff review on `commit` and synchronize active review session."""
+        with self._lock:
+            reviewer = self._build_bot_reviewer()
+            res = reviewer.review_revision(revision=commit, only_file=file_path, persist=True)
+            reloaded = self.sqlite_store.load_session()
+            if reloaded is not None:
+                if self.session.revisions:
+                    self.session.comments = [
+                        c for c in reloaded.comments if comment_matches_revisions(c, self.session.revisions)
+                    ]
+                else:
+                    self.session.comments = list(reloaded.comments)
+                self.session.verdict = reloaded.verdict
+            self.save_and_sync()
+            return {
+                "status": "ok",
+                "bot_name": res.bot_name,
+                "bot_icon": res.bot_icon,
+                "revision": commit,
+                "added_count": len(res.findings),
+                "findings_count": len(res.findings),
+                "files_checked": len(res.reviewed_files),
+                "hunks_checked": res.llm_calls + res.cache_hits,
+                "open_must_fix_count": res.open_must_fix_count,
+                "open_proposal_count": res.open_proposal_count,
+                "open_nit_count": res.open_nit_count,
+                "findings": [c.model_dump(mode="json") for c in res.findings],
+                "session": self.session.model_dump(mode="json"),
+            }
+
+    def apply_comment_patches(self, comment_ids: list[str], amend: bool = False) -> dict[str, Any]:
+        """Apply unified diff patches from `comment_ids` to working tree and optionally amend `HEAD`."""
+        with self._lock:
+            targets: list[CommentModel] = []
+            for cid in comment_ids:
+                found: Optional[CommentModel] = None
+                for item in self.session.comments:
+                    if item.id == cid or item.uuid == cid:
+                        found = item
+                        break
+                if found is None and self.sqlite_store:
+                    found = self.sqlite_store.get_comment_by_id(cid)
+                if found is None:
+                    raise ValueError(f"Comment '{cid}' not found")
+                if not found.suggested_patch.strip():
+                    raise ValueError(f"Comment '{cid}' has no suggested_patch to apply")
+                targets.append(found)
+
+            touched_files: list[str] = []
+            applied_ids: list[str] = []
+            note_text = "Applied suggested patch and amended HEAD" if amend else "Applied suggested patch"
+
+            for target in targets:
+                PatchApplier.apply_unified_patch(
+                    repo_root=self.repo_root,
+                    file_path=target.file_path,
+                    unified_patch=target.suggested_patch,
+                )
+                if target.file_path not in touched_files:
+                    touched_files.append(target.file_path)
+                target.set_status(CommentStatus.RESOLVED, notes=note_text)
+                if self.sqlite_store:
+                    self.sqlite_store.save_comment(target)
+                applied_ids.append(target.id)
+
+            new_head_sha = ""
+            if amend and touched_files:
+                old_head = self.git_engine.get_head_commit()
+                head_msg = self.git_engine.get_head_commit_message() or "Apply bot review patch"
+                new_head_sha = self.git_engine.commit_files(
+                    message=head_msg,
+                    file_paths=touched_files,
+                    amend=True,
+                )
+                if old_head and new_head_sha:
+                    self.update_commit_hash(old_head, new_head_sha)
+
+            self.save_and_sync()
+            return {
+                "status": "ok",
+                "applied_ids": applied_ids,
+                "touched_files": touched_files,
+                "modified_files": touched_files,
+                "amended_commit": new_head_sha,
+                "session": self.session.model_dump(mode="json"),
+            }
+
+    def suppress_comment(
+        self,
+        comment_id: str,
+        scope: SuppressScope,
+        reason: str = "",
+    ) -> dict[str, Any]:
+        """Insert a `LINE`, `FILE`, or `DOC_RULE` suppression directive and close matching comments."""
+        with self._lock:
+            target: Optional[CommentModel] = None
+            for item in self.session.comments:
+                if item.id == comment_id or item.uuid == comment_id:
+                    target = item
+                    break
+            if target is None and self.sqlite_store:
+                target = self.sqlite_store.get_comment_by_id(comment_id)
+            if target is None:
+                raise ValueError(f"Comment '{comment_id}' not found")
+
+            note = SuppressionInserter.apply_suppression(
+                repo_root=self.repo_root,
+                comment=target,
+                scope=scope,
+                reason=reason,
+            )
+            target.set_status(CommentStatus.CLOSED, notes=note)
+            if self.sqlite_store:
+                self.sqlite_store.save_comment(target)
+
+            if scope in (SuppressScope.FILE, SuppressScope.DOC_RULE) and target.rule_id:
+                for sibling in self.session.comments:
+                    if sibling.status != CommentStatus.OPEN or sibling.rule_id != target.rule_id:
+                        continue
+                    if scope == SuppressScope.FILE and sibling.file_path != target.file_path:
+                        continue
+                    sibling.set_status(CommentStatus.CLOSED, notes=note)
+                    if self.sqlite_store:
+                        self.sqlite_store.save_comment(sibling)
+
+            self.save_and_sync()
+            return {
+                "status": "ok",
+                "scope": scope.value,
+                "note": note,
+                "modified_file": target.doc_path if scope == SuppressScope.DOC_RULE else target.file_path,
+                "comment": target.model_dump(mode="json"),
+                "session": self.session.model_dump(mode="json"),
+            }
+
+    def check_merge_readiness(self, revisions: Optional[list[str]] = None) -> dict[str, Any]:
+        """Run bot diff review across `revisions` and verify zero open `MUST_FIX` comments remain."""
+        with self._lock:
+            reviewer = self._build_bot_reviewer()
+            target_revs = list(revisions) if revisions else list(self.session.revisions)
+            res = reviewer.check_merge_readiness(target_revs)
+            reloaded = self.sqlite_store.load_session()
+            if reloaded is not None:
+                if self.session.revisions:
+                    self.session.comments = [
+                        c for c in reloaded.comments if comment_matches_revisions(c, self.session.revisions)
+                    ]
+                else:
+                    self.session.comments = list(reloaded.comments)
+            return res

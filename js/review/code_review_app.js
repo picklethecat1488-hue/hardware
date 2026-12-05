@@ -24,11 +24,16 @@ import { applyUiScale } from "../core/ui_scale.js";
 import { detectLanguage, renderDiff } from "../diff/diff_engine.js";
 import { logCli, setupCliDrawer, updateTargetUI } from "./cli_drawer.js";
 import {
+  COMMENT_STATUS,
+  applyCommentPatch,
   createInlineCommentCard,
   deleteReviewComment,
   editReviewComment,
   isCommentVisible,
   postReviewComment,
+  resolveCommentStatus,
+  runBotReview,
+  suppressReviewComment,
   updateReviewCommentStatus,
 } from "./comment_threads.js";
 import {
@@ -95,6 +100,8 @@ export function initCodeReviewApp(ctx = getRuntimeContext()) {
   const trackerRoute = config.trackerRoute || (issueKind === "worm" ? "/worms" : "/bugs");
   const issueLabel = config.issueLabel || (issueKind === "worm" ? "WORM" : "BUG");
   const openIssueApi = config.openIssueApi || (issueKind === "worm" ? "/api/open_worm" : "/api/open_bug");
+  const botName = String(config.botName || "BOT");
+  const botIcon = String(config.botIcon || "");
   const singleCommitBoot = Boolean(config.singleCommit);
 
   const state = {
@@ -400,6 +407,42 @@ export function initCodeReviewApp(ctx = getRuntimeContext()) {
     ctx.navigate(vscodeUrl);
   };
 
+  const isSelectedCommitHead = () => {
+    if (!state.selectedCommit || state.selectedCommit === "working") {
+      return false;
+    }
+    const commits = Array.isArray(state.commits) ? state.commits : [];
+    const matched = commits.find((c) => c.commit_hash === state.selectedCommit);
+    if (matched && typeof matched.is_head === "boolean") {
+      return matched.is_head;
+    }
+    return commits.length > 0 && commits[0].commit_hash === state.selectedCommit;
+  };
+
+  const getOpenPatchableComments = () => {
+    const comments = (state.session && state.session.comments) || [];
+    return comments.filter(
+      (c) =>
+        commentMatchesCommit(c, state.selectedCommit) &&
+        resolveCommentStatus(c) === COMMENT_STATUS.OPEN &&
+        Boolean(c.suggested_patch && String(c.suggested_patch).trim()),
+    );
+  };
+
+  const updateAcceptAllPatchesButton = () => {
+    const btn = resolveElement(ctx, "btnAcceptAllPatches");
+    if (!btn) {
+      return;
+    }
+    const patchable = getOpenPatchableComments();
+    if (patchable.length > 0) {
+      btn.style.display = "inline-flex";
+      btn.textContent = `✓ Accept All Patches (${patchable.length})`;
+    } else {
+      btn.style.display = "none";
+    }
+  };
+
   // --- Session, Commits, Files, & Diff Loading ---
   const loadSession = async () => {
     try {
@@ -410,6 +453,7 @@ export function initCodeReviewApp(ctx = getRuntimeContext()) {
         : "/api/session";
       state.session = await ctx.fetchJson(sessionUrl);
       updateSessionMetricsUI(ctx, state, config);
+      updateAcceptAllPatchesButton();
     } catch (err) {
       logCli(ctx, `Error loading review session: ${err.message}`, "red");
     }
@@ -466,6 +510,162 @@ export function initCodeReviewApp(ctx = getRuntimeContext()) {
     }
   };
 
+  const handleApplyCommentPatch = async (commentId, amend = false) => {
+    try {
+      const data = await applyCommentPatch(ctx, { id: commentId, amend });
+      if (data && data.status === "ok") {
+        const modifiedStr = Array.isArray(data.modified_files)
+          ? data.modified_files.join(", ")
+          : "";
+        const amendNote = data.amended_commit
+          ? ` (amended HEAD -> ${String(data.amended_commit).slice(0, 8)})`
+          : "";
+        logCli(
+          ctx,
+          `✓ Applied patch for comment [${commentId}]${modifiedStr ? ` -> ${modifiedStr}` : ""}${amendNote}`,
+          "green",
+        );
+        if (data.amended_commit) {
+          await loadCommits();
+        }
+        await loadSession();
+        if (state.selectedFile) {
+          await loadDiff();
+        }
+        refreshFilesUI();
+        showToast(
+          ctx,
+          data.amended_commit ? "Patch applied & HEAD amended" : "Suggested patch applied",
+          "success",
+        );
+      } else {
+        const errMsg = (data && (data.message || data.error)) || "Failed to apply patch";
+        logCli(ctx, `Error applying patch: ${errMsg}`, "red");
+        showToast(ctx, errMsg, "error");
+      }
+    } catch (err) {
+      logCli(ctx, `Error applying patch: ${err.message}`, "red");
+      showToast(ctx, `Error applying patch: ${err.message}`, "error");
+    }
+  };
+
+  const handleAcceptAllPatches = async () => {
+    const patchable = getOpenPatchableComments();
+    if (patchable.length === 0) {
+      showToast(ctx, "No open suggested patches on this revision");
+      return;
+    }
+    const ids = patchable.map((c) => c.id);
+    try {
+      const data = await applyCommentPatch(ctx, { ids, amend: false });
+      if (data && data.status === "ok") {
+        const appliedCount = Array.isArray(data.applied_ids) ? data.applied_ids.length : ids.length;
+        logCli(ctx, `✓ Applied ${appliedCount} suggested patch(es) to working tree.`, "green");
+        await loadSession();
+        if (state.selectedFile) {
+          await loadDiff();
+        }
+        refreshFilesUI();
+        showToast(ctx, `Applied ${appliedCount} patch(es)`, "success");
+      } else {
+        const errMsg = (data && (data.message || data.error)) || "Batch patch apply failed";
+        logCli(ctx, `Batch patch error: ${errMsg}`, "red");
+        showToast(ctx, errMsg, "error");
+      }
+    } catch (err) {
+      logCli(ctx, `Error applying patches: ${err.message}`, "red");
+      showToast(ctx, `Error applying patches: ${err.message}`, "error");
+    }
+  };
+
+  const handleSuppressComment = async (commentId, scope, reason = "") => {
+    try {
+      const data = await suppressReviewComment(ctx, { id: commentId, scope, reason });
+      if (data && data.status === "ok") {
+        const targetFile = data.modified_file || "";
+        logCli(
+          ctx,
+          `🔇 Inserted ${scope} suppression pragma${targetFile ? ` in ${targetFile}` : ""} for [${commentId}]`,
+          "green",
+        );
+        await loadSession();
+        if (state.selectedFile) {
+          await loadDiff();
+        }
+        refreshFilesUI();
+        showToast(ctx, `Suppressed (${scope})`, "success");
+      } else {
+        const errMsg = (data && (data.message || data.error)) || "Failed to insert suppression";
+        logCli(ctx, `Error suppressing comment: ${errMsg}`, "red");
+        showToast(ctx, errMsg, "error");
+      }
+    } catch (err) {
+      logCli(ctx, `Error suppressing comment: ${err.message}`, "red");
+      showToast(ctx, `Error suppressing comment: ${err.message}`, "error");
+    }
+  };
+
+  const handleRunBotReview = async (explicitCommit = "") => {
+    const targetCommit = String(explicitCommit || state.selectedCommit || "working").trim();
+    if (explicitCommit && explicitCommit !== state.selectedCommit) {
+      await selectCommit(explicitCommit);
+    }
+    const modal = resolveElement(ctx, "botReviewLoadingModal");
+    const modalStatus = resolveElement(ctx, "botReviewLoadingStatus");
+    if (modalStatus) {
+      modalStatus.textContent = `Auditing ${
+        targetCommit === "working" ? "working tree" : targetCommit.slice(0, 8)
+      } against AGENTS.md & docs/*.md...`;
+    }
+    if (modal) {
+      modal.style.display = "flex";
+    }
+    logCli(
+      ctx,
+      `[${botName}] Auditing revision ${targetCommit} against repository rules & docs...`,
+      "cyan",
+    );
+
+    try {
+      const data = await runBotReview(ctx, { commit: targetCommit });
+      if (data && data.status === "ok") {
+        const findingsCount = Number(data.findings_count || 0);
+        const mustFixCount = Number(data.open_must_fix_count || 0);
+        const filesChecked = Number(data.files_checked || 0);
+        const hunksChecked = Number(data.hunks_checked || 0);
+        logCli(
+          ctx,
+          `[${botName}] Completed: ${filesChecked} file(s), ${hunksChecked} hunk(s) -> ${findingsCount} finding(s) (${mustFixCount} MUST_FIX).`,
+          mustFixCount > 0 ? "amber" : "green",
+        );
+        await loadSession();
+        refreshCommitsUI();
+        refreshFilesUI();
+        if (state.selectedFile) {
+          await loadDiff();
+        }
+        showToast(
+          ctx,
+          findingsCount > 0
+            ? `${botName}: ${findingsCount} finding(s) (${mustFixCount} MUST FIX)`
+            : `${botName}: 0 violations found ✓`,
+          mustFixCount > 0 ? "info" : "success",
+        );
+      } else {
+        const errMsg = (data && (data.message || data.error)) || `${botName} review failed`;
+        logCli(ctx, `[${botName}] Error: ${errMsg}`, "red");
+        showToast(ctx, errMsg, "error");
+      }
+    } catch (err) {
+      logCli(ctx, `[${botName}] Review failed: ${err.message}`, "red");
+      showToast(ctx, `${botName} review failed: ${err.message}`, "error");
+    } finally {
+      if (modal) {
+        modal.style.display = "none";
+      }
+    }
+  };
+
   const renderCurrentDiff = () => {
     if (!state.currentDiff) {
       return;
@@ -477,12 +677,16 @@ export function initCodeReviewApp(ctx = getRuntimeContext()) {
     };
     const showClosedCb = resolveElement(ctx, "showClosedCommentsCb");
     const showClosed = showClosedCb ? Boolean(showClosedCb.checked) : false;
+    const botOnlyCb = resolveElement(ctx, "botOnlyCommentsCb");
+    const botOnly = botOnlyCb ? Boolean(botOnlyCb.checked) : false;
+    const canAmendHead = isSelectedCommitHead();
     const fileComments = ((state.session && state.session.comments) || []).filter(
       (c) =>
         c.file_path === state.selectedFile &&
         commentMatchesCommit(c, state.selectedCommit) &&
-        isCommentVisible(c, showClosed),
+        isCommentVisible(c, showClosed, botOnly),
     );
+    updateAcceptAllPatchesButton();
     const activeRange =
       state.selectedRange && state.selectedRange.start
         ? {
@@ -500,7 +704,12 @@ export function initCodeReviewApp(ctx = getRuntimeContext()) {
         createInlineCommentCard(ctx, comment, {
           language: state.activeLanguage,
           authorBlacklist: config.authorBlacklist || [],
+          botName,
+          botIcon,
+          canAmendHead,
           onStatusChange: (cid, nextStatus) => handleCommentStatusChange(cid, nextStatus),
+          onApplyPatch: (cid, amend) => handleApplyCommentPatch(cid, amend),
+          onSuppress: (cid, scope, reason) => handleSuppressComment(cid, scope, reason),
           onEdit: editCommentViaCli,
           onDelete: handleDeleteComment,
           onGotoRef: (fileRef, lineRef) => goto(fileRef, lineRef),
@@ -533,6 +742,7 @@ export function initCodeReviewApp(ctx = getRuntimeContext()) {
     renderCommitsList(ctx, state, config, {
       onSelectCommit: (sha) => selectCommit(sha),
       onCopySha: (sha) => copyToClipboard(ctx, sha, `Copied: ${sha}`),
+      onBotReviewCommit: (sha) => handleRunBotReview(sha),
     });
   };
 
@@ -1184,6 +1394,9 @@ export function initCodeReviewApp(ctx = getRuntimeContext()) {
             c.file_path,
             c.start_line,
             c.end_line,
+            c.suggested_patch,
+            c.rule_id,
+            c.is_bot,
           ]),
         ]);
         if (state.lastSessionFingerprint === undefined) {
@@ -1246,6 +1459,9 @@ export function initCodeReviewApp(ctx = getRuntimeContext()) {
     postComment: handlePostComment,
     editComment: handleEditComment,
     updateCommentStatus: handleCommentStatusChange,
+    applyCommentPatch: handleApplyCommentPatch,
+    suppressComment: handleSuppressComment,
+    runBotReview: handleRunBotReview,
     setFileStatus: handleSetFileStatus,
     navigateChange,
     navigateCommit,
@@ -1272,6 +1488,14 @@ export function initCodeReviewApp(ctx = getRuntimeContext()) {
   const showClosedCommentsCb = resolveElement(ctx, "showClosedCommentsCb");
   if (showClosedCommentsCb) {
     showClosedCommentsCb.addEventListener("change", () => {
+      updateSessionMetricsUI(ctx, state, config);
+      refreshFilesUI();
+      renderCurrentDiff();
+    });
+  }
+  const botOnlyCommentsCb = resolveElement(ctx, "botOnlyCommentsCb");
+  if (botOnlyCommentsCb) {
+    botOnlyCommentsCb.addEventListener("change", () => {
       updateSessionMetricsUI(ctx, state, config);
       refreshFilesUI();
       renderCurrentDiff();
@@ -1337,6 +1561,12 @@ export function initCodeReviewApp(ctx = getRuntimeContext()) {
               }
             },
           });
+          break;
+        case "run-bot-review":
+          handleRunBotReview(actionEl.dataset.commit || "");
+          break;
+        case "accept-all-bot-patches":
+          handleAcceptAllPatches();
           break;
         case "set-verdict":
           handleVerdict(actionEl.dataset.verdict || "IN_REVIEW");
@@ -1517,6 +1747,10 @@ export function initCodeReviewApp(ctx = getRuntimeContext()) {
   const ready = (async () => {
     await loadSession();
     await loadCommits();
+    const bootParams = parseQueryParams(ctx.getLocation().search);
+    if (bootParams.bot_run === "1") {
+      await handleRunBotReview();
+    }
   })();
 
   autoSyncTimer = ctx.setInterval(syncReviewSilently, AUTO_SYNC_INTERVAL_MS);
@@ -1537,6 +1771,9 @@ export function initCodeReviewApp(ctx = getRuntimeContext()) {
     setDiffMode,
     togglePane,
     toggleWordWrap,
+    runBotReview: handleRunBotReview,
+    applyCommentPatch: handleApplyCommentPatch,
+    suppressComment: handleSuppressComment,
     dispose() {
       if (autoSyncTimer !== null) {
         ctx.clearInterval(autoSyncTimer);

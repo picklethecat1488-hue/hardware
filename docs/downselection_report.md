@@ -1,3 +1,4 @@
+<!-- bot-review: ignore-doc reason="Historical hardware component downselection report" -->
 # Hardware Architecture & Component Downselection Report
 ## Test Board Revision 2.0 Downselection Process (BUG-051 through BUG-063)
 
