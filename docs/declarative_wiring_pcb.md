@@ -3,12 +3,14 @@
 Guidelines for schematic capture, routing engines, DRC checks, headless KiCad toolchains, and firmware co-design.
 
 ## 1. Declarative Pipeline & Toolchain
+<!-- bot-review: id=PCB.DECLARATIVE_PIPELINE -->
 * **Pipeline Architecture**: The PCB engine follows a strict declarative pipeline:
   `pcb_materials.yaml imports -> manifest.yaml -> .kicad_pcb / .kicad_sch targets -> kicad_cli -> board and schematic files`.
 * **Headless CAM Generation**: Manufacturing board files (RS-274X Gerbers, Excellon NC drills, Gerber job files) must be generated strictly via headless `kicad-cli` (`KiCadCLI`), not custom DIY string formatting.
 * **Pre-Computed Route Persistence**: PCB viewing workflows (`tools/scope.py`) and standard artifact generation MUST consume pre-computed, persisted routing artifacts (`carrier_board_routing.py`, `flex_tail.py`) rather than invoking the A* auto-router on the fly. Auto-routing is an explicit orchestration action performed via `python tools/config.py '<target>'` which emits strongly-typed Python modules generated from Jinja2 templates (`pcb_routing.py.j2`) using `BuildTraces`, `BuildLine`, `Polyline`, `Line`, `make_trace`, `BuildVias`, and `Via`.
 
 ## 2. Component Scoping & Canonical Reference Designators
+<!-- bot-review: id=PCB.CANONICAL_REFDES -->
 * **Subassembly Footprint Scoping**: Multi-board and rigid-flex assemblies must scope footprints, passives, and connectors explicitly to target subassemblies (via `shape_ref: carrier_board` or `shape_ref: flex_tail`). Never duplicate components across subassemblies or rely on hardcoded component names for footprint queries.
 * **Canonical Reference Designators**: All components across PCB designs, schematics, netlists, manifests, and BOMs MUST adhere to standard canonical reference designators using single-letter type prefixes followed by sequential digits:
   - `Rn`: Resistors (`R1`, `R2`, `R3`, ...)
@@ -22,6 +24,7 @@ Guidelines for schematic capture, routing engines, DRC checks, headless KiCad to
   Never use ad-hoc descriptive names (such as `J_USB`, `J_FLEX`, `SPK1`, `C_IN`, `C_AMP`, `R_CC1`, `R_BOOT`, `TP_GND`, `TP_SDA`) in production footprints, netlists, or schematic sheet models.
 
 ## 3. Strongly-Typed Context Manager Variable Referencing & Component Placement
+<!-- bot-review: id=PCB.CONTEXT_VARIABLE_REFERENCING -->
 * **Mandatory Variable Binding for Components & Pins**: When connecting nets in `BuildWiring`, declaring schematic sheets in `SchematicConfig`, or binding test steps in `BuildAssemblyTests`, ALWAYS reference components and pins through the variable handles returned by `Component`:
   - **Pins**: Prefer `comp.pin("PIN_NAME")`, `comp["PIN_NAME"]`, or `comp.named_pin.<name>` (which resolve to a strongly-typed `PinRef`) instead of tuple string literals like `("U1", "1")`.
   - **Components**: Prefer `comp.name` or passing `comp` directly where supported instead of hardcoded strings like `"U1"`.
@@ -35,6 +38,7 @@ Guidelines for schematic capture, routing engines, DRC checks, headless KiCad to
 * **Transparent Symbol Table Synthesis**: Symbol table entries are synthesized automatically inside `Wiring.from_models` from footprint metadata and layout context. Never manually manipulate symbol tables in user project code.
 
 ## 4. Single-Source PCB Subsystem Accessors & BuildPcb Sub-Context Managers
+<!-- bot-review: id=PCB.SINGLE_SOURCE_ACCESSORS -->
 * **Single-Source Cached Properties**: PCB subsystem configuration and metadata must be defined on the provider or PCB listing class via single `@cached_property` or `@property` methods:
   - `@cached_property def sheets(self) -> SchematicConfig:`
   - `@cached_property def tests(self) -> AssemblyTestModel:`
@@ -68,6 +72,7 @@ Guidelines for schematic capture, routing engines, DRC checks, headless KiCad to
 * **Templatized Python Routing Code Generation**: PCB auto-routing outputs must be serialized to strongly-typed Python modules (`carrier_board_routing.py`) generated from Jinja2 templates (`provider/templates/pcb_routing.py.j2`) rather than raw YAML dictionary dumps. The generator groups traces by `(net, layer, width_mm)` and chains corner-turn directional changes into `Polyline(...)` while preserving collinear segments as distinct `Line(...)` primitives to guarantee OpenCASCADE edge preservation, 0 DRC violations, and exact Gerber invariance.
 
 ## 5. Declarative Component Footprints & 3D Visual Inspection
+<!-- bot-review: id=PCB.DECLARATIVE_FOOTPRINTS -->
 * **build123d Primitives for Footprints**: Standard SMD, Through-Hole, and IC component footprints are implemented declaratively using build123d primitives under `provider/footprints/` (`smd.py`, `thru_hole.py`, `ic.py`) using `BuildFootprint`, `Pad`, `PadShape`, `PadType`, and the `@footprint` registration decorator. Legacy footprint YAML files (`projects/footprints/*.yaml`) and test step YAML files (`pcb_test_steps.yaml`) are completely removed; footprints resolve directly from the Python registry via `get_shared_footprints()`.
 * **Integrated 3D Body & 2D Copper Pads**: `BuildFootprint` subclasses `BuildPart`, allowing 3D package geometries (`Box`, `Cylinder`) to be ambiently constructed inside the footprint definition alongside 2D copper pads (`Pad`) evaluated across ambient `Locations([...])` blocks.
 * **Provider Discoverability & 3D Inspection**: Footprints are exposed via `FootprintProvider` in `provider/footprints/provider.py` (decorated with `@discover_provider`), registering all standard footprints into `provider/footprints/manifest.yaml`. Every footprint can be inspected with bounding dimensions, 3D body solids, and copper pads via the CLI viewer:
@@ -80,6 +85,7 @@ Guidelines for schematic capture, routing engines, DRC checks, headless KiCad to
   ```
 
 ## 6. Native 3D PCB CAD Viewing & Multi-Layer Inspection
+<!-- bot-review: id=PCB.NATIVE_3D_VIEWING -->
 * **Declarative PCB 3D CAD Synthesizer (`PCB3DAssembler`)**: Complete 3D PCB assemblies are synthesized using `PCB3DAssembler` (exported from `provider.pcb`), transforming board outlines, components, copper pads, trace ribbons, and vias into native build123d CAD solids:
   - Substrate solid (`{name}_substrate`): Formed from the board outline extrusion and mounting hole cutouts, styled with soldermask colors (green, matte black, purple, etc.).
   - 3D Component bodies (`{name}_components`): Vectorized batch compound of component package solids positioned and rotated across top/bottom board surfaces.
@@ -99,6 +105,7 @@ Guidelines for schematic capture, routing engines, DRC checks, headless KiCad to
 * **Physics & URDF Link Invariance**: In physics simulation and URDF compilation (`mode == Mode.SIMULATE` or `room.is_simulate == True`), the view action MUST add a single rigid body link to `Room` with `urdf_label` rather than multiple separate root layers, preserving PyBullet and URDF kinematic tree integrity.
 
 ## 7. PCB Routing & DRC Invariants
+<!-- bot-review: id=PCB.ROUTING_DRC_INVARIANTS -->
 * **Planar Flex Routing**: Flexible PCB tails and ribbons must maintain planar single-layer routing without trace crossovers, ensure non-overlapping capacitive electrode traces with generous keepouts ($\ge 1.5$ mm clearance to flex outline edges), and provide silkscreen channel callouts directly on the substrate.
 * **Auto-Router Grid & Clearance Parity**: The PCB A* auto-router and DRC clearance definitions must maintain mathematical parity: trace widths and obstacle expansion margins must ensure adjacent grid corridors do not violate trace-to-trace spacing constraints ($s \ge (w_1 + w_2)/2 + \text{clearance}$). Stitching vias to internal power/ground planes and escape corridors must be generated dynamically from netlist graph topology.
 * **Net Escape Prioritization**: In high-density or mixed-signal PCB layouts, local pin-dense escape nets (MCU crystal oscillators, reset lines, boot controls) MUST be scheduled and routed before wide global multi-drop buses (PCIe, MIPI).
@@ -106,12 +113,14 @@ Guidelines for schematic capture, routing engines, DRC checks, headless KiCad to
 * **Subassembly Netlist Scoping & Antenna Termination**: Multi-subassembly projects sharing a top-level wiring declaration must scope connectivity DRC checks strictly to nets having two or more terminals on the specific subassembly. Antenna/stub detection algorithms must recognize non-pad copper structures (such as capacitive touch electrodes) as valid termination nodes to avoid false positive antenna violations.
 
 ## 8. Schematic Router Invariants & Detour Rules
+<!-- bot-review: id=PCB.SCHEMATIC_ROUTER -->
 * **No Collinear Overlaps**: Parallel signal wires and dogleg corridor segments must never share collinear coordinates. Staggered doglegs must be sorted directionally (step-down vs step-up) so that vertical transitions occur at distinct coordinates with clean jumper bridge crossings.
 * **Corridor Boundary Clearance**: Vertical dogleg corridors must be strictly constrained to the channel interior ($x_v \in [x_{\text{left}} + 10.0, x_{\text{right}} - 10.0]$) to ensure wire stubs extending from component symbols have sufficient clearance and never run on top of connector/IC symbols or pin labels.
 * **Channel Passive Spacing**: Shunt and pull-up/pull-down passives residing in the same inter-component channel must be grouped together across overlapping channel spans and spaced with a generous pitch ($\ge 20.0$ mm pitch, minimum separation $\ge 16.0$ mm) to prevent text collisions.
 * **Concentric Detour Routing**: On-sheet wire detours around IC footprints must be sorted concentrically by pin coordinates to guarantee nested routing with zero wire crossings and no off-sheet connectors.
 
 ## 9. Component Selection & Bare-Metal Firmware Co-Design
+<!-- bot-review: workflow-only -->
 * **Target Firmware Environment**: Downstream target execution environment is bare-metal Rust (`no_std`, Embassy asynchronous executor, `embedded-hal` driver abstractions, `defmt` logging, stack-based zero-allocation concurrency).
 * **Authoritative Datasheet Grounding**: ALWAYS obtain connector, IC, and peripheral information directly from the official manufacturer documentation archived in `docs/datasheets/`. Never trust third-party summaries or synthetic pin assignments.
 * **Programmable Component Qualification**: Active components integrated into designs must meet:

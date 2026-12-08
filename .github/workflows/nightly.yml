@@ -80,6 +80,37 @@ jobs:
           path: build/daemon.log
           if-no-files-found: ignore
 
+  bot-rule-compliance:
+    name: SHUB Per-Rule Compliance Suite
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout code
+        uses: actions/checkout@v4
+
+      - name: Setup Mambaforge & Cache Environment
+        uses: conda-incubator/setup-miniconda@v3
+        with:
+          mamba-version: "*"
+          channels: conda-forge
+          environment-file: environment.yml
+          use-mamba: true
+          activate-environment: cq
+
+      - name: Cache Offline Bot Review GGUF Model
+        uses: actions/cache@v4
+        with:
+          path: ~/.cache/forge_bot_review/models
+          key: gguf-qwen2.5-coder-3b-724fb256bec1ff06
+
+      - name: Run SHUB Documentation & Per-Rule LLM Compliance Tests
+        shell: bash -el {0}
+        env:
+          PYTHONPATH: .:tools
+        run: |
+          python tools/bot_review.py prefetch
+          pytest tests/test_doc_bot_compatibility.py
+          pytest -n 1 --timeout=900 -m "slow" tests/test_bot_review_rules_slow.py
+
   build:
     name: Build Hardware
     needs: test

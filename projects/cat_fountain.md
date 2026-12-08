@@ -36,7 +36,7 @@ python tools/scope.py cat_fountain/product:simulate
 graph TD
     %% Power Subsystem
     USBC["USB-C Charger Port"] -->|5V Power In| BQ["BQ25185 Charger & Boost"]
-    BAT[("18650 Li-ion Battery")] <-->|Analog Cell Connection| MAX["MAX17048 Fuel Gauge"]
+    BAT[("3.7V 1S LiPo / 18650 Battery")] <-->|JST-PH Cell Connection| MAX["MAX17048 Fuel Gauge"]
     MAX -->|Jumpered Cell Connection| BQ
     
     %% Power Distribution
@@ -45,14 +45,15 @@ graph TD
     INA -->|Monitored Power| DRV["TMC6300 Motor Driver"]
     
     %% I2C Bus Connections
-    PICO -->|I2C Host Bus| I2CBus{I2C Bus: GP12/GP13}
+    PICO -->|I2C0 Host Bus| I2CBus{I2C0 Bus: GP12/GP13}
     I2CBus <--> MAX
     I2CBus <--> INA
     I2CBus <--> TOF1["VL53L0X ToF (North)"]
     I2CBus <--> TOF2["VL53L0X ToF (East)"]
     I2CBus <--> TOF3["VL53L0X ToF (West)"]
     
-    %% Control Lines
+    %% Control & Debug Lines
+    SWD["Treedix JTAG/SWD Adapter"] <-->|3-Pin SWD: SWDIO/SWCLK/GND| PICO
     PICO -->|GP4: XSHUT| TOF1
     PICO -->|GP5: XSHUT| TOF2
     PICO -->|GP6: XSHUT| TOF3
@@ -62,16 +63,17 @@ graph TD
     MAX -->|GP14: ALRT| PICO
     PICO -->|GP16, GP17, GP18, GP19, GP20, GP21: 6-PWM Control| DRV
     PICO -->|GP22: DIAG| DRV
-    PICO -->|GP26: SPEED_SENSE| SENS["AH3577 Speed Sensor"]
+    SENS["FORIOT A3144 Hall Sensor Module"] -->|GP26: SPEED_SENSE| PICO
     PICO -->|GP11: PIO/WS2812| LED["RGB NeoPixel LED"]
     
-    %% Output Connections
+    %% Output & Magnetic Coupling
     DRV -->|Driven Power: U/V/W| MOTOR["BetaFPV 1102 BLDC Motor"]
+    MOTOR -->|3x N52 Magnets Across 2.0mm Bowl Floor| IMP["Submerged Impeller on Full-Ceramic 692/MR62 ZrO2 Bearings"]
 ```
 
 ## Bill of Materials (BOM)
 
-To build the cat fountain with I2C communication across key monitoring subsystems (fuel gauge, current sensor, LED controller, proximity sensors), here are the recommended components to purchase. All selected parts are highly standard in the electronics maker ecosystem (Adafruit, SparkFun, TI, Raspberry Pi).
+To build the cat fountain with I2C0 telemetry/sensor monitoring, 6-PWM PIO brushless pump commutation, SWD hardware debugging, and a submerged non-magnetic full-ceramic ball-bearing impeller mount, use the components below.
 
 ![Wiring Diagram](cat_fountain_wiring_diagram.svg)
 
@@ -79,55 +81,61 @@ To build the cat fountain with I2C communication across key monitoring subsystem
 
 | Component | Recommended Part | Description | I2C Address (Hex) | Key Features |
 | :--- | :--- | :--- | :--- | :--- |
-| **Microcontroller Board** | **Raspberry Pi Pico W** | Main controller running MicroPython/C++. Controls the I2C bus, reads sensors, and drives motor speed. | *Host Controller* | Dual ARM Cortex-M0+, built-in Wi-Fi/Bluetooth, two hardware I2C buses (I2C0, I2C1). |
-| **IR Proximity Sensors (Qty: 3)** | **Adafruit VL53L0X Time-of-Flight (ToF)** | Long-range laser distance sensor used for cat proximity detection in North, East, and West directions. | `0x29` (default)<br>*Re-addressed to `0x30`, `0x31`, `0x32` at boot* | Measures precise distances up to 2m, unaffected by ambient light. Uses shutdown pin (XSHUT) for startup addressing. |
-| **RGB LED Indicator** | **Standard RGB NeoPixel (WS2812B / SK6812)** | High-brightness status LED to indicate battery capacity and device state. | *N/A (Driven via PIO GP11)* | Addressable RGB LED driven directly from Raspberry Pi Pico W using a PIO state machine. |
-| **USBC Charger & Boost** | **Adafruit BQ25185 Charger & Boost (6106)** | USB-C power management IC for charging the battery and boosting to 5V for the water pump motor. | *N/A (Standalone)* | Standalone linear charger. Uses jumpers/resistors to configure chemistry/current. S1 (FAULT) & S2 (CHG) are left disconnected. |
-| **Battery Fuel Gauge** | **Adafruit MAX17048 LiPo Fuel Gauge** | Battery monitor board to track cell voltage and state of charge (percentage) over I2C. | `0x36` | Primary interface to access battery and charging status. The 18650 battery connects directly to this board, which is then jumpered to the charger. Includes configurable alert interrupt (ALRT) pin connected to GP14. |
-| **Battery** | **Standard 18650 3.7V Li-ion Cell** | Main energy source (e.g. Samsung 30Q or Panasonic NCR18650B, 3000+ mAh). | *N/A (Analog)* | Rechargeable lithium-ion cell to fit the internal battery storage area. |
-| **BLDC Motor Driver** | **SparkFun TMC6300 Breakout** | Low-voltage three-phase brushless motor driver breakout to drive the 15W BLDC motor. | *N/A (Driven by GP16..GP22)* | Supports 2V-11V range, up to 2A continuous, compact 20.32mm x 15.24mm (0.80" x 0.60") footprint. |
-| **BLDC Motor (15W)** | **BetaFPV 1102 (18000KV) Brushless Motor** | Ultra-lightweight 1S-compatible brushless motor to drive the dry-side magnet hub. | *N/A (Driven by TMC6300)* | 15W power class, 13.8mm diameter, 1.5mm shaft, lightweight 2.9g, mounts with M1.4 screws. |
-| **Coupling Magnets (Qty: 6)** | **6mm x 3mm N52 Neodymium Discs** | Rare-earth magnets to couple the dry motor shaft to the wet impeller. | *N/A (Magnetic)* | Strong N52 grade, 3 magnets on the dry hub and 3 on the wet impeller with alternating polarities. |
-| **I2C Current Sensor** | [Adafruit INA219 Current Sensor](https://www.adafruit.com/product/904) | High-side current and power monitor to measure motor current draw, stall detection, and load torque. | `0x40` | Measures current up to 3.2A with 1% accuracy. Used for low water / refill detection and stall protection. |
-| **Speed Sensor** | [FORIOT A3144 Hall Effect Sensor Module](https://www.amazon.com/FORIOT-Effect-Sensor-3144E-A3144/dp/B0H69BSJ4Z) | Measures impeller rotation speed contactlessly by detecting alternating magnet poles. Mounted on PCB with mounting holes. | *N/A (Driven by GP26)* | Standard A3144 Hall sensor on PCB with built-in LM393 comparator and LED. Bending the sensor leads off the PCB directly aligns the sensing element with the drive hub magnet pitch circle. |
-| **Thrust Bearing Washer** | **PTFE (Teflon) / POM Thrust Washer (1.5mm ID x 3.0mm OD x 0.8mm)** | Centered thrust bearing washer directly around 1.5mm motor shaft collar at R ≤ 1.5mm. | *N/A (Mechanical)* | Dropping friction contact radius from 15.6mm down to 1.5mm reduces friction torque by over 90% ($T_f \propto R$). |
+| **Microcontroller Board** | **Raspberry Pi Pico W (RP2040)** | Main controller running bare-metal Rust (`no_std`, Embassy dual-core async runtime: Core 0 system/sensors/telemetry + Core 1 PIO 6-PWM BLDC commutation & Hall RPM servo). | *Host Controller* | Dual ARM Cortex-M0+ (`125 MHz`), 2 MB QSPI NOR flash, hardware I2C0 (`GP12` SDA / `GP13` SCL @ `400 kHz`), PIO state machines. Press-fits onto 4 flared posts. |
+| **SWD Debug Adapter** | **Treedix JTAG/SWD Adapter Breakout Board** | Compact `2x5`-pin (`1.27 mm` Cortex Debug) to `2.54 mm` / 3-pin SWD pitch-conversion breakout (`19.1 mm x 13.7 mm`) for `probe-rs` flashing and RTT logging. | *N/A (SWDIO / SWCLK / GND)* | Snaps toollessly into the `"SWD"` 4-wall axial snap-fit socket in the dry compartment. |
+| **IR Proximity Sensors (Qty: 3)** | **Adafruit VL53L0X Time-of-Flight (ToF)** | Long-range laser distance sensors for cat approach and 2-finger gesture detection in North, East, and West ports. | `0x29` (default)<br>*Re-addressed to `0x30`, `0x31`, `0x32` at boot* | Measures precise distances up to 2 m, unaffected by ambient light. Uses `XSHUT` (`GP4`, `GP5`, `GP6`) and `INT` (`GP7`, `GP9`, `GP10`); press-fits onto 4 flared posts per port. |
+| **RGB LED Indicator** | **Standard RGB NeoPixel (WS2812B / SK6812)** | High-brightness status LED indicating battery SoC, sleep/active state, and `TMC6300` over-temperature alerts. | *N/A (Driven via PIO GP11)* | Addressable RGB LED driven directly from RP2040 PIO behind the translucent push-fit `led_cover` diffuser. |
+| **USB-C Charger & Boost** | **Adafruit BQ25185 Charger & Boost (PID 6106)** | USB-C power-path linear charger and 5V boost converter supplying `VSYS` and the motor power rail. | *N/A (Standalone)* | Standalone charger/power-path IC; `S1` (`FAULT`) & `S2` (`CHG`) left disconnected. Secured with `4x M2 x 4–5 mm` screws against USB-C insertion load. |
+| **Battery Fuel Gauge** | **Adafruit MAX17048 LiPo Fuel Gauge (PID 5580)** | I2C battery fuel gauge tracking cell voltage (`mV`) and state of charge (`%`) with hardware low-battery interrupt. | `0x36` | Battery plugs directly into MAX17048 JST-PH, jumpered to BQ25185 `BAT+/BAT-`. Active-low `ALRT` wired to `GP14`; press-fits onto 2 flared posts + 2 support bosses. |
+| **Battery** | **3.7V 1S LiPo Pouch or 18650 Li-ion Cell (2000–3500 mAh, JST-PH 2-Pin)** | Rechargeable 3.7V single-cell lithium battery (e.g., Adafruit `2500 mAh` LiPo pouch `25 x 35 x 6 mm` or protected `3000+ mAh` 18650 cell). | *N/A (Analog)* | Fits inside the dry compartment battery zone and supplies high-current supplement pulses alongside USB/5V power. |
+| **I2C Current & Power Sensor** | [Adafruit INA219 High-Side Current Sensor (PID 904)](https://www.adafruit.com/product/904) | High-side bus voltage, current, and power monitor measuring live motor torque (`mA` -> `uN*m`) and electrical power (`mW`). | `0x40` | Measures up to `3.2 A` (`0.1 Ohm` shunt) for `20 Hz` closed-loop current regulation, dry-run detection, and predictive `TMC6300` thermal modeling. Press-fits onto 2 flared posts + 2 bosses. |
+| **BLDC Motor Driver** | **SparkFun TMC6300 Breakout (ROB-21867)** | Low-voltage 3-phase BLDC MOSFET bridge driver (`2.0–11 V`, up to `2 A` RMS) with hardware over-temp/short `DIAG` output. | *N/A (6-PWM GP16..GP21, DIAG GP22)* | Compact `20.32 mm x 15.24 mm` (`0.80" x 0.60"`) hole-less PCB; snaps toollessly into the `"TMC6300"` 4-wall axial snap-fit socket. |
+| **BLDC Motor (15W)** | **BetaFPV / LAVA 1102 (18000KV) Brushless Motor** | Ultra-lightweight 1S 12-pole (`6`-pole-pair, `0.5 Ohm`) outer-runner BLDC motor driving the dry-side `drive_hub`. | *N/A (Driven by TMC6300 U/V/W)* | `13.8–15.2 mm` bell OD, `1.5 mm` shaft, `2.9 g`; mounts to `motor_hub` via `3x M1.4 x 4 mm` screws on a `6.6 mm` BCD. |
+| **Coupling Magnets (Qty: 6)** | **6 mm x 3 mm N52 Neodymium Disc Magnets** | Rare-earth permanent magnets coupling the dry `drive_hub` to the wet `impeller` across the `2.0 mm` bowl floor. | *N/A (Magnetic)* | `3` magnets on `drive_hub` and `3` on `impeller` (`R = 9.0 mm` pitch circle, `120 deg` spacing) for contactless 3-pulse/rev rotation and Hall sensing. |
+| **Hall Speed Sensor** | [FORIOT A3144 Hall Effect Sensor Module](https://www.amazon.com/FORIOT-Effect-Sensor-3144E-A3144/dp/B0H69BSJ4Z) | Contactless magnetic RPM sensor (`LM393` comparator + `A3144` Hall element) detecting the `3` rotating `drive_hub` magnets (`3 pulses/rev`). | *N/A (Digital output on GP26)* | Press-fits onto `2` flared posts on the `motor_hub` forward tongue; bent `TO-92` element aligns directly with the `R = 9.0 mm` magnet pitch circle. |
+| **Impeller Submerged Ball Bearings (Qty: 1–2)** | **Full-Ceramic ZrO2 Open Miniature Ball Bearing — `692` (`2 x 6 x 3.0 mm`) or `MR62` (`2 x 6 x 2.5 mm`), PTFE/PEEK Cage, Dry (Grease-Free)** | Non-magnetic, corrosion-proof, drinking-water-safe radial/thrust ball bearing(s) mounting the wet `impeller` onto the bowl's existing `Dia 2.0 mm` static guide post (e.g., **VXB `FULL-692-CERAMIC-ZR02`**, **Ortech `MR62-ZrO2`**, or **Boca `692-TP/C3 Z/S #5 LD`**). | *N/A (Submerged Mechanical)* | **100% non-magnetic (`mu_r = 1.0`)** so adjacent N52 magnets exert zero raceway pull/cogging (unlike ferromagnetic `440C` stainless); **open & ungreased** for zero grease leaching into pet water; `2.0 mm` ID slips onto existing `Dia 2.0 mm` bowl post while `Dia 4.7–6.0 mm` outer ring clears the `Dia 4.0 mm` bowl post shoulder without rubbing. |
+| **Dry-Side Shaft Thrust Washer** | **PTFE (Teflon) / POM Thrust Washer (`1.5 mm ID x 3.0 mm OD x 0.8 mm`)** | Low-friction dry-side thrust spacer centered around the `1.5 mm` motor shaft collar (`R <= 1.5 mm`) between `drive_hub` and motor bell. | *N/A (Dry Mechanical)* | Concentrating dry-side axial magnetic preload at `R <= 1.5 mm` reduces dry-side collar friction torque by `> 90%` ($T_f \propto R$). |
 
 ### Technical Integration Notes
 
 1. **Handling Multiple Proximity Sensors**:
-   Since all three `VL53L0X` sensors share the same default I2C address (`0x29`), you must connect the `XSHUT` (shutdown) pin of each sensor to a GPIO pin on the Pico. At boot, pull all `XSHUT` pins LOW to disable the sensors. Then, enable them one by one (pull `XSHUT` HIGH) and send an I2C command to assign a unique address (`0x30`, `0x31`, `0x32`) to the active sensor.
-2. **I2C Bus Voltage & Pull-Ups**:
-   The Raspberry Pi Pico operates at 3.3V logic. Ensure all boards are powered at 3.3V (or have 3.3V level-shifting built-in). Add `4.7kΩ` pull-up resistors to the `SDA` and `SCL` lines of each active I2C bus.
-3. **Motor Speed & 6-PWM Control**:
-   * The TMC6300 brushless motor driver is driven via 6-PWM phase control directly by Pico GPIO pins `GP16` (UH), `GP17` (UL), `GP18` (VH), `GP19` (VL), `GP20` (WH), and `GP21` (WL), with `GP22` monitoring the active-high hardware diagnostic fault pin (`DIAG`). This allows full 6-step trapezoidal commutation with independent high-side and low-side FET conduction. The breakout's `SEN` pin is left disconnected from the MCU as current monitoring is handled directly by the INA219. Speed can be modulated depending on cat proximity to dynamically speed up the Archimedes screw pump when a cat approaches, and slow down or enter standby when idle.
-   * **Water Level / Refill Detection & Stall Protection**: The INA219 current sensor measures motor current draw over I2C, providing real-time feedback for stall protection and low-water refill detection. When the water level in the bowl runs low, the impeller spins in air rather than water, causing motor load torque and current draw to drop significantly. The RP2040 can monitor this current drop over I2C, trigger a "low water" alert, and pulse the RGB NeoPixel status LED to notify the user. Contactless rotation speed feedback is provided by the AH3577 latching Hall sensor on `GP26`.
+   Since all three `VL53L0X` sensors share the same default I2C address (`0x29`), connect each sensor's `XSHUT` pin to its dedicated RP2040 GPIO (`GP4` North, `GP5` East, `GP6` West). At boot, `Board::init()` pulls all `XSHUT` pins LOW, then enables them sequentially to assign unique runtime I2C0 addresses (`0x30`, `0x31`, `0x32`).
+2. **I2C0 Bus Voltage & Pull-Ups**:
+   The Raspberry Pi Pico W operates at `3.3V` logic (`I2C0` on `GP12` SDA / `GP13` SCL at `400 kHz`). Ensure all breakouts are powered from `3V3` (with `INA219` monitoring the `5V` `SYS` motor supply high-side). The Adafruit breakouts include onboard I2C pull-ups.
+3. **Motor Speed, 6-PWM PIO Commutation & Thermal/Stall Protection**:
+   * The `TMC6300` brushless motor driver is driven via 6-PWM phase control on `GP16` (`UH`), `GP17` (`UL`), `GP18` (`VH`), `GP19` (`VL`), `GP20` (`WH`), and `GP21` (`WL`), with `GP22` monitoring the active-high hardware fault output (`DIAG`). High-side PWM chopping runs on RP2040 PIO0 (`on_count <= 14` = `<= 800 ns < 1.0 us` short-to-ground blanking limit with monotonic Vernier `(on, off)` duty steps), while `MotorController` executes dedicated sub-millisecond commutation (`80..2,500 RPM`) on **Core 1** without `SHARED_I2C` blocking. The breakout's `SEN` pin is left disconnected from the MCU because motor current is sampled at `20 Hz` by the `INA219`. Pump speed scales dynamically to drive the magnetically coupled 3-blade centrifugal volute pump when a cat approaches.
+   * **Water Level / Refill Detection, Predictive Thermal Lockout & Hall Servo**: The `INA219` measures live bus voltage and current over I2C0, feeding both closed-loop duty regulation and a calibrated two-node electro-thermal observer (`DriverThermalModel`) that proactively locks out the motor at `125.0 C` (blinking the NeoPixel orange) strictly before the `TMC6300` hardware `150 C` `DIAG` latch trips. Real-time impeller speed feedback (`3 pulses/rev`) is provided by the **FORIOT A3144 Hall Effect Sensor Module** on `GP26`.
 4. **Debug SWD & UART Pins**:
-   * **SWD Debugging**: The separate 3-pin debug header at the bottom edge of the Pico W provides **SWCLK**, **GND**, and **SWDIO** for hardware debugging (e.g., using a Raspberry Pi Debug Probe or Picoprobe). These do not occupy standard GPIO pins.
-   * **UART Console / Printf Debugging**: **GP0 (TX)** and **GP1 (RX)** are reserved as the default debug UART0 port, leaving them completely free from control or sensor connections.
+   * **SWD Debugging (`Treedix JTAG/SWD Adapter`)**: The 3-pin debug header on the Pico W (`SWCLK`, `GND`, `SWDIO`) routes through the snap-mounted **Treedix JTAG/SWD Adapter Breakout Board** (`2x5`-pin `1.27 mm` header) for live `probe-rs` flashing and dual-channel RTT (`defmt` telemetry + interactive `cli` shell).
+   * **UART Console**: `GP0` (`TX`) and `GP1` (`RX`) remain reserved for `UART0` diagnostics.
 5. **Passive Battery Temperature Monitoring**:
-   * The Adafruit BQ25185 board operates as a standalone charger without I2C control, and its /CE (Charge Enable) pin is hard-wired to GND, meaning the Pico W cannot programmatically disable charging.
-   * To ensure battery safety inside the sealed dry electronics compartment, the BQ25185's built-in hardware temperature protection should be used: cut the TH trace jumper on the back of the board and connect a 10kΩ NTC thermistor (attached to the battery cell) between the TH pad and GND. This allows the BQ25185 to automatically suspend charging in hardware if the battery exceeds safe temperature limits.
-   * The Pico W can passively monitor the internal ambient temperature of the electronics compartment using the RP2040's built-in internal temperature sensor (on ADC channel 4). If the temperature exceeds 45°C, the Pico W should enter a low-power sleep mode and cut power to the motor driver.
+   * The Adafruit `BQ25185` operates as a standalone charger (`!CE` tied to `GND`). Cut the `TH` trace jumper on the rear of the breakout and wire a `10 kOhm` NTC thermistor (bonded to the battery cell) between `TH` and `GND` for hardware charge-temperature cutoff.
+   * The RP2040 monitors internal compartment temperature via its on-die ADC temperature sensor and `MAX17048` / thermal controller tasks, shutting down the pump if compartment temperature exceeds `45 C`.
 6. **Fuel Gauge Alert Interrupt**:
-   * The active-low `ALRT` (Alert) pin of the MAX17048 fuel gauge is wired to Pico GPIO `GP14`. The firmware configures this pin with an internal pull-up and attaches an interrupt service routine (ISR). This enables the MAX17048 to asynchronously wake the microcontroller or trigger an interrupt on low-battery (e.g. State of Charge falls below 10%) or battery voltage alerts, rather than requiring the Pico W to constantly wake up to poll the fuel gauge, optimizing overall system power efficiency.
-7. **Battery and Charger Status Monitoring**:
-   * S1 and S2 status connections from the BQ25185 charger to the Pico W are removed.
-   * Instead, the MAX17048 fuel gauge serves as the primary interface to access battery and charging status.
-   * The Pico W queries the MAX17048 over I2C to obtain battery state of charge (SoC) and cell voltage (VCELL). A rising voltage/SoC trend indicates charging is occurring, while a falling trend indicates discharging.
-   * The battery connects directly to the MAX17048, which is then jumpered to the BQ25185 charger to allow charging and system power pathing.
-   * **System Power (VSYS)**: The BQ25185 charger boosts/routes the power to its system power rail. A wire runs from the **5V SYS output terminal block** on the BQ25185 charger to the **VSYS input pin (pin 39)** on the Raspberry Pi Pico W.
+   * The active-low `ALRT` pin of the `MAX17048` is wired to `GP14` with an internal pull-up so low-battery events wake the controller asynchronously without polling.
+7. **Battery and Charger Power Pathing**:
+   * `S1` and `S2` on the `BQ25185` are left unconnected; charging/discharging trends and SoC are read from `MAX17048` (`0x36`).
+   * The battery connects to `MAX17048`, which is jumpered to `BQ25185` `BAT+/BAT-`. `BQ25185` `SYS` (`5V` boosted/regulated rail) feeds Pico `VSYS` (pin 39) and `INA219` `VIN+` -> `VIN-` -> `TMC6300` `VCC`.
 8. **Wiring Gauge Recommendations & Safety**:
-   * **Low-Power Control and Logic (Pico, VL53L0X, MAX17048, INA219, WS2812B)**: Use **30AWG wire wrap wire** since these signals carry very low current (< 50mA).
-   * **High-Power Motor Lines (TMC6300 VCC/GND and Motor Phases U/V/W)**: Use **20AWG solid core wire**. Since the 15W brushless motor can draw up to 4.0A at peak load, the 20AWG wire (rated up to 11A) is required to prevent overheating, thermal degradation, or voltage drop.
-9. **Motor Hub Assembly, Groove-Style Retention, PCB Card Guides, Centered Thrust Collar & Magnetic Air Gap**:
-   * **Single-Unit Motor Drive Hub Assembly**: Replaces the separate motor clip and integrated enclosed well beneath the impeller with a groove-style cylindrical snap socket beneath the bowl base and a dedicated motor hub bracket (`motor_hub`). The BetaFPV 1102 motor, rotating drive unit (`drive_hub`), Teflon thrust washer, and FORIOT A3144 Hall sensor module install and remove axially as a single subassembly into the bowl base without having to disconnect the drive hub or unscrew the motor.
-   * **Direct Hall Sensor Mount on Motor Hub**: The legacy ceiling press-fit mount for the Hall sensor has been removed from the dry compartment ceiling. The FORIOT A3144 Hall effect sensor PCB mounts directly onto the forward tongue of the `motor_hub` bracket via 2 front flared press-fit posts and boss pads, placing the bent A3144 sensing element directly within the rotating magnet pitch circle (`magnet_ring_radius = 9.0mm`) to pulse `SPEED_SENSE` (`GP26`).
-   * **Groove-Style Snap Retention (Matching Lid & Bottom Cover)**:
-     - The bowl base features a circular cylindrical socket with an internal annular snap-fit groove and a North-facing keyway slot.
-     - The `motor_hub` bracket features a matching circular cylindrical snap collar with an external annular snap ridge and compliance relief slits, allowing toolless push-in snap installation and pull-down removal as a single unit without twisting or vibrating loose.
-     - The TMC6300 and SWD driver slide card guides feature precision-spaced rails (15.24mm span for TMC6300, 13.7mm span for SWD) with 1.0mm solid retention lips, 0.25mm snug clearance, solid positive back stop walls at $+Y$, and inward retention detent lips at the $-Y$ entrance to prevent the boards from moving or falling out.
-   * **Centered Thrust Collar (90% Friction Reduction)**: The outer perimeter standoff ring on the drive hub (at R = 15.6mm) is removed. Instead, a centered PTFE/POM thrust collar (R ≤ 1.5mm) directly surrounds the 1.5mm motor shaft collar, reducing parasitic friction torque by over 90% ($T_f \propto R$).
-   * **Optimized Magnetic Coupling Air Gap**: The axial isolation wall (`pump_well_wall`) between the dry drive hub and the wet impeller is set to 2.0mm (2.0–2.5mm range). This minimizes magnetic axial clamp force ($F \propto 1/d^2$) while retaining full rotational magnetic coupling torque for centrifugal water pumping.
+   * **Low-Power Control and Logic (`Pico W`, `VL53L0X`, `MAX17048`, `INA219` I2C, `WS2812B`, `A3144`)**: Use **30 AWG** silicone or Kynar wire (`< 50 mA`).
+   * **High-Power Motor Lines (`BQ25185 SYS` -> `INA219` -> `TMC6300 VCC/GND` and Motor Phases `U/V/W`)**: Use **20–22 AWG** stranded silicone or solid core wire to minimize resistive voltage drop during `0.8–1.2 A` motor load.
+9. **Motor Hub Assembly, Groove-Style Retention, Press-Fit Posts & Axial Snap-Fit PCB Sockets**:
+   * **Single-Unit Motor Drive Hub Assembly**: A cylindrical snap-groove socket beneath the bowl floor receives the `motor_hub` bracket carrying the `BetaFPV 1102` motor, `drive_hub` (`3x N52` magnets + centered `R <= 1.5 mm` thrust collar), and **FORIOT A3144 Hall sensor module** axially as a single toolless subassembly.
+   * **Direct Hall Sensor Mount on `motor_hub`**: Two flared press-fit posts on the North (`+Y`) tongue of `motor_hub` hold the FORIOT A3144 PCB and locate the bent `TO-92` Hall element directly on the `R = 9.0 mm` magnet pitch circle.
+   * **Toolless Flared Press-Fit Posts & 4-Wall Axial Snap-Fit PCB Sockets**:
+     - `Pico W`, `3x VL53L0X`, `MAX17048`, `INA219`, and `FORIOT A3144` mount toollessly onto 3D-printed flared press-fit retaining posts (no `M2` screws needed; only `BQ25185` uses `4x M2` screws to resist external USB-C cable plugging forces).
+     - Hole-less PCBs (`SparkFun TMC6300` at `15.24 x 20.32 mm` and `Treedix SWD Adapter` at `13.7 x 19.1 mm`) snap axially into 4-wall retention frames featuring `0.2 mm` top/bottom retaining lips and 4-sided Allen-key pop-out removal slots.
+   * **Optimized Magnetic Coupling Air Gap**: `pump_well_wall = 2.0 mm` (`2.0–2.5 mm` range) balances axial magnetic pull ($F_z \propto 1/d^2$) against peak synchronous coupling torque.
+10. **Submerged Impeller Full-Ceramic Ball Bearing Mount (`692` / `MR62` Drop-In Adaptation to Existing Bowl)**:
+    * **Why Full-Ceramic $\text{ZrO}_2$ (Open, PTFE/PEEK Cage, Dry / Grease-Free) Is Required**:
+      - **Zero Magnetic Cogging**: Standard `52100` chrome steel and `440C` "stainless" steel bearings (including "hybrid ceramic" bearings with `440C` steel rings!) are martensitic and strongly ferromagnetic. Placed `2.9 mm` radially inside the six `6 x 3 mm` N52 magnets, steel races magnetize immediately and bind. Full-ceramic $\text{ZrO}_2$ rings + $\text{ZrO}_2$/$\text{Si}_3\text{N}_4$ balls have $\mu_r = 1.0000$ (100% non-magnetic).
+      - **Pet Drinking-Water Safe & Ultra-Low Drag**: Open, ungreased $\text{ZrO}_2$ + PTFE/PEEK bearings contain zero toxic grease to leach into the bowl, never rust, and use the surrounding water as their hydrodynamic lubricant (`< 5 uN*m` rolling drag vs `> 250 uN*m` plastic-on-epoxy sliding stiction, unlocking full `800..2,500 RPM` pumping). Avoid rubber-sealed (`2RS`) bearings, whose contact seals add `50–150 uN*m` of drag.
+    * **Drop-In Fit on the Existing Bowl Guide Post (Zero Bowl Reprint Needed)**:
+      - The bowl's existing static guide post (`impeller_shaft_radius = 1.0 mm`) is **`Dia 2.0 mm` OD x `10.0 mm` tall** above a **`Dia 4.0 mm` OD x `2.0 mm` tall** bottom shoulder.
+      - **`692` (`2.0 mm ID x 6.0 mm OD x 3.0 mm W`)** or **`MR62` (`2.0 mm ID x 6.0 mm OD x 2.5 mm W`)**:
+        1. **Inner Bore (`d = 2.00 mm`)**: Slides directly onto the existing `Dia 2.0 mm` static bowl post (lightly wet-sand any excess epoxy film on the post with 600-grit paper for a smooth stationary inner-race slip fit).
+        2. **Shoulder Clearance (Why `6 mm` OD Beats `5 mm` `MR52`)**: The `Dia 4.0 mm` (`R = 2.0 mm`) bowl post shoulder contacts *only* the stationary inner race ($d_1 \approx 3.3\text{ mm}$) while completely clearing the rotating outer ring bore ($D_1 \approx 4.7\text{–}4.8\text{ mm} > 4.0\text{ mm}$), preventing bottom outer-race rubbing without micro-shims.
+        3. **Impeller Bore Adaptation**: The 3 magnet pockets sit at `R = 9.0 - 3.1 = 5.90 mm` (`Dia 11.80 mm`), leaving **`2.90 mm` of solid PETG wall** outside a `Dia 6.08–6.12 mm` press-fit bearing bore. Widening `impeller_sleeve_radius` from `2.75 mm` (`Dia 5.5 mm`) to **`4.25 mm` (`Dia 8.5 mm`)** across the `10.0 mm` sleeve lets you press-fit **two bearings** (`bottom` at `Z = 0..3.0 mm` and `top` at `Z = 7.0..10.0 mm` separated by an internal `Dia 5.0 mm` outer-race spacer lip, or `1` bottom counterbored bearing on an existing printed impeller hub) to eliminate both axial thrust stiction and single-volute tipping moments.
 
 
 ### 3D-Printed Parts & Materials
@@ -136,41 +144,39 @@ The following parts are manufactured to form the physical structure and assembly
 
 | Part Name | Qty | Recommended Material | Description / Use Case |
 | :--- | :--- | :--- | :--- |
-| **Bowl** | 1 | UTR-8100 Translucent (SLA) | The main water reservoir (2L capacity) with integrated offset tube, static guide post, raised volute casing, and groove-style mounting socket for the motor drive hub assembly. |
-| **Lid** | 1 | UTR-8100 Translucent (SLA) | Top cover acting as a drinking shelf, stabilizing the delivery tube, and containing a terrace shelf. |
-| **Impeller** | 1 | PETG / ABS | The lightweight magnetic-drive centrifugal impeller with 6 radial blades. |
-| **Bottom Cover** | 1 | UTR-8100 Translucent (SLA) | Bottom enclosure cover protecting the electronics compartment. |
-| **LED Cover** | 1 | UTR-8100 Translucent (SLA) | Translucent push-fit diffuser plug for the status RGB LED. |
-| **Drive Hub** | 1 | PETG | Dedicated rotating dry-side drive unit carrying the driving coupling magnets and centered thrust collar, mounted to the motor shaft. |
-| **Pump Cover** | 1 | PETG | Wet-side snap-fit cap with an axial intake hole that seals the impeller casing. |
-| **Motor Hub** | 1 | PETG | Dedicated motor drive hub assembly bracket securing the BetaFPV 1102 motor and Hall sensor, snapping into the groove socket beneath the bowl base as a single unit with the motor and drive hub. |
+| **Bowl** | 1 | UTR-8100 Translucent (SLA) | Main 2L water reservoir with integrated vertical delivery tube, `Dia 2.0 mm` static impeller post on `Dia 4.0 mm` shoulder, raised volute casing, dry-compartment press-fit/snap PCB mounts, and cylindrical snap-groove socket for `motor_hub`. |
+| **Lid** | 1 | UTR-8100 Translucent (SLA) | Top drinking terrace shelf with sloped basin, slotted canopy dome over the delivery tube, and perimeter snap ridge. |
+| **Impeller** | 1 | PETG | Low-inertia 3-lobed convex-hull magnetic centrifugal impeller with **3 radial blades** and central sleeve counterbored (`Dia 6.08–6.12 mm` press fit) for `1–2x` `692`/`MR62` (`2 x 6 x 2.5/3.0 mm`) full-ceramic $\text{ZrO}_2$ ball bearings. |
+| **Bottom Cover** | 1 | UTR-8100 Translucent (SLA) | Snap-fit dry-compartment base cover with funnel drain hole, `-Y` cable access notch, and `4x` `Dia 11.0 mm` bumper-foot recesses. |
+| **LED Cover** | 1 | UTR-8100 Translucent (SLA) | Translucent push-fit light-pipe diffuser plug for the status RGB NeoPixel LED. |
+| **Drive Hub** | 1 | PETG | Dry-side 3-lobed rotating magnet carrier (`3x 6x3 mm` N52 magnets), triangular motor-bell anti-slip strut grooves, and centered `R <= 1.5 mm` thrust collar on the `1.5 mm` motor shaft. |
+| **Pump Cover** | 1 | UTR-8100 Translucent (SLA) | Wet-side volute casing cap with South-facing side intake window, deep `-Z` annular snap-fit lip, and North C-clip vertical tube alignment sleeve. |
+| **Motor Hub** | 1 | PETG | Single-unit removable bracket securing the `BetaFPV 1102` motor (`3x M1.4` on `6.6 mm` BCD) and `FORIOT A3144` Hall sensor PCB (`2x` flared press-fit posts), snapping axially into the bowl's underside socket. |
 
 > [!NOTE]
 > **Manufacturing & Post-Processing Details**:
-> 1. **Translucent Body**: All body components (Bowl, Lid, Bottom Cover, LED Cover) are SLA-printed using UTR-8100 translucent resin to ensure light transparency and visual monitoring of water levels.
-> 2. **Food Safety Post-Processing**: SLA photopolymer resin is toxic to pets if untreated. All resin components in contact with water (Bowl, Lid) must be coated with a food-grade epoxy (e.g., Max CLR or similar FDA-compliant epoxy coating) as a post-processing step before use to completely seal the resin.
-> 3. **Impeller and Drive Hub Post-Processing**: The impeller and drive hub are printed using PETG. High-precision post-processing (such as removing support residue from the 6 radial blades and ensuring clean magnet pockets) is necessary to keep the impeller dynamically balanced during rotation.
-> 4. **Resin Coating & Tolerance Hand Filing**: Epoxy or polyurethane resin coating adds ~0.1–0.2 mm of surface film thickness. Because fine clearances (such as the impeller blade chamber clearances, guide post sleeve bore, and snap-fit retention rings/grooves on the bottom cover and pump cover) have tight mechanical tolerances, light hand-filing or wet-sanding of mating surfaces, snap ridges, and bearing sleeves may be required after applying resin coating to remove excess buildup and guarantee smooth rotation and reliable snap engagement.
-> 5. **Drive Hub Standoff Ring & Shaft Fit**: The drive hub features an integrated annular standoff ring around the shaft hole on the bottom surface, acting as a built-in thrust washer that elevates the hub face 0.8 mm (exceeding typical 0.3 mm 3D-printing tolerances) to minimize rotational contact area and friction against the motor housing. The motor shaft bore is sized to 1.70 mm (0.85 mm radius) to accommodate 3D-printing hole shrinkage, enabling a smooth hand press-fit onto the 1.50 mm motor shaft and securing with a drop of medium CA glue or Loctite retaining compound.
-> 6. **Impeller Post-Shoulder Elevation**: The impeller's central guide sleeve bore seats directly on the top surface of the bowl's 2.0 mm guide post flange shoulder. This elevates the entire wide 14 mm base disk 2.0 mm above the bowl floor (eliminating all surface friction against the floor), while the continuous radial blades extend smoothly from the central sleeve without empty radial gaps.
-> 7. **Pump Cover Slide-On Mounting & Intake**: The pump cover features a vertical sleeve that slides down over the bowl's vertical delivery tube with conical lead-in chamfers on all entry rims for effortless tool-free alignment, drawing submerged water through a South-facing intake aperture into the eye of the impeller blades.
-> 8. **Rubber Feet Depressions**: The underside of the bottom cover contains 4 symmetrically spaced circular recesses (pitch radius 78 mm, depth 1.0 mm, diameter 11.0 mm) to firmly seat self-adhesive anti-slip silicone/rubber bumper feet and prevent tabletop sliding.
+> 1. **Translucent Body**: Structural wet/enclosure components (`Bowl`, `Lid`, `Bottom Cover`, `LED Cover`, `Pump Cover`) are SLA-printed in `UTR-8100` translucent resin for water-level visibility and tight snap-fit tolerances.
+> 2. **Food Safety Post-Processing**: Untreated SLA photopolymer resin is not pet-safe. All resin components contacting drinking water (`Bowl`, `Lid`, `Pump Cover`) must be sealed with an FDA food-contact-compliant clear epoxy (e.g., Max CLR) and fully cured before use.
+> 3. **Impeller, Ceramic Bearing Press-Fit & Drive Hub Post-Processing**: Print `Impeller`, `Drive Hub`, and `Motor Hub` in `PETG`. Ream or size the impeller's bearing pocket(s) to `Dia 6.08–6.12 mm` so the `6.00 mm` OD `692`/`MR62` full-ceramic $\text{ZrO}_2$ outer race presses in snugly by hand without cracking the sleeve, and ensure the `Dia 2.0 mm` bowl guide post is lightly wet-sanded free of epoxy drips so the bearing's `2.00 mm` inner race slides down flush onto the `Dia 4.0 mm` post shoulder.
+> 4. **Resin Coating & Tolerance Hand Filing**: Food-grade epoxy adds `~0.1–0.2 mm` of film build. Lightly wet-sand mating snap ridges/grooves (`Pump Cover`, `Bottom Cover`, `Lid`) after curing to maintain smooth toolless engagement.
+> 5. **Drive Hub Centered Thrust Collar & Shaft Fit**: `Drive Hub` incorporates a centered `R <= 1.5 mm` (`0.8 mm` tall) thrust collar + PTFE/POM micro-washer around the `1.70 mm` (`0.85 mm` radius) printed shaft bore for a snug press-fit onto the `1.50 mm` `BetaFPV 1102` shaft (secure with a micro-drop of medium CA or Loctite 609, keeping adhesive clear of the motor bearing).
+> 6. **Impeller Elevation & Outer-Race Clearance**: Seating the bottom `692`/`MR62` ceramic bearing's inner race on the bowl's `2.0 mm`-tall `Dia 4.0 mm` post shoulder elevates the entire impeller magnet disk `>= 2.0 mm` above the bowl floor while the bearing's rotating `Dia 4.7–6.0 mm` outer race overhangs the `Dia 4.0 mm` shoulder completely friction-free.
+> 7. **Pump Cover Slide-On Mounting & Intake**: `Pump Cover` slides down the vertical delivery tube via its C-clip alignment sleeve and snaps into the lowered volute rim groove, drawing water through its South-facing intake window directly into the eye of the 3 radial impeller blades.
+> 8. **Rubber Feet Depressions**: Press `4x` self-adhesive `Dia 10–11 mm` silicone bumper feet into the bottom cover recesses (`78 mm` pitch radius, `1.0 mm` depth).
 
-### Fasteners & O-Rings
+### Fasteners, Bearings & Mechanical Hardware
 
-These fasteners and seal components are required to assemble the 3D-printed body parts and secure the mechanical and electrical sub-components:
+Only `7` off-the-shelf mechanical hardware line items are required because almost all PCB and enclosure joints use integrated 3D-printed snap sockets or flared press-fit posts:
 
-| Component | Qty | Size/Spec | Use Case |
+| Component | Qty | Size / Spec | Use Case |
 | :--- | :--- | :--- | :--- |
-| **Bottom Cover Joint** | None | Snap-fit | The bottom cover features an integrated snap-fit ring around its perimeter to secure it to the bowl. |
-| **Bottom Cover O-Ring** | 1 | Silicone O-Ring, 2mm cross-section, ~190mm ID / 194mm OD | Placed in the bottom cover groove to provide a water-tight seal for the dry compartment. |
-| **Motor Screws** | 2 | M1.4 x 4mm (Machine Screws) | Secures the BetaFPV 1102 BLDC motor to the central boss face. |
-| **Proximity Sensor Screws** | 6 | M2 x 6mm (Machine Screws) | Mounts the three proximity sensors to the internal bosses. |
-| **Charger Board Screws** | 4 | M2 x 4mm or 5mm (Machine Screws) | Secures the Adafruit BQ25185 board to the dry compartment ceiling. |
-| **Fuel Gauge Screws** | 2 | M2 x 4mm or 5mm (Machine Screws) | Secures the Adafruit MAX17048 board to the dry compartment ceiling. |
-| **Pico W Screws** | 4 | M2 x 4mm or 5mm (Machine Screws) | Secures the Raspberry Pi Pico W to the dry compartment ceiling. |
-| **Motor Driver Mount** | None | Integrated Slide-in Guide Clip | Mounts the SparkFun TMC6300 BLDC driver board without screws. |
-| **Current Sensor Screws** | 2 | M2 x 4mm or 5mm (Machine Screws) | Secures the Adafruit INA219 board to the dry compartment ceiling. |
+| **Impeller Ceramic Ball Bearings** | 1–2 | **`692` (`2 x 6 x 3.0 mm`) or `MR62` (`2 x 6 x 2.5 mm`) Full-Ceramic $\text{ZrO}_2$**, Open, PTFE/PEEK Cage, Grease-Free (e.g. VXB `FULL-692-CERAMIC-ZR02`) | Presses into the `Impeller` central bore (`Dia 6.1 mm`) and slips onto the `Bowl`'s `Dia 2.0 mm` static post (`Dia 4.0 mm` shoulder); use `2` stacked (`bottom + top`) for zero tilt under volute load. |
+| **Dry-Side Shaft Thrust Washer** | 1 | PTFE / POM Washer, `1.5 mm ID x 3.0 mm OD x 0.8 mm` | Rides on the `1.5 mm` motor shaft collar (`R <= 1.5 mm`) between `drive_hub` and `BetaFPV 1102` bell. |
+| **Motor Mounting Screws** | 3 | `M1.4 x 4 mm` Stainless / Non-Magnetic Machine Screws | Secures the `BetaFPV 1102` motor base (`Dia 6.6 mm` 3-hole BCD) to the `motor_hub` bracket. |
+| **Charger Board Screws** | 4 | `M2 x 4 mm` or `5 mm` Machine Screws | Secures the `Adafruit BQ25185` USB-C charger breakout to the dry-compartment ceiling bosses against cable insertion force. |
+| **Anti-Slip Bumper Feet** | 4 | Self-Adhesive Silicone Bumper Feet, `Dia 10–11 mm x 1.5–2.0 mm` | Seats into the `4x Dia 11.0 mm x 1.0 mm` recesses on the underside of `Bottom Cover`. |
+| **Bottom Cover O-Ring (Optional)** | 1 | Silicone O-Ring, `2 mm` CS, `~190 mm ID / 194 mm OD` | Optional perimeter splash seal around `Bottom Cover`. |
+| **All Other PCB & Enclosure Mounts** | None | Integrated Flared Press-Fit Posts & 4-Wall Axial Snap Sockets | `Pico W`, `3x VL53L0X`, `MAX17048`, `INA219`, and `FORIOT A3144` press-fit without screws; `TMC6300` and `Treedix SWD` snap axially into 4-wall sockets; `Lid`, `Bottom Cover`, `Pump Cover`, and `Motor Hub` use annular snap rings. |
 
 ## Battery Life Estimation
 

@@ -15,6 +15,7 @@ const ATTACHMENT_PREFIXES = Object.freeze([
   "build/attachments/",
   "feedback/attachments/",
 ]);
+const DEFAULT_BOT_NAME = "BOT";
 
 /**
  * Determine whether `comment` belongs to the active `selectedCommit` revision.
@@ -224,6 +225,19 @@ export function renderCommitsList(ctx, state, config = {}, callbacks = {}) {
         ? ` ${rawDate.split("T")[1].slice(0, 8)}`
         : "";
 
+    const botName = String(config.botName || DEFAULT_BOT_NAME);
+    const botIcon = String(config.botIcon || "");
+    const botBtnChildren = [];
+    if (botIcon) {
+      botBtnChildren.push(
+        createEl(ctx, "img", {
+          className: "bot-pill-icon",
+          attrs: { src: botIcon, alt: "", width: "10", height: "10" },
+        }),
+      );
+    }
+    botBtnChildren.push(createEl(ctx, "span", { text: botName }));
+
     const topChildren = [
       createEl(ctx, "span", {
         className: "commit-hash",
@@ -237,6 +251,16 @@ export function renderCommitsList(ctx, state, config = {}, callbacks = {}) {
             },
             dataset: { action: "copy-sha", sha: commitHash },
             text: "📋",
+          }),
+          createEl(ctx, "button", {
+            className: "quake-btn quake-btn-default bot-review-commit-btn",
+            style: { padding: "0 4px", fontSize: "7.5px", marginLeft: "4px" },
+            attrs: {
+              type: "button",
+              title: `Run ${botName} offline diff review on ${commit.short_hash || commitHash.slice(0, 7)}`,
+            },
+            dataset: { action: "bot-review-commit", sha: commitHash },
+            children: botBtnChildren,
           }),
         ],
       }),
@@ -323,9 +347,19 @@ export function renderCommitsList(ctx, state, config = {}, callbacks = {}) {
         callbacks.onCopySha(sha);
       }
     });
+    bindDelegatedEvent(listEl, "click", "[data-action='bot-review-commit']", (event, btnEl) => {
+      event.stopPropagation();
+      const sha = btnEl.dataset.sha || "";
+      if (sha && typeof callbacks.onBotReviewCommit === "function") {
+        callbacks.onBotReviewCommit(sha);
+      }
+    });
     bindDelegatedEvent(listEl, "click", ".commit-item", (event, itemEl) => {
       if (event.target && typeof event.target.closest === "function") {
-        if (event.target.closest("[data-action='copy-sha']")) {
+        if (
+          event.target.closest("[data-action='copy-sha']") ||
+          event.target.closest("[data-action='bot-review-commit']")
+        ) {
           return;
         }
       }
@@ -348,6 +382,7 @@ export function renderCommitsList(ctx, state, config = {}, callbacks = {}) {
 export function renderFilesList(ctx, state, callbacks = {}) {
   const listEl = resolveElement(ctx, "filesList");
   const headerEl = resolveElement(ctx, "filesCountHeader");
+  const diffStatsEl = resolveElement(ctx, "filesDiffStatsText");
   if (!listEl) {
     return;
   }
@@ -364,7 +399,10 @@ export function renderFilesList(ctx, state, callbacks = {}) {
     currentCommit.ignored_files.length > 0
   ) {
     if (headerEl) {
-      headerEl.textContent = `Changed Files (0) — ${currentCommit.ignored_files.join(", ")} filtered`;
+      headerEl.textContent = `Files (0) — ${currentCommit.ignored_files.join(", ")} filtered`;
+    }
+    if (diffStatsEl) {
+      diffStatsEl.textContent = "+0/-0";
     }
     for (const ignoredPath of currentCommit.ignored_files) {
       listEl.appendChild(
@@ -391,14 +429,25 @@ export function renderFilesList(ctx, state, callbacks = {}) {
   const hideAttachments = hideCb ? Boolean(hideCb.checked) : false;
   const showClosedCb = resolveElement(ctx, "showClosedCommentsCb");
   const showClosed = showClosedCb ? Boolean(showClosedCb.checked) : false;
+  const botOnlyCb = resolveElement(ctx, "botOnlyCommentsCb");
+  const botOnly = botOnlyCb ? Boolean(botOnlyCb.checked) : false;
   const searchInput = resolveElement(ctx, "fileSearchInput");
   const query = String((searchInput && searchInput.value) || "").trim();
 
-  const visibleUnfilteredCount = rawFiles.filter(
+  const visibleUnfilteredFiles = rawFiles.filter(
     (f) => !(hideAttachments && isAttachmentPath(f.path)),
-  ).length;
+  );
   if (headerEl) {
-    headerEl.textContent = `Changed Files (${visibleUnfilteredCount})`;
+    headerEl.textContent = `Files (${visibleUnfilteredFiles.length})`;
+  }
+  if (diffStatsEl) {
+    let totalAdd = 0;
+    let totalDel = 0;
+    for (const fileEntry of visibleUnfilteredFiles) {
+      totalAdd += Number(fileEntry.additions || 0);
+      totalDel += Number(fileEntry.deletions || 0);
+    }
+    diffStatsEl.textContent = `+${totalAdd}/-${totalDel}`;
   }
 
   const displayFiles = filterAndSortReviewFiles(rawFiles, {
@@ -420,7 +469,7 @@ export function renderFilesList(ctx, state, callbacks = {}) {
       (c) =>
         c.file_path === filePath &&
         commentMatchesCommit(c, state.selectedCommit) &&
-        isCommentVisible(c, showClosed),
+        isCommentVisible(c, showClosed, botOnly),
     );
     const openCommentsCount = commentsForFile.filter(
       (c) => resolveCommentStatus(c) === COMMENT_STATUS.OPEN,

@@ -39,8 +39,20 @@ describe("Shared VCS Smartlog DAG, Working Tree, Conflict Resolver, & Diff View 
 
   it("renders Smartlog DAG nodes with author redaction and dispatches both BUG and WORM actions", () => {
     for (const mode of [
-      { issueKind: "bug", issueLabel: "BUG", trackerRoute: "/bugs" },
-      { issueKind: "worm", issueLabel: "WORM", trackerRoute: "/worms" },
+      {
+        issueKind: "bug",
+        issueLabel: "BUG",
+        trackerRoute: "/bugs",
+        botName: "SHUB",
+        botIcon: "/static/bot-shub.svg",
+      },
+      {
+        issueKind: "worm",
+        issueLabel: "WORM",
+        trackerRoute: "/worms",
+        botName: "XERXES",
+        botIcon: "/static/bot-xerxes.svg",
+      },
     ]) {
       const ctx = createMockRuntimeContext();
       const doc = ctx.getDocument();
@@ -91,6 +103,7 @@ describe("Shared VCS Smartlog DAG, Working Tree, Conflict Resolver, & Diff View 
       bindSmartlogEvents(ctx, listEl, state, mode, {
         onSelectCommit: (hash) => events.push({ type: "select", hash }),
         onJumpToCR: (hash) => events.push({ type: "cr", hash }),
+        onBotReviewCommit: (hash) => events.push({ type: "bot-review", hash }),
         onOpenIssue: (id) => events.push({ type: "issue", id }),
         onCreateIssueForCommit: (hash) => events.push({ type: "create-issue", hash }),
       });
@@ -116,11 +129,22 @@ describe("Shared VCS Smartlog DAG, Working Tree, Conflict Resolver, & Diff View 
         id: mode.issueKind === "bug" ? "BUG-101" : "WORM-202",
       });
 
-      // Click CR badge dispatches jump-cr
-      const crBtn = listEl.querySelector('[data-action="jump-cr"]');
-      assert.ok(crBtn);
-      crBtn.click();
+      // Click CR badge dispatches jump-cr (working tree node is first, commit node is second)
+      const crBtns = listEl.querySelectorAll('[data-action="jump-cr"]');
+      assert.equal(crBtns.length, 3);
+      crBtns[1].click();
       assert.deepEqual(events[1], { type: "cr", hash: "a1b2c3d4e5f6" });
+
+      // Click commit-pill SHUB / XERXES bot review button dispatches onBotReviewCommit
+      const botBtns = listEl.querySelectorAll('[data-action="bot-review-commit"]');
+      assert.equal(botBtns.length, 3);
+      assert.ok(botBtns[1].textContent.includes(mode.botName));
+      const botImg = botBtns[1].querySelector(".bot-pill-icon");
+      assert.ok(botImg);
+      assert.equal(botImg.tagName, "IMG");
+      assert.equal(botImg.getAttribute("src"), mode.botIcon);
+      botBtns[1].click();
+      assert.deepEqual(events[2], { type: "bot-review", hash: "a1b2c3d4e5f6" });
     }
   });
 
@@ -284,6 +308,11 @@ describe("Shared VCS Smartlog DAG, Working Tree, Conflict Resolver, & Diff View 
       data: { action: "close_workstation" },
     });
     assert.equal(wsModal.style.display, "none");
+
+    // Triggering botReviewCommit opens /review?revisions=...&bot_run=1 in workstation modal
+    await app.botReviewCommit("c2");
+    assert.equal(wsModal.style.display, "flex");
+    assert.equal(wsIframe.getAttribute("src"), "/review?revisions=c2&bot_run=1");
     app.dispose();
   });
 

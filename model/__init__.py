@@ -77,3 +77,18 @@ from .scope import (
     ScopeTargetBugRequest,
     ScopeTargetModel,
 )
+from .bot_review import (
+    FIRMWARE_PERSONA,
+    HARDWARE_PERSONA,
+    BotPersonaConfigModel,
+    BotRunResultModel,
+    DiffChunkModel,
+    DocCompatibilityIssueModel,
+    DocRuleMode,
+    DocRuleSectionModel,
+    FileSuppressionsModel,
+    LLMReviewBackend,
+    ParsedDocDirectiveModel,
+    RawBotFindingModel,
+    resolve_bot_persona,
+)
