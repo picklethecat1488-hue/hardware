@@ -9,7 +9,7 @@
 | **Review Date** | `2026-11-08 11:45:41 UTC` |
 | **Revisions** | `working` |
 | **Overall Verdict** | **`CHANGES_REQUESTED`** |
-| **Review Progress** | `0/19 files reviewed (0%)` |
+| **Review Progress** | `0/1 files reviewed (0%)` |
 | **Total Comments** | `28 findings` |
 
 ## Findings by Severity
@@ -2981,7 +2981,7 @@ def pcb_manifest_path(self) -> Path:
 <!-- comment-commit: working -->
 <!-- comment-status: RESOLVED -->
 
-```
+```html
 if (state.currentMode === "SIMULATE" || (data.name && data.name.toLowerCase().includes("simulation"))) {
 ```
 
