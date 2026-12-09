@@ -46,28 +46,87 @@ def test_ci_gate_workflow_concurrency_and_triggers() -> None:
     assert "merge_group" in (on_dict or {}), "ci-gate.yml must trigger on merge_group"
 
     # 3. Dedicated daemon teardown step and offline SHUB bot review gate
-    steps = data.get("jobs", {}).get("validate", {}).get("steps", [])
+    validate_job = data.get("jobs", {}).get("validate", {})
+    assert validate_job.get("timeout-minutes", 0) > 0, "ci-gate.yml validate must define timeout-minutes"
+    steps = validate_job.get("steps", [])
     daemon_stop_step = next((s for s in steps if "python tools/daemon.py stop" in s.get("run", "")), None)
     assert daemon_stop_step is not None, "Workflow must include a step that runs 'python tools/daemon.py stop'"
     assert daemon_stop_step.get("if") == "always()", "Daemon stop step must run unconditionally (if: always())"
 
     bot_step = next((s for s in steps if "tools/bot_review.py --ci" in s.get("run", "")), None)
     assert bot_step is not None, "ci-gate.yml must run 'python tools/bot_review.py --ci'"
-    cache_step = next(
+    model_restore_step = next(
         (
             s
             for s in steps
-            if s.get("uses", "").startswith("actions/cache") and "forge_bot_review" in str(s.get("with", {}))
+            if s.get("uses", "").startswith("actions/cache/restore")
+            and "forge_bot_review" in str(s.get("with", {}).get("path", ""))
         ),
         None,
     )
-    assert cache_step is not None, "ci-gate.yml must cache ~/.cache/forge_bot_review/models"
+    model_save_step = next(
+        (
+            s
+            for s in steps
+            if s.get("uses", "").startswith("actions/cache/save")
+            and "forge_bot_review" in str(s.get("with", {}).get("path", ""))
+        ),
+        None,
+    )
+    assert model_restore_step is not None and model_save_step is not None, (
+        "ci-gate.yml must use split actions/cache/restore@v4 + actions/cache/save@v4 for GGUF weights"
+    )
+    assert "always()" in str(model_save_step.get("if", "")), (
+        "GGUF model cache/save step must use always() so failed reviews still persist downloaded weights"
+    )
+    assert all("save-always" not in s.get("with", {}) for s in steps), (
+        "ci-gate.yml must not use deprecated actions/cache save-always input"
+    )
+
+    hunk_restore_step = next(
+        (
+            s
+            for s in steps
+            if s.get("uses", "").startswith("actions/cache/restore")
+            and "bot_review_cache.sqlite" in str(s.get("with", {}).get("path", ""))
+        ),
+        None,
+    )
+    hunk_save_step = next(
+        (
+            s
+            for s in steps
+            if s.get("uses", "").startswith("actions/cache/save")
+            and "bot_review_cache.sqlite" in str(s.get("with", {}).get("path", ""))
+        ),
+        None,
+    )
+    assert hunk_restore_step is not None and hunk_save_step is not None, (
+        "ci-gate.yml must use split actions/cache/restore@v4 + actions/cache/save@v4 for build/bot_review_cache.sqlite"
+    )
+    assert "always()" in str(hunk_save_step.get("if", "")), (
+        "Hunk evaluation cache/save step must use always() so partial/failed runs persist evaluated hunks"
+    )
 
     nightly_path = WORKSPACE_ROOT / ".github" / "workflows" / "nightly.yml"
     nightly_data = yaml.safe_load(nightly_path.read_text(encoding="utf-8"))
     bot_job = nightly_data.get("jobs", {}).get("bot-rule-compliance")
     assert bot_job is not None, "nightly.yml must define dedicated 'bot-rule-compliance' job"
     assert not bot_job.get("continue-on-error"), "bot-rule-compliance job must not suppress failures"
+    assert bot_job.get("timeout-minutes", 0) > 0, "nightly.yml bot-rule-compliance must define timeout-minutes"
+
+    bot_steps = bot_job.get("steps", [])
+    assert all("save-always" not in s.get("with", {}) for s in bot_steps), (
+        "nightly.yml must not use deprecated actions/cache save-always input"
+    )
+    slow_step = next((s for s in bot_steps if "test_bot_review_rules_slow.py" in s.get("run", "")), None)
+    assert slow_step is not None, "nightly.yml bot-rule-compliance must execute test_bot_review_rules_slow.py"
+    slow_cmd_lines = [
+        ln.strip() for ln in slow_step.get("run", "").splitlines() if "test_bot_review_rules_slow.py" in ln
+    ]
+    assert slow_cmd_lines and any(("-n 0" in ln or "-n 1" in ln) for ln in slow_cmd_lines), (
+        "test_bot_review_rules_slow.py must pass '-n 0' or '-n 1' to prevent multi-worker Llama OpenMP oversubscription"
+    )
 
 
 def test_smoke_test_runs_with_typical_user_setup() -> None:

@@ -83,6 +83,7 @@ jobs:
   bot-rule-compliance:
     name: SHUB Per-Rule Compliance Suite
     runs-on: ubuntu-latest
+    timeout-minutes: 90
     steps:
       - name: Checkout code
         uses: actions/checkout@v4
@@ -96,8 +97,9 @@ jobs:
           use-mamba: true
           activate-environment: cq
 
-      - name: Cache Offline Bot Review GGUF Model
-        uses: actions/cache@v4
+      - name: Restore Offline Bot Review GGUF Model
+        id: cache-bot-model
+        uses: actions/cache/restore@v4
         with:
           path: ~/.cache/forge_bot_review/models
           key: gguf-qwen2.5-coder-3b-724fb256bec1ff06
@@ -109,7 +111,14 @@ jobs:
         run: |
           python tools/bot_review.py prefetch
           pytest tests/test_doc_bot_compatibility.py
-          pytest -n 1 --timeout=900 -m "slow" tests/test_bot_review_rules_slow.py
+          pytest -n 0 --timeout=900 -m "slow" tests/test_bot_review_rules_slow.py
+
+      - name: Save Offline Bot Review GGUF Model
+        if: always() && steps.cache-bot-model.outputs.cache-hit != 'true'
+        uses: actions/cache/save@v4
+        with:
+          path: ~/.cache/forge_bot_review/models
+          key: ${{ steps.cache-bot-model.outputs.cache-primary-key }}
 
   build:
     name: Build Hardware

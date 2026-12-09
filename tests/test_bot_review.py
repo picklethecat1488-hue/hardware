@@ -4,6 +4,7 @@ import json
 from pathlib import Path
 import shutil
 import subprocess
+import sys
 import threading
 from typing import List, Sequence
 import urllib.request
@@ -394,3 +395,235 @@ def test_large_hunk_and_rule_batching_bounds_context() -> None:
         total_chars = sum(len(r.rule_id) + len(r.content) + 40 for r in batch)
         assert total_chars <= synth_batch_cap
     assert synth_batch_cap <= MAX_RULES_CHARS_PER_BATCH
+
+
+def test_sapling_stacked_pr_ci_revision_scopes_to_single_pr_diff(tmp_path: Path, monkeypatch) -> None:
+    """Verify `_resolve_ci_revision` diffs only the stacked PR's own commit(s) while preserving multi-commit feature PRs."""
+    tools_dir = Path(__file__).resolve().parent.parent / "tools"
+    if str(tools_dir) not in sys.path:
+        sys.path.insert(0, str(tools_dir))
+    import bot_review as bot_review_cli
+
+    repo_dir = tmp_path / "repo"
+    repo_dir.mkdir(parents=True, exist_ok=True)
+    _init_temp_git_repo(repo_dir)
+    main_sha = subprocess.run(
+        ["git", "rev-parse", "HEAD"], cwd=str(repo_dir), check=True, capture_output=True, text=True
+    ).stdout.strip()
+
+    def _make_commit(rel_file: str, text: str, branch_ref: str) -> str:
+        fp = repo_dir / rel_file
+        fp.parent.mkdir(parents=True, exist_ok=True)
+        fp.write_text(text, encoding="utf-8")
+        subprocess.run(["git", "add", rel_file], cwd=str(repo_dir), check=True, capture_output=True)
+        subprocess.run(["git", "commit", "-m", f"feat: {rel_file}"], cwd=str(repo_dir), check=True, capture_output=True)
+        sha = subprocess.run(
+            ["git", "rev-parse", "HEAD"], cwd=str(repo_dir), check=True, capture_output=True, text=True
+        ).stdout.strip()
+        if branch_ref:
+            subprocess.run(
+                ["git", "update-ref", f"refs/remotes/origin/{branch_ref}", sha],
+                cwd=str(repo_dir),
+                check=True,
+                capture_output=True,
+            )
+        return sha
+
+    pr101_sha = _make_commit("a.py", "VAL_A: int = 1\n", "pr101")
+    pr102_sha = _make_commit("b.py", "VAL_B: int = 2\n", "pr102")
+    pr103_sha = _make_commit("c.py", "VAL_C: int = 3\n", "pr103")
+
+    ev_file = tmp_path / "event.json"
+    monkeypatch.setenv("GITHUB_EVENT_PATH", str(ev_file))
+
+    ev_file.write_text(
+        json.dumps(
+            {
+                "pull_request": {
+                    "base": {"ref": "main", "sha": main_sha},
+                    "head": {"ref": "pr103", "sha": pr103_sha},
+                    "body": "---\n[//]: # (BEGIN SAPLING FOOTER)\nStack created with [Sapling].\n* __->__ #103\n* #102\n* #101",
+                }
+            }
+        ),
+        encoding="utf-8",
+    )
+    assert bot_review_cli._resolve_ci_revision(None, None, repo_root=repo_dir) == f"{pr102_sha}..{pr103_sha}"
+
+    ev_file.write_text(
+        json.dumps(
+            {
+                "pull_request": {
+                    "base": {"ref": "main", "sha": main_sha},
+                    "head": {"ref": "pr101", "sha": pr101_sha},
+                    "body": "---\n[//]: # (BEGIN SAPLING FOOTER)\n* __->__ #101",
+                }
+            }
+        ),
+        encoding="utf-8",
+    )
+    assert bot_review_cli._resolve_ci_revision(None, None, repo_root=repo_dir) == f"{main_sha}..{pr101_sha}"
+
+    # 3. GitHub `--no-ff` 2-parent merge commits on `main` + stale `pull_request.base.sha` after lower PR merges
+    subprocess.run(
+        ["git", "checkout", "-B", "main", main_sha],
+        cwd=str(repo_dir),
+        check=True,
+        capture_output=True,
+    )
+    prior_pr_sha = _make_commit("m0.py", "VAL_M0: int = 0\n", "pr100")
+    subprocess.run(["git", "reset", "--hard", main_sha], cwd=str(repo_dir), check=True, capture_output=True)
+    subprocess.run(
+        ["git", "merge", "--no-ff", "-m", "Merge pull request #100 from user/pr100", prior_pr_sha],
+        cwd=str(repo_dir),
+        check=True,
+        capture_output=True,
+    )
+    stale_merge_base_sha = subprocess.run(
+        ["git", "rev-parse", "HEAD"], cwd=str(repo_dir), check=True, capture_output=True, text=True
+    ).stdout.strip()
+    subprocess.run(
+        ["git", "merge", "--no-ff", "-m", "Merge pull request #101 from user/pr101", pr101_sha],
+        cwd=str(repo_dir),
+        check=True,
+        capture_output=True,
+    )
+    merged_main_sha = subprocess.run(
+        ["git", "rev-parse", "HEAD"], cwd=str(repo_dir), check=True, capture_output=True, text=True
+    ).stdout.strip()
+    subprocess.run(
+        ["git", "update-ref", "refs/remotes/origin/main", merged_main_sha],
+        cwd=str(repo_dir),
+        check=True,
+        capture_output=True,
+    )
+    subprocess.run(
+        ["git", "update-ref", "-d", "refs/remotes/origin/pr101"],
+        cwd=str(repo_dir),
+        check=True,
+        capture_output=True,
+    )
+    ev_file.write_text(
+        json.dumps(
+            {
+                "pull_request": {
+                    "base": {"ref": "main", "sha": stale_merge_base_sha},
+                    "head": {"ref": "pr103", "sha": pr103_sha},
+                    "body": "---\n[//]: # (BEGIN SAPLING FOOTER)\nStack created with [Sapling].\n* __->__ #103\n* #102",
+                }
+            }
+        ),
+        encoding="utf-8",
+    )
+    assert bot_review_cli._resolve_ci_revision(None, None, repo_root=repo_dir) == f"{pr102_sha}..{pr103_sha}"
+
+    ev_file.write_text(
+        json.dumps(
+            {
+                "pull_request": {
+                    "base": {"ref": "main", "sha": stale_merge_base_sha},
+                    "head": {"ref": "pr102", "sha": pr102_sha},
+                    "body": "---\n[//]: # (BEGIN SAPLING FOOTER)\nStack created with [Sapling].\n* #103\n* __->__ #102",
+                }
+            }
+        ),
+        encoding="utf-8",
+    )
+    assert bot_review_cli._resolve_ci_revision(None, None, repo_root=repo_dir) == f"{pr101_sha}..{pr102_sha}"
+
+    # 4. Regular multi-commit feature branch PR (non-Sapling) diffs from its merge-base with main
+    subprocess.run(
+        ["git", "checkout", "-b", "feat/regular", main_sha],
+        cwd=str(repo_dir),
+        check=True,
+        capture_output=True,
+    )
+    _make_commit("f1.py", "VAL_F1: int = 1\n", "")
+    feat_tip = _make_commit("f2.py", "VAL_F2: int = 2\n", "")
+    ev_file.write_text(
+        json.dumps(
+            {
+                "pull_request": {
+                    "base": {"ref": "main", "sha": merged_main_sha},
+                    "head": {"ref": "feat/regular", "sha": feat_tip},
+                    "body": "Standard multi-commit feature PR.",
+                }
+            }
+        ),
+        encoding="utf-8",
+    )
+    assert bot_review_cli._resolve_ci_revision(None, None, repo_root=repo_dir) == f"{main_sha}..{feat_tip}"
+
+
+def test_evaluate_chunks_groups_same_rule_batches_for_kv_prefix_reuse(tmp_path: Path) -> None:
+    """Verify `evaluate_chunks` groups identical routed rule batches consecutively while preserving finding order."""
+    repo_dir = tmp_path / "repo"
+    repo_dir.mkdir(parents=True, exist_ok=True)
+    _init_temp_git_repo(repo_dir)
+
+    observed_batches: List[tuple] = []
+
+    class _BatchOrderBackend:
+        """Mock backend recording the `(file_path, rule_ids)` evaluation sequence."""
+
+        @property
+        def backend_id(self) -> str:
+            """Return deterministic mock backend ID."""
+            return "batch-order-v1"
+
+        def evaluate_chunk(
+            self,
+            *,
+            bot_name: str,
+            repo_name: str,
+            chunk: DiffChunkModel,
+            rules: Sequence[DocRuleSectionModel],
+        ) -> List[RawBotFindingModel]:
+            """Record `(file_path, rule_ids)` for each evaluated chunk."""
+            sig = tuple(r.rule_id for r in rules)
+            observed_batches.append((chunk.file_path, sig))
+            return []
+
+    # bot-review: ignore[AGENTS.GEOMETRY_PROVIDERS] -- BotDiffReviewer is a review engine, not a CAD geometry provider
+    reviewer = BotDiffReviewer(
+        repo_root=repo_dir,
+        backend=_BatchOrderBackend(),
+        cache=BotReviewCache(tmp_path / "cache.sqlite"),
+        review_store=SQLiteReviewStore(tmp_path / "review.sqlite"),
+        feedback_dir=tmp_path / "feedback",
+        use_cache=False,
+    )
+    interleaved_chunks = [
+        DiffChunkModel(
+            file_path="provider/a.py",
+            diff_text="@@ -0,0 +1,1 @@\n+VAL_A: int = 1",
+            numbered_context="L1: VAL_A: int = 1",
+            added_lines=[1],
+            start_line=1,
+            end_line=1,
+        ),
+        DiffChunkModel(
+            file_path="README.md",
+            diff_text="@@ -0,0 +1,1 @@\n+# Docs",
+            numbered_context="L1: # Docs",
+            added_lines=[1],
+            start_line=1,
+            end_line=1,
+        ),
+        DiffChunkModel(
+            file_path="provider/b.py",
+            diff_text="@@ -0,0 +1,1 @@\n+VAL_B: int = 2",
+            numbered_context="L1: VAL_B: int = 2",
+            added_lines=[1],
+            start_line=1,
+            end_line=1,
+        ),
+    ]
+    file_map = {
+        "provider/a.py": ["VAL_A: int = 1"],
+        "README.md": ["# Docs"],
+        "provider/b.py": ["VAL_B: int = 2"],
+    }
+    reviewer.evaluate_chunks(revision="working", file_lines_map=file_map, chunks=interleaved_chunks)
+    py_indices = [idx for idx, (fp, _sig) in enumerate(observed_batches) if fp.endswith(".py")]
+    assert py_indices == [0, 1], f"Expected consecutive .py rule-batch evaluation, got: {observed_batches}"
