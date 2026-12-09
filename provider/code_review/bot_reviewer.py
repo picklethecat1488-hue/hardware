@@ -74,6 +74,7 @@ CONTEXT_PADDING_LINES: int = 12
 PATCH_ANCHOR_SEARCH_RADIUS: int = 4
 PATCH_APPLY_SEARCH_RADIUS: int = 6
 DEFAULT_LLM_CONTEXT_TOKENS: int = 16384
+DEFAULT_LLM_BATCH_TOKENS: int = 2048
 DEFAULT_LLM_MAX_OUTPUT_TOKENS: int = 1536
 DEFAULT_LLM_SEED: int = 42
 MAX_DIFF_CHARS_PER_CALL: int = 6500
@@ -1158,8 +1159,11 @@ class LlamaCppBackend:
             _SHARED_LLAMA_INSTANCES[key] = Llama(
                 model_path=key,
                 n_ctx=DEFAULT_LLM_CONTEXT_TOKENS,
+                n_batch=DEFAULT_LLM_BATCH_TOKENS,
+                n_ubatch=DEFAULT_LLM_BATCH_TOKENS,
                 n_gpu_layers=-1,
                 n_threads=threads,
+                n_threads_batch=threads,
                 seed=DEFAULT_LLM_SEED,
                 verbose=False,
             )
@@ -1568,6 +1572,7 @@ class BotDiffReviewer:
         seen_fingerprints: Set[str] = set()
         commit_tag = revision.split("..")[-1] if ".." in revision else revision
 
+        prepared_chunks: List[Tuple[DiffChunkModel, Any, List[DocRuleSectionModel]]] = []
         for chunk in chunks:
             rules = self.doc_index.route_rules_for_file(chunk.file_path, rule_ids=rule_ids)
             if not rules:
@@ -1583,8 +1588,14 @@ class BotDiffReviewer:
                 result.suppressed_count += 1
                 continue
 
+            prepared_chunks.append((chunk, file_sup, active_rules))
+
+        findings_by_slot: List[List[RawBotFindingModel]] = [[] for _ in prepared_chunks]
+        uncached_by_digest: Dict[str, List[Tuple[int, DiffChunkModel, List[DocRuleSectionModel], str]]] = {}
+        digest_order: List[str] = []
+
+        for slot_idx, (chunk, _file_sup, active_rules) in enumerate(prepared_chunks):
             rule_batches = _partition_rule_batches(active_rules)
-            raw_findings: List[RawBotFindingModel] = []
             for batch_rules in rule_batches:
                 rules_digest = hashlib.sha256(
                     "|".join(f"{r.rule_id}:{r.sha256}" for r in batch_rules).encode("utf-8")
@@ -1600,19 +1611,50 @@ class BotDiffReviewer:
                     batch_findings = self.cache.get(cache_key)
                     if batch_findings is not None:
                         result.cache_hits += 1
+                        findings_by_slot[slot_idx].extend(batch_findings)
+                        continue
 
-                if batch_findings is None:
-                    batch_findings = self.backend.evaluate_chunk(
-                        bot_name=self.persona.bot_name,
-                        repo_name=self.persona.repo_name,
-                        chunk=chunk,
-                        rules=batch_rules,
+                if rules_digest not in uncached_by_digest:
+                    uncached_by_digest[rules_digest] = []
+                    digest_order.append(rules_digest)
+                uncached_by_digest[rules_digest].append((slot_idx, chunk, batch_rules, cache_key))
+
+        # Group uncached evaluations consecutively by `rules_digest` so Llama.generate's
+        # in-place KV-cache prefix matcher prefills each rule catalog once per unique batch.
+        total_uncached = sum(len(items) for items in uncached_by_digest.values())
+        ci_progress = total_uncached > 0 and os.environ.get("CI", "").strip().lower() in ("1", "true")
+        if ci_progress:
+            print(
+                f"   🤖 [{self.persona.bot_name}] Evaluating {total_uncached} uncached hunk-batch(es) "
+                f"({result.cache_hits} cache hit(s))...",
+                flush=True,
+            )
+        completed_uncached = 0
+        for rules_digest in digest_order:
+            for slot_idx, chunk, batch_rules, cache_key in uncached_by_digest[rules_digest]:
+                started_at = datetime.now(timezone.utc)
+                batch_findings = self.backend.evaluate_chunk(
+                    bot_name=self.persona.bot_name,
+                    repo_name=self.persona.repo_name,
+                    chunk=chunk,
+                    rules=batch_rules,
+                )
+                result.llm_calls += 1
+                completed_uncached += 1
+                if self.use_cache:
+                    self.cache.put(cache_key, batch_findings)
+                findings_by_slot[slot_idx].extend(batch_findings)
+                if ci_progress:
+                    elapsed_s = (datetime.now(timezone.utc) - started_at).total_seconds()
+                    print(
+                        f"      [{completed_uncached}/{total_uncached}] "
+                        f"{chunk.file_path}:L{chunk.start_line}-L{chunk.end_line} "
+                        f"({len(batch_rules)} rules) -> {len(batch_findings)} finding(s) in {elapsed_s:.1f}s",
+                        flush=True,
                     )
-                    result.llm_calls += 1
-                    if self.use_cache:
-                        self.cache.put(cache_key, batch_findings)
-                raw_findings.extend(batch_findings)
 
+        for slot_idx, (chunk, file_sup, active_rules) in enumerate(prepared_chunks):
+            raw_findings = findings_by_slot[slot_idx]
             rules_by_id = {r.rule_id.upper(): r for r in active_rules}
             file_lines = file_lines_map.get(chunk.file_path, [])
             full_file_text = "\n".join(file_lines)

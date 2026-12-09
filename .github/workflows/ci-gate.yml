@@ -11,6 +11,7 @@ concurrency:
 jobs:
   validate:
     runs-on: ubuntu-latest
+    timeout-minutes: 60
     permissions:
       contents: read
     steps:
@@ -70,6 +71,19 @@ jobs:
         with:
           path: ~/.cache/forge_bot_review/models
           key: gguf-qwen2.5-coder-3b-724fb256bec1ff06
+          save-always: true
+
+      - name: Cache Offline Bot Review Hunk Evaluations
+        uses: actions/cache@v4
+        with:
+          path: |
+            build/bot_review_cache.sqlite
+            build/bot_review_cache.sqlite-wal
+            build/bot_review_cache.sqlite-shm
+          key: shub-hunk-cache-${{ runner.os }}-${{ github.sha }}
+          restore-keys: |
+            shub-hunk-cache-${{ runner.os }}-
+          save-always: true
 
       - name: Run SHUB Offline Compliance Diff Review
         shell: bash -el {0}

@@ -83,6 +83,7 @@ jobs:
   bot-rule-compliance:
     name: SHUB Per-Rule Compliance Suite
     runs-on: ubuntu-latest
+    timeout-minutes: 90
     steps:
       - name: Checkout code
         uses: actions/checkout@v4
@@ -101,6 +102,7 @@ jobs:
         with:
           path: ~/.cache/forge_bot_review/models
           key: gguf-qwen2.5-coder-3b-724fb256bec1ff06
+          save-always: true
 
       - name: Run SHUB Documentation & Per-Rule LLM Compliance Tests
         shell: bash -el {0}
