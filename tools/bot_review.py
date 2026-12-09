@@ -15,6 +15,8 @@ import argparse
 import json
 import os
 from pathlib import Path
+import re
+import subprocess
 import sys
 from typing import List, Optional, Sequence
 
@@ -38,8 +40,169 @@ from provider.code_review.bot_reviewer import (  # noqa: E402
 )
 
 
-def _resolve_ci_revision(base_arg: Optional[str], head_arg: Optional[str]) -> str:
+SAPLING_PR_BRANCH_RE: re.Pattern[str] = re.compile(r"^pr\d+$")
+SAPLING_FOOTER_MARKER: str = "BEGIN SAPLING FOOTER"
+SAPLING_STACK_MARKER: str = "Stack created with [Sapling]"
+
+
+def _run_git_check(repo_root: Path, args: Sequence[str]) -> subprocess.CompletedProcess[str]:
+    """Execute a read-only `git` command in `repo_root` without raising on non-zero exit."""
+    return subprocess.run(
+        ["git", *args],
+        cwd=str(repo_root),
+        capture_output=True,
+        text=True,
+        errors="replace",
+        check=False,
+    )
+
+
+def _resolve_branch_merge_base(
+    repo_root: Path,
+    base_sha: str,
+    head_sha: str,
+    base_ref: str = "",
+) -> str:
+    """Resolve the closest common ancestor between `head_sha` and `base_sha` / `origin/<base_ref>`.
+
+    GitHub PR merges advance `main` via 2-parent `--no-ff` merge commits (`M`), so `pull_request.base.sha`
+    is not itself a linear ancestor of stacked or diverged PR branches (`M^2` is). In addition, open PR
+    webhook payloads can retain a stale `base.sha` after earlier PRs in a stack merge into `origin/main`.
+    Evaluating `git merge-base` across `base_sha` and `origin/<base_ref>` recovers the true branch floor.
+    """
+    clean_base = base_sha.strip()
+    clean_head = head_sha.strip()
+    if not clean_head:
+        return clean_base
+
+    candidate_refs: List[str] = []
+    if clean_base:
+        candidate_refs.append(clean_base)
+    clean_ref = base_ref.strip()
+    if clean_ref:
+        remote_ref = f"refs/remotes/origin/{clean_ref}"
+        local_ref = f"refs/heads/{clean_ref}"
+        if _run_git_check(repo_root, ["rev-parse", "--verify", "--quiet", remote_ref]).returncode == 0:
+            if remote_ref not in candidate_refs:
+                candidate_refs.append(remote_ref)
+        elif _run_git_check(repo_root, ["rev-parse", "--verify", "--quiet", local_ref]).returncode == 0:
+            if local_ref not in candidate_refs:
+                candidate_refs.append(local_ref)
+
+    best_strict_sha: Optional[str] = None
+    best_strict_dist: Optional[int] = None
+    exact_match_sha: Optional[str] = None
+    seen_mb: set[str] = set()
+
+    for ref_cand in candidate_refs:
+        mb_proc = _run_git_check(repo_root, ["merge-base", ref_cand, clean_head])
+        if mb_proc.returncode != 0:
+            continue
+        mb_sha = mb_proc.stdout.strip()
+        if not mb_sha or mb_sha in seen_mb:
+            continue
+        seen_mb.add(mb_sha)
+        cnt_proc = _run_git_check(repo_root, ["rev-list", "--count", f"{mb_sha}..{clean_head}"])
+        if cnt_proc.returncode != 0 or not cnt_proc.stdout.strip().isdigit():
+            continue
+        dist = int(cnt_proc.stdout.strip())
+        if dist == 0:
+            exact_match_sha = mb_sha
+        elif best_strict_dist is None or dist < best_strict_dist:
+            best_strict_dist = dist
+            best_strict_sha = mb_sha
+
+    if best_strict_sha:
+        return best_strict_sha
+    if exact_match_sha:
+        return exact_match_sha
+    return clean_base
+
+
+def _resolve_sapling_stack_base(
+    *,
+    repo_root: Path,
+    pr_base: str,
+    pr_head: str,
+    pr_head_ref: str,
+    pr_body: str,
+    pr_base_ref: str = "",
+) -> str:
+    """Resolve the immediate parent PR commit base for Sapling (`sl pr submit`) stacked PRs.
+
+    Sapling sets `base.ref = main` on every individual 1-commit PR in a stack (`pr<N>`),
+    which would otherwise re-evaluate the entire ancestor stack ($O(N^2)$ LLM calls) on each PR.
+    Regular non-Sapling feature branch PRs diff from their `merge-base` with `pr_base`.
+    """
+    clean_ref = pr_head_ref.strip()
+    is_sapling_stack = (
+        SAPLING_FOOTER_MARKER in pr_body
+        or SAPLING_STACK_MARKER in pr_body
+        or SAPLING_PR_BRANCH_RE.match(clean_ref) is not None
+    )
+    if not pr_base or not pr_head or pr_base == pr_head:
+        return pr_base
+
+    stack_floor = _resolve_branch_merge_base(repo_root, pr_base, pr_head, base_ref=pr_base_ref)
+    if not is_sapling_stack or not stack_floor or stack_floor == pr_head:
+        return stack_floor or pr_base
+
+    refs_proc = _run_git_check(
+        repo_root,
+        [
+            "for-each-ref",
+            "--format=%(refname:short) %(objectname)",
+            "refs/remotes/origin/pr*",
+            "refs/heads/pr*",
+        ],
+    )
+    best_sha: Optional[str] = None
+    best_distance: Optional[int] = None
+    if refs_proc.returncode == 0:
+        seen_shas = set()
+        for raw_line in refs_proc.stdout.splitlines():
+            parts = raw_line.strip().split()
+            if len(parts) != 2:
+                continue
+            ref_short, cand_sha = parts[0], parts[1]
+            leaf_name = ref_short.rsplit("/", 1)[-1]
+            if SAPLING_PR_BRANCH_RE.match(leaf_name) is None or cand_sha == pr_head or cand_sha in seen_shas:
+                continue
+            seen_shas.add(cand_sha)
+            if _run_git_check(repo_root, ["merge-base", "--is-ancestor", cand_sha, pr_head]).returncode != 0:
+                continue
+            if _run_git_check(repo_root, ["merge-base", "--is-ancestor", stack_floor, cand_sha]).returncode != 0:
+                continue
+            cnt_proc = _run_git_check(repo_root, ["rev-list", "--count", f"{cand_sha}..{pr_head}"])
+            if cnt_proc.returncode != 0 or not cnt_proc.stdout.strip().isdigit():
+                continue
+            dist = int(cnt_proc.stdout.strip())
+            if dist > 0 and (best_distance is None or dist < best_distance):
+                best_distance = dist
+                best_sha = cand_sha
+
+    if best_sha:
+        return best_sha
+
+    parent_proc = _run_git_check(repo_root, ["rev-parse", "--verify", "--quiet", f"{pr_head}~1^{{commit}}"])
+    if parent_proc.returncode == 0:
+        parent_sha = parent_proc.stdout.strip()
+        if (
+            parent_sha
+            and _run_git_check(repo_root, ["merge-base", "--is-ancestor", stack_floor, parent_sha]).returncode == 0
+        ):
+            return parent_sha
+
+    return stack_floor
+
+
+def _resolve_ci_revision(
+    base_arg: Optional[str],
+    head_arg: Optional[str],
+    repo_root: Optional[Path] = None,
+) -> str:
     """Resolve `<base>..<head>` diff range in GitHub Actions `pull_request` or `merge_group` events."""
+    resolved_root = (repo_root if repo_root is not None else _repo_dir).resolve()
     head_sha = (head_arg or os.environ.get("GITHUB_SHA") or "HEAD").strip()
     if base_arg and base_arg.strip():
         return f"{base_arg.strip()}..{head_sha}"
@@ -53,20 +216,33 @@ def _resolve_ci_revision(base_arg: Optional[str], head_arg: Optional[str]) -> st
         if isinstance(ev, dict):
             pr_obj = ev.get("pull_request")
             if isinstance(pr_obj, dict):
-                pr_base = pr_obj.get("base", {}).get("sha", "")
-                pr_head = pr_obj.get("head", {}).get("sha", "") or head_sha
+                pr_base = str(pr_obj.get("base", {}).get("sha", "") or "").strip()
+                pr_base_ref = str(pr_obj.get("base", {}).get("ref", "") or "").strip()
+                pr_head = str(pr_obj.get("head", {}).get("sha", "") or head_sha).strip()
+                pr_head_ref = str(pr_obj.get("head", {}).get("ref", "") or "")
+                pr_body = str(pr_obj.get("body", "") or "")
                 if pr_base:
-                    return f"{pr_base}..{pr_head}"
+                    effective_base = _resolve_sapling_stack_base(
+                        repo_root=resolved_root,
+                        pr_base=pr_base,
+                        pr_head=pr_head,
+                        pr_head_ref=pr_head_ref,
+                        pr_body=pr_body,
+                        pr_base_ref=pr_base_ref,
+                    )
+                    return f"{effective_base}..{pr_head}"
             mg_obj = ev.get("merge_group")
             if isinstance(mg_obj, dict):
-                mg_base = mg_obj.get("base_sha", "")
-                mg_head = mg_obj.get("head_sha", "") or head_sha
+                mg_base = str(mg_obj.get("base_sha", "") or "").strip()
+                mg_head = str(mg_obj.get("head_sha", "") or head_sha).strip()
                 if mg_base:
-                    return f"{mg_base}..{mg_head}"
+                    eff_mg_base = _resolve_branch_merge_base(resolved_root, mg_base, mg_head)
+                    return f"{eff_mg_base}..{mg_head}"
 
     env_base = os.environ.get("GITHUB_BASE_SHA", "").strip()
     if env_base:
-        return f"{env_base}..{head_sha}"
+        eff_env_base = _resolve_branch_merge_base(resolved_root, env_base, head_sha)
+        return f"{eff_env_base}..{head_sha}"
     return "HEAD~1..HEAD"
 
 
@@ -238,15 +414,18 @@ def main(argv: Optional[Sequence[str]] = None) -> int:
     if args.rev:
         target_rev: Optional[str] = args.rev
     elif args.ci:
-        target_rev = _resolve_ci_revision(args.base, args.head)
+        target_rev = _resolve_ci_revision(args.base, args.head, repo_root=repo_root)
     elif args.verify_hook:
         target_rev = reviewer.extractor.resolve_verify_target_revision()
     else:
         target_rev = "working"
 
     if not target_rev:
-        print(f"   ✅ [{persona.bot_name}] Working tree clean on merged branch — skipping diff review.")
+        print(f"   ✅ [{persona.bot_name}] Working tree clean on merged branch — skipping diff review.", flush=True)
         return 0
+
+    if args.ci:
+        print(f"   🔍 [{persona.bot_name}] Reviewing CI diff range {target_rev}...", flush=True)
 
     persist = not args.no_persist and not args.ci
     run_res = reviewer.review_revision(

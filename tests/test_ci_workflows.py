@@ -46,7 +46,9 @@ def test_ci_gate_workflow_concurrency_and_triggers() -> None:
     assert "merge_group" in (on_dict or {}), "ci-gate.yml must trigger on merge_group"
 
     # 3. Dedicated daemon teardown step and offline SHUB bot review gate
-    steps = data.get("jobs", {}).get("validate", {}).get("steps", [])
+    validate_job = data.get("jobs", {}).get("validate", {})
+    assert validate_job.get("timeout-minutes", 0) > 0, "ci-gate.yml validate must define timeout-minutes"
+    steps = validate_job.get("steps", [])
     daemon_stop_step = next((s for s in steps if "python tools/daemon.py stop" in s.get("run", "")), None)
     assert daemon_stop_step is not None, "Workflow must include a step that runs 'python tools/daemon.py stop'"
     assert daemon_stop_step.get("if") == "always()", "Daemon stop step must run unconditionally (if: always())"
@@ -62,12 +64,24 @@ def test_ci_gate_workflow_concurrency_and_triggers() -> None:
         None,
     )
     assert cache_step is not None, "ci-gate.yml must cache ~/.cache/forge_bot_review/models"
+    assert cache_step.get("with", {}).get("save-always") is True, (
+        "GGUF model cache step must set save-always: true so failed reviews still persist model weights"
+    )
+    hunk_cache_step = next(
+        (s for s in steps if "bot_review_cache.sqlite" in str(s.get("with", {}).get("path", ""))),
+        None,
+    )
+    assert hunk_cache_step is not None, "ci-gate.yml must cache build/bot_review_cache.sqlite"
+    assert hunk_cache_step.get("with", {}).get("save-always") is True, (
+        "Hunk evaluation cache step must set save-always: true so partial/failed runs persist evaluated hunks"
+    )
 
     nightly_path = WORKSPACE_ROOT / ".github" / "workflows" / "nightly.yml"
     nightly_data = yaml.safe_load(nightly_path.read_text(encoding="utf-8"))
     bot_job = nightly_data.get("jobs", {}).get("bot-rule-compliance")
     assert bot_job is not None, "nightly.yml must define dedicated 'bot-rule-compliance' job"
     assert not bot_job.get("continue-on-error"), "bot-rule-compliance job must not suppress failures"
+    assert bot_job.get("timeout-minutes", 0) > 0, "nightly.yml bot-rule-compliance must define timeout-minutes"
 
 
 def test_smoke_test_runs_with_typical_user_setup() -> None:
