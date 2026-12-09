@@ -150,12 +150,13 @@ def test_regression_bug_272_supplier_feedback_carrier_board() -> None:
     assert "Matte Black" in c_summary_txt, "project_summary.txt must specify Matte Black mask"
     assert "Matte Black" in c_summary_md, "project_summary.md must specify Matte Black mask"
 
-    # Impedance control specifications in summary
+    # Impedance control specifications in summary (BUG-STRIDULATING-MANTIS-544: 50Ω SE on L1 & L6, zero diff pairs)
     assert "CONTROLLED IMPEDANCE" in c_summary_txt, "project_summary.txt must have CONTROLLED IMPEDANCE section"
     assert "50" in c_summary_txt and "0.12" in c_summary_txt, "50 Ohm SE track (0.12mm) must be specified"
-    assert "90" in c_summary_txt and "0.12" in c_summary_txt, (
-        "90 Ohm diff pair (0.12mm width / 0.12mm spacing) must be specified"
+    assert "Layer 1 (F.Cu)" in c_summary_txt and "Layer 6 (B.Cu)" in c_summary_txt, (
+        "Symmetric L1 (F.Cu) and L6 (B.Cu) 50 Ohm SE impedance control must be specified"
     )
+    assert "90 Ohm" not in c_summary_txt, "project_summary.txt must not claim 90 Ohm differential pairs"
 
     # Via plugging confirmation (resin fill and cap / VIPPO)
     assert "Resin" in c_summary_txt or "resin" in c_summary_txt, (
@@ -169,7 +170,7 @@ def test_regression_bug_272_supplier_feedback_carrier_board() -> None:
     imp_file = carrier_dir / "impedance_control_info.txt"
     assert imp_file.is_file(), "impedance_control_info.txt must exist in carrier_board submission directory"
     imp_text = imp_file.read_text(encoding="utf-8")
-    assert "50" in imp_text and "90" in imp_text
+    assert "50.0 Ohms" in imp_text and "Layer 6 (B.Cu" in imp_text and "90.0 Ohms" not in imp_text
 
     # Packaging in gerbers.zip
     names = None
@@ -956,3 +957,57 @@ def test_regression_bug_punctate_instar_79_carrier_board_components_and_traces_a
     assert silk_bot is not None
     sb_bb = silk_bot.bounding_box()
     assert sb_bb.max.Z <= -0.800, f"Bottom silkscreen submerged: max.Z = {sb_bb.max.Z}"
+
+
+def test_regression_bug_stridulating_mantis_544_eq2_single_ended_top_and_bottom_impedance() -> None:
+    """Verify BUG-STRIDULATING-MANTIS-544: PCBWay EQ-2 replies and symmetric L1/L6 50-ohm SE impedance specs."""
+    import csv
+    import zipfile
+    import openpyxl
+    import xlrd
+
+    att_dir = Path("feedback/attachments/BUG-STRIDULATING-MANTIS-544")
+    csv_path = att_dir / "W908185ASE67-EQ-2.1109.csv"
+    xls_path = att_dir / "W908185ASE67-EQ-2.1109_replied.xls"
+    xlsx_path = att_dir / "W908185ASE67-EQ-2.1109_replied.xlsx"
+    assert csv_path.is_file(), "EQ-2 CSV reply must exist"
+    assert xls_path.is_file(), "EQ-2 .xls reply must exist"
+    assert xlsx_path.is_file(), "EQ-2 .xlsx reply must exist"
+
+    with open(csv_path, "r", encoding="utf-8") as handle:
+        csv_rows = [row for row in csv.reader(handle) if row and row[0].isdigit()]
+    assert len(csv_rows) == 3
+    assert csv_rows[0][6].startswith("A:")
+    assert "NO differential pairs" in csv_rows[0][6]
+    assert csv_rows[1][6].startswith("N/A")
+    assert csv_rows[2][6].startswith("B:")
+    assert "Layer 6 / B.Cu" in csv_rows[2][6] and "Layer 5 / In4.Cu" in csv_rows[2][6]
+
+    wb_xls = xlrd.open_workbook(str(xls_path))
+    assert wb_xls.sheet_names() == ["E   Q", "Fig1", "Fig2", "Fig3"]
+    sh_xls = wb_xls.sheet_by_name("E   Q")
+    for row_idx in (2, 3, 4):
+        assert str(sh_xls.cell_value(row_idx, 6)).strip() == csv_rows[row_idx - 2][6]
+
+    wb_xlsx = openpyxl.load_workbook(str(xlsx_path))
+    assert wb_xlsx.sheetnames == ["E   Q", "Fig1", "Fig2", "Fig3"]
+    sh_xlsx = wb_xlsx["E   Q"]
+    for row_idx in (3, 4, 5):
+        assert str(sh_xlsx.cell(row_idx, 7).value).strip() == csv_rows[row_idx - 3][6]
+
+    provider = CarrierBoardProvider()
+    dwgs_texts = [t.text for t in provider.silkscreen if t.layer == "Dwgs.User"]
+    assert any("50 OHM SE" in t and "L1" in t and "L6" in t and "NO DIFF PAIRS" in t for t in dwgs_texts), (
+        f"Dwgs.User must specify symmetric L1/L6 50 OHM SE and NO DIFF PAIRS, got: {dwgs_texts}"
+    )
+    assert not any("90 OHM DIFF" in t for t in dwgs_texts), f"Dwgs.User must not contain 90 OHM DIFF: {dwgs_texts}"
+
+    carrier_dir = Path("build/board/carrier_board/carrier_board")
+    with zipfile.ZipFile(carrier_dir / "gerbers.zip", "r") as zf:
+        packaged_imp = zf.read("impedance_control_info.txt").decode("utf-8")
+        packaged_dwgs = zf.read("carrier_board-User_Drawings.gbr").decode("utf-8")
+    assert "Layer 1 (F.Cu" in packaged_imp and "Layer 2 (In1.Cu" in packaged_imp
+    assert "Layer 6 (B.Cu" in packaged_imp and "Layer 5 (In4.Cu" in packaged_imp
+    assert "NO differential" in packaged_imp
+    assert "90.0 Ohms" not in packaged_imp
+    assert len(packaged_dwgs) > 100
