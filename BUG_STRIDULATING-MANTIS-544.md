@@ -11,6 +11,10 @@
 
 Resolve PCBWay follow-up engineering questions W908185ASE67-EQ-2.1109.xls on carrier_board Gerbers: (1) Item 1 Option A — no differential impedance pairs on board (U9 FT232RNQ is 12 Mbps USB Full-Speed with USB_DP on F.Cu and USB_DM on B.Cu; minimum F.Cu grid spacing is 0.130 mm), only 50 Ohm +/- 10% single-ended impedance control; (2) Item 2 N/A per Item 1 Option A; (3) Item 3 Option B — require symmetric 50 Ohm +/- 10% single-ended microstrip control on Bottom Layer L6 (B.Cu W=0.120 mm referenced to continuous L5 In4.Cu GND plane) matching Top Layer L1 (F.Cu W=0.120 mm referenced to L2 In1.Cu GND plane), with zero differential pairs. Synchronize Dwgs.User fab notes, supplier.py impedance_control_info.txt/project_summary, supplier_pcb_review_deck.md, and regenerated gerbers.zip.
 
+#### Attached Commits
+
+- `954da5df`
+
 #### Review Tasks & Functional Checklist
 
 - [ ] <!-- task:3c8407d0 --> Inspect populated PCBWay EQ-2 Customer Reply entries (Items 1–3) | `cat feedback/attachments/BUG-STRIDULATING-MANTIS-544/W908185ASE67-EQ-2.1109.csv`
