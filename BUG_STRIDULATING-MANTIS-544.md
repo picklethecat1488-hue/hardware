@@ -14,3 +14,4 @@ Resolve PCBWay follow-up engineering questions W908185ASE67-EQ-2.1109.xls on car
 #### Review Tasks & Functional Checklist
 
 - [ ] <!-- task:3c8407d0 --> Inspect populated PCBWay EQ-2 Customer Reply entries (Items 1–3) | `cat feedback/attachments/BUG-STRIDULATING-MANTIS-544/W908185ASE67-EQ-2.1109.csv`
+- [ ] <!-- task:f254cb0f --> Verify symmetric L1 (ref L2 GND) & L6 (ref L5 GND) 50-ohm SE impedance spec with zero diff pairs | `cat build/board/carrier_board/carrier_board/impedance_control_info.txt`
