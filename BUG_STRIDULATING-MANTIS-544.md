@@ -1,0 +1,12 @@
+# 🔴 `[BUG-STRIDULATING-MANTIS-544]` PCBWay EQ-2 (W908185ASE67-EQ-2.1109): clarify 50-ohm SE only (no diff pairs) on L1 F.Cu and L6 B.Cu
+
+- **UUID**: `d2ac07fb-9d5e-46bc-8f40-ac87a0498bcd`
+- **ID**: `BUG-STRIDULATING-MANTIS-544`
+- **Status**: `OPEN`
+- **Severity**: `HIGH`
+- **Category**: `PCB`
+- **Component**: `carrier_board`
+
+#### Description
+
+Resolve PCBWay follow-up engineering questions W908185ASE67-EQ-2.1109.xls on carrier_board Gerbers: (1) Item 1 Option A — no differential impedance pairs on board (U9 FT232RNQ is 12 Mbps USB Full-Speed with USB_DP on F.Cu and USB_DM on B.Cu; minimum F.Cu grid spacing is 0.130 mm), only 50 Ohm +/- 10% single-ended impedance control; (2) Item 2 N/A per Item 1 Option A; (3) Item 3 Option B — require symmetric 50 Ohm +/- 10% single-ended microstrip control on Bottom Layer L6 (B.Cu W=0.120 mm referenced to continuous L5 In4.Cu GND plane) matching Top Layer L1 (F.Cu W=0.120 mm referenced to L2 In1.Cu GND plane), with zero differential pairs. Synchronize Dwgs.User fab notes, supplier.py impedance_control_info.txt/project_summary, supplier_pcb_review_deck.md, and regenerated gerbers.zip.
