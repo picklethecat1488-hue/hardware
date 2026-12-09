@@ -140,22 +140,22 @@ def generate_pcb_project_summary(
 
         impedance_entries = [
             {
-                "net_class": "FlexSPI / RF / High-Speed",
-                "topology": "Single-Ended Microstrip",
+                "net_class": "Top Outer Signals (FlexSPI / I3C / USB FS)",
+                "topology": "Single-Ended Microstrip (No Diff Pairs)",
                 "target_z": "50 Ohm (+/- 10%)",
                 "layer": "Layer 1 (F.Cu)",
                 "ref_layer": "Layer 2 (In1.Cu GND)",
                 "width": "0.120 mm (4.7 mil)",
-                "spacing": "N/A",
+                "spacing": "N/A (0.130 mm min grid)",
             },
             {
-                "net_class": "USB 2.0 (DP/DM)",
-                "topology": "Edge-Coupled Diff Microstrip",
-                "target_z": "90 Ohm (+/- 10%)",
-                "layer": "Layer 1 (F.Cu)",
-                "ref_layer": "Layer 2 (In1.Cu GND)",
+                "net_class": "Bottom Outer Signals (FlexSPI / I3C / USB FS)",
+                "topology": "Single-Ended Microstrip (No Diff Pairs)",
+                "target_z": "50 Ohm (+/- 10%)",
+                "layer": "Layer 6 (B.Cu)",
+                "ref_layer": "Layer 5 (In4.Cu GND)",
                 "width": "0.120 mm (4.7 mil)",
-                "spacing": "0.120 mm (4.7 mil)",
+                "spacing": "N/A (0.130 mm min grid)",
             },
         ]
 
@@ -210,7 +210,7 @@ def generate_pcb_project_summary(
         remarks = (
             f"{layer_count}-Layer Rigid FR4 (TG150), {int(w)}x{int(l)}mm, {t:.1f}mm, ENIG, Matte Black mask, White silk. "
             "Min 4/4 mil, min drill 0.25mm. Double-sided SMT: "
-            f"{chips_note}. IMPEDANCE: 50Ω SE (L1 w=0.12mm ref L2), 90Ω diff (L1 w=0.12mm, s=0.12mm ref L2). "
+            f"{chips_note}. IMPEDANCE: 50Ω SE only (L1 w=0.12mm ref L2 GND & L6 w=0.12mm ref L5 GND; no diff pairs). "
             "VIAS: Fill all vias in BGA/SMD pads with resin and cap (VIPPO/IPC-4761 Type VII). "
             "SAC305 lead-free RoHS, 100% 3D AOI & AXI."
         )
@@ -292,27 +292,30 @@ Project:               {provider_name}
 Subassembly / Board:   {name}
 Layer Count:           {layer_count} Layers
 Base Material:         TG150 FR-4
-Stackup Reference:     L1 Microstrip referenced to unbroken L2 GND plane (H=0.100 mm, Er=4.2)
+Stackup Reference:     Symmetric L1 (ref L2 GND) & L6 (ref L5 GND) Microstrip (H=0.100 mm, Er=4.2)
 Solder Mask:           Matte Black LPI Solder Mask (Both Sides)
 Surface Finish:        ENIG (Electroless Nickel Immersion Gold)
 Test Requirement:      100% TDR coupon test report per manufacturing lot (Tolerance: +/- 10%)
 
-CONTROLLED IMPEDANCE TARGETS:
+CONTROLLED IMPEDANCE TARGETS (SINGLE-ENDED ONLY — NO DIFFERENTIAL PAIRS):
 --------------------------------------------------------------------------------
-1. Single-Ended Microstrip (FlexSPI / RF / High-Speed Signals):
+Note: NO differential impedance-controlled pairs exist on Top or Bottom layers.
+All 0.120 mm outer-layer signal traces use 50.0 Ohms +/- 10% single-ended microstrip
+(minimum trace-to-trace grid clearance is 0.130 mm; U9 FT232RNQ is 12 Mbps USB Full-Speed).
+
+1. Top Single-Ended Microstrip (FlexSPI / I3C / USB FS / High-Speed Signals):
    - Layer / Position:      Layer 1 (F.Cu - Top Layer)
    - Reference Plane:       Layer 2 (In1.Cu - Continuous GND Plane)
    - Target Impedance:      50.0 Ohms +/- 10% (45.0 - 55.0 Ohms)
    - Nominal Trace Width:   0.120 mm (4.72 mil)
    - Dielectric Distance:   0.100 mm (Prepreg 2116, Er = 4.2)
 
-2. Differential Microstrip (USB 2.0 High-Speed D+ / D-):
-   - Layer / Position:      Layer 1 (F.Cu - Top Layer)
-   - Reference Plane:       Layer 2 (In1.Cu - Continuous GND Plane)
-   - Target Impedance:      90.0 Ohms +/- 10% (81.0 - 99.0 Ohms differential)
+2. Bottom Single-Ended Microstrip (FlexSPI / I3C / USB FS / High-Speed Signals):
+   - Layer / Position:      Layer 6 (B.Cu - Bottom Layer)
+   - Reference Plane:       Layer 5 (In4.Cu - Continuous GND Plane)
+   - Target Impedance:      50.0 Ohms +/- 10% (45.0 - 55.0 Ohms)
    - Nominal Trace Width:   0.120 mm (4.72 mil)
-   - Nominal Trace Spacing: 0.120 mm (4.72 mil)
-   - Intra-Pair Skew:       < 0.15 mm (< 1.0 ps)
+   - Dielectric Distance:   0.100 mm (Prepreg 2116, Er = 4.2)
 
 VIA PROCESS & HOLE PLUGGING SPECIFICATION:
 --------------------------------------------------------------------------------

@@ -863,7 +863,7 @@ class CarrierBoardPCBListing:
                 )
             with Locations((0.0, 40.5)):
                 SilkscreenText(
-                    "IMPEDANCE: 50 OHM SE (L1 W=0.12mm REF L2) | 90 OHM DIFF (L1 W=0.12 S=0.12 REF L2)",
+                    "IMPEDANCE: 50 OHM SE ONLY (L1 W=0.12mm REF L2 GND & L6 W=0.12mm REF L5 GND; NO DIFF PAIRS)",
                     layer="Dwgs.User",
                     font_size=0.55,
                     thickness=0.08,

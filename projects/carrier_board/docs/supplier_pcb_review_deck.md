@@ -180,42 +180,42 @@ style: |
 <div class="grid-2col">
 <div>
 
-### Controlled Impedance Targets
-* **$50\ \Omega$ Single-Ended Microstrip (Layer 1)**:
-  * Trace Width: $0.120\text{ mm}$ ($4.7\text{ mil}$)
-  * Reference: Layer 2 unbroken GND plane ($0.100\text{ mm}$ dielectric height)
+### Controlled Impedance Targets (Single-Ended Only)
+* **$50\ \Omega$ Single-Ended Microstrip — Top Layer 1 (`F.Cu`)**:
+  * Trace Width: $0.120\text{ mm}$ ($4.7\text{ mil}$), minimum grid spacing $0.130\text{ mm}$
+  * Reference: Layer 2 (`In1.Cu`) unbroken GND plane ($0.100\text{ mm}$ dielectric height)
   * Tolerance: $\pm 10\%$ ($\pm 5\ \Omega$)
-* **$90\ \Omega$ Differential Pair (USB 2.0 D+/D-)**:
-  * Trace Width: $0.120\text{ mm}$ ($4.7\text{ mil}$)
-  * Pair Spacing: $0.120\text{ mm}$ ($4.7\text{ mil}$)
-  * Reference: Layer 2 GND plane
-  * Intra-pair skew constraint: $< 0.15\text{ mm}$ ($< 1.0\text{ ps}$)
+* **$50\ \Omega$ Single-Ended Microstrip — Bottom Layer 6 (`B.Cu`)**:
+  * Trace Width: $0.120\text{ mm}$ ($4.7\text{ mil}$), minimum grid spacing $0.130\text{ mm}$
+  * Reference: Layer 5 (`In4.Cu`) unbroken GND plane ($0.100\text{ mm}$ dielectric height)
+  * Tolerance: $\pm 10\%$ ($\pm 5\ \Omega$)
+* **Zero Differential Impedance Pairs**:
+  * `U9` (`FT232RNQ`) operates at 12 Mbps USB 2.0 Full-Speed with `USB_DP` (`L1`) and `USB_DM` (`L6`) routed as $50\ \Omega$ single-ended microstrip traces
 
 </div>
 <div>
 
 ### Critical Bus Routing Invariants
-* **FlexSPI NAND Flash (`U2`)**:
-  * Clock, strobe, and data lines (`D0..D3`) routed on Layer 1 over solid GND
-  * Length matching: $\Delta L \le 1.50\text{ mm}$ across all 6 bus traces
-  * No layer-change vias on high-speed clock trace
+* **FlexSPI NAND Flash (`U8`)**:
+  * Clock and data lines (`FLEX0_A_*`) routed on `L1`/`L6` as $50\ \Omega$ single-ended microstrip over solid `L2`/`L5` GND
+  * Tight length matching across all 6 bus traces
 * **Crystal Oscillators (`Y1` 24MHz, `Y2` 32.768kHz)**:
   * Point-to-point guard ring stitched directly to Layer 2 GND
   * Zero underlying signal routes on Layer 3
 * **BLE UART Subsystem (1.0 Mb/s)**:
-  * Direct low-impedance connection between RT1062 and u-blox NINA-B312
-* **USB Type-C D+/D-**:
-  * Ultra-short routing to `D8` TVS protection diode array adjacent to receptacle
+  * Direct low-impedance connection between `U1` MCU and `U11` u-blox NINA-B312
+* **USB Type-C D+/D- (12 Mbps Full-Speed)**:
+  * Single-ended $50\ \Omega$ routing from `J3` through TVS protection to `U9` (`FT232RNQ`)
 
 </div>
 </div>
 
-| Net / Bus Class | Topology | Trace Width (mm) | Spacing (mm) | Target Impedance | Tolerance | Ref Layer |
+| Net / Bus Class | Topology | Trace Width (mm) | Min Spacing (mm) | Target Impedance | Tolerance | Ref Layer |
 | :--- | :--- | :---: | :---: | :---: | :---: | :---: |
-| USB 2.0 Differential | Edge-Coupled Microstrip | $0.120$ | $0.120$ | $90\ \Omega\ \text{diff}$ | $\pm 10\%$ | L2 (GND) |
-| FlexSPI Bus | Single-Ended Microstrip | $0.120$ | $0.120$ | $50\ \Omega\ \text{SE}$ | $\pm 10\%$ | L2 (GND) |
-| General Digital / I2C | Microstrip / Stripline | $0.200$ | $0.200$ | Uncontrolled | - | L2 / L4 |
-| High-Current Power (VBUS/VBAT) | Copper Polygon Pour | $> 0.500$ | $0.250$ | Low DCR ($< 20\text{ m}\Omega$) | - | L4 (PWR) |
+| Top Signals (FlexSPI / I3C / USB FS) | Single-Ended Microstrip | $0.120$ | $0.130$ | $50\ \Omega\ \text{SE}$ | $\pm 10\%$ | L2 (`In1.Cu` GND) |
+| Bottom Signals (FlexSPI / I3C / USB FS) | Single-Ended Microstrip | $0.120$ | $0.130$ | $50\ \Omega\ \text{SE}$ | $\pm 10\%$ | L5 (`In4.Cu` GND) |
+| Auxiliary Power / Bias Nets | Outer Microstrip | $0.150$ | $0.130$ | Uncontrolled | - | L2 / L5 (GND) |
+| High-Current Power (VBUS/VBAT/3V3) | Copper Polygon Pour | $> 0.500$ | $0.250$ | Low DCR ($< 20\text{ m}\Omega$) | - | L4 (`In3.Cu` 3V3) |
 
 ---
 
