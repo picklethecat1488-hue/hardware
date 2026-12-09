@@ -81,6 +81,7 @@ MAX_DIFF_CHARS_PER_CALL: int = 6500
 MAX_CONTEXT_CHARS_PER_CALL: int = 6500
 MAX_HUNK_ADDED_LINES_PER_CHUNK: int = 120
 MAX_RULES_CHARS_PER_BATCH: int = 22000
+MAX_JSON_SALVAGE_PROBES: int = 64
 DOWNLOAD_CHUNK_BYTES: int = 1024 * 1024
 
 EXCLUDED_REVIEW_GLOBS: Tuple[str, ...] = (
@@ -1050,6 +1051,37 @@ def _build_review_messages(
     ]
 
 
+def _salvage_truncated_findings_payload(cleaned: str) -> Optional[Dict[str, Any]]:
+    """Recover completed JSON finding fields when `max_tokens` truncates trailing output."""
+    findings_pos = cleaned.find('"findings"')
+    if findings_pos < 0:
+        return None
+    bracket_pos = cleaned.find("[", findings_pos)
+    if bracket_pos < 0:
+        return None
+
+    candidate_cuts: List[Tuple[int, str]] = []
+    for idx in range(len(cleaned) - 1, bracket_pos, -1):
+        ch = cleaned[idx]
+        if ch == "}":
+            candidate_cuts.append((idx + 1, "]}"))
+        elif ch == ",":
+            candidate_cuts.append((idx, "}]}"))
+            candidate_cuts.append((idx, "]}"))
+        if len(candidate_cuts) >= MAX_JSON_SALVAGE_PROBES:
+            break
+
+    for cut_idx, suffix in candidate_cuts:
+        candidate = f"{cleaned[:cut_idx]}{suffix}"
+        try:
+            parsed = json.loads(candidate)
+        except json.JSONDecodeError:
+            continue
+        if isinstance(parsed, dict) and isinstance(parsed.get("findings"), list):
+            return parsed
+    return None
+
+
 def _parse_llm_findings_json(raw_content: str) -> List[RawBotFindingModel]:
     """Parse structured JSON response string from LLM into `RawBotFindingModel` records."""
     cleaned = raw_content.strip()
@@ -1057,9 +1089,9 @@ def _parse_llm_findings_json(raw_content: str) -> List[RawBotFindingModel]:
         cleaned = re.sub(r"^```(?:json)?\s*", "", cleaned)
         cleaned = re.sub(r"\s*```$", "", cleaned)
     try:
-        payload = json.loads(cleaned)
+        payload: Optional[Any] = json.loads(cleaned)
     except json.JSONDecodeError:
-        return []
+        payload = _salvage_truncated_findings_payload(cleaned)
     if not isinstance(payload, dict):
         return []
     raw_list = payload.get("findings")
