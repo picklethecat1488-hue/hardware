@@ -27,6 +27,7 @@ from provider.code_review.bot_reviewer import (
     SuppressionInserter,
     SuppressionScanner,
     _build_review_messages,
+    _parse_llm_findings_json,
     _partition_rule_batches,
 )
 from provider.code_review.markdown_exporter import MarkdownReviewExporter
@@ -627,3 +628,24 @@ def test_evaluate_chunks_groups_same_rule_batches_for_kv_prefix_reuse(tmp_path: 
     reviewer.evaluate_chunks(revision="working", file_lines_map=file_map, chunks=interleaved_chunks)
     py_indices = [idx for idx, (fp, _sig) in enumerate(observed_batches) if fp.endswith(".py")]
     assert py_indices == [0, 1], f"Expected consecutive .py rule-batch evaluation, got: {observed_batches}"
+
+
+def test_parse_llm_findings_json_salvages_max_tokens_truncated_output() -> None:
+    """Verify `_parse_llm_findings_json` recovers valid findings when `max_tokens` truncates trailing patch fields."""
+    truncated_gbnf_json = (
+        '{"analysis": "VIOLATION (VCS_REVIEW.JINJA2_TEMPLATES L4): Inline script block found in Jinja2 template.", '
+        '"findings": [{"rule_id": "VCS_REVIEW.JINJA2_TEMPLATES", "severity": "MUST_FIX", '
+        '"start_line": 4, "end_line": 7, '
+        '"violating_code": "  <script>\\n    function openAuditModal() { alert(", '
+        '"message": "Remove inline script block and pass boot config via <script id=", '
+        '"original_lines": "  <script>\\n    function openAuditModal() { alert(", '
+        '"replacement_lines": "  <button onclick=", '
+        '"original_lines": "  <script>\\n    function openAuditModal'
+    )
+    salvaged = _parse_llm_findings_json(truncated_gbnf_json)
+    assert len(salvaged) == 1
+    assert salvaged[0].rule_id == "VCS_REVIEW.JINJA2_TEMPLATES"
+    assert salvaged[0].severity == ReviewSeverity.MUST_FIX
+    assert salvaged[0].start_line == 4
+    assert salvaged[0].end_line == 7
+    assert "<script>" in salvaged[0].violating_code
