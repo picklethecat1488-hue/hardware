@@ -520,10 +520,3 @@ face 46 ignored
 2026-11-15 18:23:50 [INFO] scope: 127.0.0.1 - - [15/Nov/2026 18:23:50] "GET /api/scope/load?project=cat_fountain&target=product&mode=SIMULATE HTTP/1.1" 200 -
 2026-11-15 18:23:53 [INFO] scope: 127.0.0.1 - - [15/Nov/2026 18:23:53] "GET /api/scope/simulation_telemetry?project=cat_fountain&target=product HTTP/1.1" 200 -
 ```
-
-#### Attachments & References
-
-| Type | Filename | Description |
-| :--- | :--- | :--- |
-| `image/png` | [snapshot.png](attachments/BUG-MANDIBLED-DARNER-600/snapshot.png) | 3D CAD/PCB annotated WebGL viewport snapshot |
-| `text/plain` | [scope.log](attachments/BUG-MANDIBLED-DARNER-600/scope.log) | Scope workstation execution logs |

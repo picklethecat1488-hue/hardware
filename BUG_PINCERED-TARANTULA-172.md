@@ -523,13 +523,6 @@ face 46 ignored
 2026-11-14 13:25:09 [INFO] scope: 127.0.0.1 - - [14/Nov/2026 13:25:09] "GET /api/scope/load?project=cat_fountain&target=wiring&mode=DIAGRAM HTTP/1.1" 200 -
 ```
 
-#### Attachments & References
-
-| Type | Filename | Description |
-| :--- | :--- | :--- |
-| `image/png` | [snapshot.png](attachments/BUG-PINCERED-TARANTULA-172/snapshot.png) | 3D CAD/PCB annotated WebGL viewport snapshot |
-| `text/plain` | [scope.log](attachments/BUG-PINCERED-TARANTULA-172/scope.log) | Scope workstation execution logs |
-
 #### Attached Commits
 
 - `e47f6a2c`
