@@ -771,7 +771,8 @@ def test_generate_pcb_project_summary_jinja2_templates(tmp_path: Path) -> None:
     assert "ENIG" in txt
     assert "CONTROLLED IMPEDANCE" in txt
     assert "50 Ohm" in txt
-    assert "90 Ohm" in txt
+    assert "Layer 1 (F.Cu)" in txt and "Layer 6 (B.Cu)" in txt
+    assert "90 Ohm" not in txt
     assert "VIPPO" in txt or "Resin" in txt
 
     assert "# PCB Manufacturing & Order Specification: carrier_board" in md
