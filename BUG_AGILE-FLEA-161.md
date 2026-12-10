@@ -14,3 +14,4 @@ Resolve PCBWay Round 3 Engineering Questions (W908185ASE67-EQ-3.1210.xls) for ca
 #### Review Tasks & Functional Checklist
 
 - [ ] <!-- task:36b12262 --> Inspect replied PCBWay Round 3 EQ spreadsheets (.xls, .xlsx, .csv) confirming Option A for Item 1 (0.25mm U1 BGA pads + 0.08mm escape neckdown) and Item 2 (28-32 um outer Cu, 15-20 um hole Cu) | `cat feedback/attachments/BUG-AGILE-FLEA-161/W908185ASE67-EQ-3.1210.csv`
+- [ ] <!-- task:1235453b --> Inspect regenerated carrier_board/gerbers.zip packaging, project_summary.txt, and impedance_control_info.txt specifications | `unzip -l build/board/carrier_board/carrier_board/gerbers.zip && cat build/board/carrier_board/carrier_board/impedance_control_info.txt`
