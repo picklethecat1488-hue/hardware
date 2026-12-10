@@ -1,0 +1,12 @@
+# 🔴 `[BUG-AGILE-FLEA-161]` PCBWay EQ-3 (W908185ASE67-EQ-3.1210): 0.25mm VFBGA-184 pads, 0.08mm BGA escape neckdown, and 28-32um outer Cu
+
+- **UUID**: `4f839864-4b10-4194-b702-fb1e7aa75251`
+- **ID**: `BUG-AGILE-FLEA-161`
+- **Status**: `OPEN`
+- **Severity**: `HIGH`
+- **Category**: `PCB`
+- **Component**: `carrier_board`
+
+#### Description
+
+Resolve PCBWay Round 3 Engineering Questions (W908185ASE67-EQ-3.1210.xls) for carrier_board: (1) Item 1 (Fig1): reduce U1 (MCXN947VDFT VFBGA-184, 0.50mm pitch) SMD BGA pad diameter from 0.28 mm to 0.25 mm and neck down BGA escape routing trace width inside the U1 fanout area from 0.12 mm to 0.08 mm (3.15 mil), increasing pad-to-trace clearance from 0.050 mm to 0.085 mm while preserving 0.12 mm (50 Ohm SE) outside U1; (2) Item 2 (Fig2): confirm finished outer copper thickness of 28-32 um and plated hole copper thickness of 15-20 um for fine-pitch BGA etching; update Dwgs.User, supplier.py, supplier_pcb_review_deck.md, regenerate Gerbers/gerbers.zip, and attach replied EQ-3 (.xls/.xlsx/.csv).
