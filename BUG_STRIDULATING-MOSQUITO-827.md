@@ -1,11 +1,12 @@
-# 🔴 `[BUG-STRIDULATING-MOSQUITO-827]` CI Gate timeout on PR #861: SHUB evaluates 14 LLM batches on auto-generated carrier_board_routing.py and splits rule catalogs
+# 🟢 `[BUG-STRIDULATING-MOSQUITO-827]` CI Gate timeout on PR #861: SHUB evaluates 14 LLM batches on auto-generated carrier_board_routing.py and splits rule catalogs
 
 - **UUID**: `c37f1a5b-beaf-4355-bae6-108d53e719ec`
 - **ID**: `BUG-STRIDULATING-MOSQUITO-827`
-- **Status**: `OPEN`
+- **Status**: `RESOLVED`
 - **Severity**: `HIGH`
 - **Category**: `INFRASTRUCTURE`
 - **Component**: `provider/code_review/bot_reviewer.py`
+- **Resolved**: `2026-12-11 04:41:34 UTC`
 
 #### Description
 
@@ -19,3 +20,7 @@ GitHub Actions CI Gate Validation on PR #861 (run 48694032775 / job 149676453931
 
 - [ ] <!-- task:88ea303b --> Run SHUB diff review on auto-generated carrier_board_routing.py and verify 0 LLM calls are made | `PYTHONPATH=.:tools python tools/bot_review.py --revision HEAD --file projects/carrier_board/carrier_board_routing.py`
 - [ ] <!-- task:bad778e9 --> Verify byte-identical bot_reviewer.py synchronization between hardware and firmware | `diff -u provider/code_review/bot_reviewer.py ../firmware/tools/dashboard/provider/code_review/bot_reviewer.py`
+
+#### Resolution Notes
+
+Auto-suppressed machine-generated files containing '@generated' or 'Generated automatically via' headers (plus ignore-file pragma in pcb_routing.py.j2), scoped .md/.txt prose files to AGENTS.PERSONAL_PRIVACY and .txt.j2/.md.j2 summary templates to privacy + Jinja2 rules, and increased MAX_RULES_CHARS_PER_BATCH to 32000 & MAX_HUNK_ADDED_LINES_PER_CHUNK to 160 across hardware and firmware, cutting PR #861 SHUB CI batches from 32 to 8 KV-cached calls.
