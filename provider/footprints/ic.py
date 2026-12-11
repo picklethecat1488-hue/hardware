@@ -630,27 +630,40 @@ VFBGA_184_ROW_COLS = {
 }
 
 
-@footprint("VFBGA-184", dimensions=(11.0, 11.0, 1.2))
+VFBGA_184_BODY_SIZE_MM: float = 11.0
+VFBGA_184_BODY_HEIGHT_MM: float = 1.2
+VFBGA_184_PACKAGE_DIMS_MM: tuple[float, float, float] = (
+    VFBGA_184_BODY_SIZE_MM,
+    VFBGA_184_BODY_SIZE_MM,
+    VFBGA_184_BODY_HEIGHT_MM,
+)
+VFBGA_184_BALL_PITCH_MM: float = 0.5
+VFBGA_184_PAD_DIAMETER_MM: float = 0.25
+VFBGA_184_FIRST_ROW_Y_MM: float = 3.75
+VFBGA_184_FIRST_COL_X_MM: float = -4.0
+
+
+@footprint("VFBGA-184", dimensions=VFBGA_184_PACKAGE_DIMS_MM)
 def fp_vfbga184() -> BuildFootprint:
-    """VFBGA-184 184-ball fine-pitch ball grid array package."""
+    """VFBGA-184 184-ball 0.50mm-pitch fine-pitch BGA package with 0.25mm circular SMD lands."""
     rows = ["A", "B", "C", "D", "E", "F", "G", "H", "J", "K", "L", "M", "N", "P", "R", "T"]
-    with BuildFootprint("VFBGA-184", dimensions=(11.0, 11.0, 1.2)) as fp:
+    with BuildFootprint("VFBGA-184", dimensions=VFBGA_184_PACKAGE_DIMS_MM) as fp:
         for r_idx, r in enumerate(rows):
-            y = round(3.75 - r_idx * 0.5, 4)
+            y = round(VFBGA_184_FIRST_ROW_Y_MM - r_idx * VFBGA_184_BALL_PITCH_MM, 4)
             for col in VFBGA_184_ROW_COLS[r]:
-                x = round(-4.0 + (col - 1) * 0.5, 4)
+                x = round(VFBGA_184_FIRST_COL_X_MM + (col - 1) * VFBGA_184_BALL_PITCH_MM, 4)
                 name = f"{r}{col}"
                 side = PinSide.LEFT if x < 0 else PinSide.RIGHT
                 with Locations([(x, y)]):
                     Pad(
                         name=name,
                         label=name,
-                        size=(0.28, 0.28),
+                        size=(VFBGA_184_PAD_DIAMETER_MM, VFBGA_184_PAD_DIAMETER_MM),
                         shape=PadShape.CIRCLE,
                         pad_type=PadType.SMD,
                         side=side,
                     )
-        Box(11.0, 11.0, 1.2)
+        Box(VFBGA_184_BODY_SIZE_MM, VFBGA_184_BODY_SIZE_MM, VFBGA_184_BODY_HEIGHT_MM)
     return fp
 
 

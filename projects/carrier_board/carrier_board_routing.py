@@ -29,6 +29,10 @@ def get_carrier_board_traces() -> List[TraceSegmentModel]:
         # Net 3V3 [F.Cu]
         with BuildLine():
             Line((-0.5, 0.25), (-1.0, 0.25))
+            make_trace("3V3", width_mm=0.08)
+
+        # Net 3V3 [F.Cu]
+        with BuildLine():
             Line((-7.0, 38.0), (-6.5, 38.0))
             Line((13.0, -14.5), (12.5, -14.5))
             Line((-13.8, -8.0), (-13.5, -8.0))
@@ -115,6 +119,14 @@ def get_carrier_board_traces() -> List[TraceSegmentModel]:
                 (-2.5, -1.25),
                 (-3.25, -1.25),
                 (-3.25, -1.5),
+                (-4.75, -1.5),
+            )
+            make_trace("AUDIO_EN", width_mm=0.08)
+
+        # Net AUDIO_EN [F.Cu]
+        with BuildLine():
+            Polyline(
+                (-4.75, -1.5),
                 (-6.0, -1.5),
                 (-6.0, -2.0),
             )
@@ -161,21 +173,24 @@ def get_carrier_board_traces() -> List[TraceSegmentModel]:
             Polyline(
                 (1.2, -34.2),
                 (-0.5, -34.2),
-                (-0.5, -33.75),
+                (-0.5, -22.0),
             )
-            Line((-0.5, -33.75), (-0.5, -22.0))
             make_trace("BLE_CTS", layer="B.Cu")
 
         # Net BLE_CTS [F.Cu]
         with BuildLine():
+            Line((-2.5, -3.75), (-2.5, -4.75))
+            make_trace("BLE_CTS", width_mm=0.08)
+
+        # Net BLE_CTS [F.Cu]
+        with BuildLine():
             Polyline(
-                (-2.5, -3.75),
+                (-2.5, -4.75),
                 (-2.5, -8.0),
                 (-2.25, -8.0),
                 (-2.25, -22.0),
-                (-2.0, -22.0),
+                (-0.5, -22.0),
             )
-            Line((-2.0, -22.0), (-0.5, -22.0))
             Polyline(
                 (1.2, -34.2),
                 (1.2, -36.5),
@@ -211,9 +226,8 @@ def get_carrier_board_traces() -> List[TraceSegmentModel]:
                 (-14.0, -8.5),
                 (-14.0, -8.75),
             )
-            Line((-1.0, -34.2), (-1.0, -34.0))
             Polyline(
-                (-1.0, -34.0),
+                (-1.0, -34.2),
                 (-1.0, -21.25),
                 (-1.25, -21.25),
                 (-1.25, -21.0),
@@ -223,7 +237,12 @@ def get_carrier_board_traces() -> List[TraceSegmentModel]:
 
         # Net BLE_RTS [F.Cu]
         with BuildLine():
-            Line((-4.0, -3.75), (-4.0, -7.25))
+            Line((-4.0, -3.75), (-4.0, -4.75))
+            make_trace("BLE_RTS", width_mm=0.08)
+
+        # Net BLE_RTS [F.Cu]
+        with BuildLine():
+            Line((-4.0, -4.75), (-4.0, -7.25))
             Polyline(
                 (-14.0, -8.75),
                 (-14.0, -22.0),
@@ -253,7 +272,12 @@ def get_carrier_board_traces() -> List[TraceSegmentModel]:
 
         # Net BLE_RX [F.Cu]
         with BuildLine():
-            Line((-3.5, -3.75), (-3.5, -6.25))
+            Line((-3.5, -3.75), (-3.5, -4.75))
+            make_trace("BLE_RX", width_mm=0.08)
+
+        # Net BLE_RX [F.Cu]
+        with BuildLine():
+            Line((-3.5, -4.75), (-3.5, -6.25))
             Polyline(
                 (-10.25, -6.75),
                 (-10.25, -22.0),
@@ -312,8 +336,13 @@ def get_carrier_board_traces() -> List[TraceSegmentModel]:
 
         # Net BLE_TX [F.Cu]
         with BuildLine():
+            Line((-3.0, -3.75), (-3.0, -4.75))
+            make_trace("BLE_TX", width_mm=0.08)
+
+        # Net BLE_TX [F.Cu]
+        with BuildLine():
             Polyline(
-                (-3.0, -3.75),
+                (-3.0, -4.75),
                 (-3.0, -7.75),
                 (-2.75, -7.75),
                 (-2.75, -8.25),
@@ -344,6 +373,14 @@ def get_carrier_board_traces() -> List[TraceSegmentModel]:
                 (-2.25, -0.5),
                 (-1.75, -0.5),
                 (-1.75, -1.5),
+                (-4.75, -1.5),
+            )
+            make_trace("BOOT0", layer="B.Cu", width_mm=0.08)
+
+        # Net BOOT0 [B.Cu]
+        with BuildLine():
+            Polyline(
+                (-4.75, -1.5),
                 (-7.25, -1.5),
                 (-7.25, -1.75),
                 (-8.75, -1.75),
@@ -369,6 +406,10 @@ def get_carrier_board_traces() -> List[TraceSegmentModel]:
                 (1.75, 2.5),
             )
             Line((-0.75, -0.5), (-2.25, -0.5))
+            make_trace("BOOT0", width_mm=0.08)
+
+        # Net BOOT0 [F.Cu]
+        with BuildLine():
             Polyline(
                 (-8.75, -1.75),
                 (-8.75, -11.25),
@@ -467,6 +508,14 @@ def get_carrier_board_traces() -> List[TraceSegmentModel]:
             Polyline(
                 (-2.5, 2.75),
                 (-2.75, 2.75),
+                (-2.75, 4.75),
+            )
+            make_trace("CAP_INT", width_mm=0.08)
+
+        # Net CAP_INT [F.Cu]
+        with BuildLine():
+            Polyline(
+                (-2.75, 4.75),
                 (-2.75, 6.25),
                 (-3.0, 6.25),
                 (-3.0, 7.25),
@@ -621,10 +670,14 @@ def get_carrier_board_traces() -> List[TraceSegmentModel]:
                 (7.5, 3.75),
                 (7.5, 4.25),
                 (4.75, 4.25),
-                (4.75, 4.75),
             )
             Line((4.25, 36.75), (4.25, 37.75))
             make_trace("CAP_RX3", layer="B.Cu")
+
+        # Net CAP_RX3 [B.Cu]
+        with BuildLine():
+            Line((4.75, 4.25), (4.75, 4.75))
+            make_trace("CAP_RX3", layer="B.Cu", width_mm=0.08)
 
         # Net CAP_RX3 [F.Cu]
         with BuildLine():
@@ -1110,7 +1163,12 @@ def get_carrier_board_traces() -> List[TraceSegmentModel]:
 
         # Net EXP_INT_I2C [B.Cu]
         with BuildLine():
-            Line((-4.5, 3.5), (-7.5, 3.5))
+            Line((-4.5, 3.5), (-4.75, 3.5))
+            make_trace("EXP_INT_I2C", layer="B.Cu", width_mm=0.08)
+
+        # Net EXP_INT_I2C [B.Cu]
+        with BuildLine():
+            Line((-4.75, 3.5), (-7.5, 3.5))
             Polyline(
                 (-6.75, 8.5),
                 (-6.5, 8.5),
@@ -1127,6 +1185,10 @@ def get_carrier_board_traces() -> List[TraceSegmentModel]:
                 (-4.5, 3.5),
                 (-4.5, 3.55),
             )
+            make_trace("EXP_INT_I2C", width_mm=0.08)
+
+        # Net EXP_INT_I2C [F.Cu]
+        with BuildLine():
             Polyline(
                 (-7.5, 3.5),
                 (-7.5, 6.25),
@@ -1190,6 +1252,14 @@ def get_carrier_board_traces() -> List[TraceSegmentModel]:
                 (2.25, 0.5),
                 (2.75, 0.5),
                 (2.75, 0.0),
+                (4.75, 0.0),
+            )
+            make_trace("EXP_INT_I3C", width_mm=0.08)
+
+        # Net EXP_INT_I3C [F.Cu]
+        with BuildLine():
+            Polyline(
+                (4.75, 0.0),
                 (6.0, 0.0),
                 (6.0, -0.25),
             )
@@ -1253,8 +1323,13 @@ def get_carrier_board_traces() -> List[TraceSegmentModel]:
                 (1.75, 0.0),
                 (2.25, 0.0),
                 (2.25, -0.5),
-                (5.25, -0.5),
+                (4.75, -0.5),
             )
+            make_trace("EXP_INT_I3C1", width_mm=0.08)
+
+        # Net EXP_INT_I3C1 [F.Cu]
+        with BuildLine():
+            Line((4.75, -0.5), (5.25, -0.5))
             Polyline(
                 (9.25, -1.75),
                 (9.5, -1.75),
@@ -1308,8 +1383,13 @@ def get_carrier_board_traces() -> List[TraceSegmentModel]:
 
         # Net EXP_INT_SPI [F.Cu]
         with BuildLine():
+            Line((-0.5, -3.75), (-0.5, -4.75))
+            make_trace("EXP_INT_SPI", width_mm=0.08)
+
+        # Net EXP_INT_SPI [F.Cu]
+        with BuildLine():
             Polyline(
-                (-0.5, -3.75),
+                (-0.5, -4.75),
                 (-0.5, -6.5),
                 (-0.25, -6.5),
                 (-0.25, -8.75),
@@ -1340,7 +1420,12 @@ def get_carrier_board_traces() -> List[TraceSegmentModel]:
 
         # Net FLEX0_A_CS0_N [F.Cu]
         with BuildLine():
-            Line((4.0, 3.25), (5.0, 3.25))
+            Line((4.0, 3.25), (4.75, 3.25))
+            make_trace("FLEX0_A_CS0_N", width_mm=0.08)
+
+        # Net FLEX0_A_CS0_N [F.Cu]
+        with BuildLine():
+            Line((4.75, 3.25), (5.0, 3.25))
             Polyline(
                 (16.75, 7.75),
                 (16.75, 8.0),
@@ -1368,8 +1453,13 @@ def get_carrier_board_traces() -> List[TraceSegmentModel]:
                 (2.75, 1.0),
                 (3.25, 1.0),
                 (3.25, 0.5),
-                (5.5, 0.5),
+                (4.75, 0.5),
             )
+            make_trace("FLEX0_A_IO0", width_mm=0.08)
+
+        # Net FLEX0_A_IO0 [F.Cu]
+        with BuildLine():
+            Line((4.75, 0.5), (5.5, 0.5))
             Polyline(
                 (12.5, -0.25),
                 (12.5, 0.0),
@@ -1389,6 +1479,14 @@ def get_carrier_board_traces() -> List[TraceSegmentModel]:
                 (3.0, 1.25),
                 (3.25, 1.25),
                 (3.25, 1.5),
+                (4.75, 1.5),
+            )
+            make_trace("FLEX0_A_IO1", width_mm=0.08)
+
+        # Net FLEX0_A_IO1 [F.Cu]
+        with BuildLine():
+            Polyline(
+                (4.75, 1.5),
                 (5.5, 1.5),
                 (5.5, 1.75),
             )
@@ -1423,8 +1521,13 @@ def get_carrier_board_traces() -> List[TraceSegmentModel]:
 
         # Net FLEX0_A_IO2 [F.Cu]
         with BuildLine():
+            Line((4.0, 1.25), (4.75, 1.25))
+            make_trace("FLEX0_A_IO2", width_mm=0.08)
+
+        # Net FLEX0_A_IO2 [F.Cu]
+        with BuildLine():
             Polyline(
-                (4.0, 1.25),
+                (4.75, 1.25),
                 (6.0, 1.25),
                 (6.0, 2.25),
                 (6.5, 2.25),
@@ -1453,6 +1556,14 @@ def get_carrier_board_traces() -> List[TraceSegmentModel]:
                 (3.5, 1.25),
                 (3.75, 1.25),
                 (3.75, 1.0),
+                (4.75, 1.0),
+            )
+            make_trace("FLEX0_A_IO3", width_mm=0.08)
+
+        # Net FLEX0_A_IO3 [F.Cu]
+        with BuildLine():
+            Polyline(
+                (4.75, 1.0),
                 (6.0, 1.0),
                 (6.0, 0.75),
             )
@@ -1479,6 +1590,14 @@ def get_carrier_board_traces() -> List[TraceSegmentModel]:
             Polyline(
                 (2.5, 2.25),
                 (2.75, 2.25),
+                (2.75, 4.75),
+            )
+            make_trace("FLEX0_A_SCK", width_mm=0.08)
+
+        # Net FLEX0_A_SCK [F.Cu]
+        with BuildLine():
+            Polyline(
+                (2.75, 4.75),
                 (2.75, 5.75),
                 (3.0, 5.75),
             )
@@ -1584,6 +1703,14 @@ def get_carrier_board_traces() -> List[TraceSegmentModel]:
                 (-2.5, 0.25),
                 (-4.0, 0.25),
                 (-4.0, -0.75),
+                (-4.75, -0.75),
+            )
+            make_trace("FUEL_ALRT", layer="B.Cu", width_mm=0.08)
+
+        # Net FUEL_ALRT [B.Cu]
+        with BuildLine():
+            Polyline(
+                (-4.75, -0.75),
                 (-13.5, -0.75),
                 (-13.5, -1.0),
                 (-13.75, -1.0),
@@ -1597,6 +1724,10 @@ def get_carrier_board_traces() -> List[TraceSegmentModel]:
                 (-2.25, 0.75),
                 (-2.25, 0.5),
             )
+            make_trace("FUEL_ALRT", width_mm=0.08)
+
+        # Net FUEL_ALRT [F.Cu]
+        with BuildLine():
             Polyline(
                 (-13.75, -1.0),
                 (-13.5, -1.0),
@@ -1619,6 +1750,10 @@ def get_carrier_board_traces() -> List[TraceSegmentModel]:
         # Net GND [F.Cu]
         with BuildLine():
             Line((-0.5, -0.25), (0.0, -0.25))
+            make_trace("GND", width_mm=0.08)
+
+        # Net GND [F.Cu]
+        with BuildLine():
             Line((-8.0, 38.0), (-7.5, 38.0))
             Line((-9.5, 38.0), (-9.0, 38.0))
             Line((9.5, 38.0), (10.0, 38.0))
@@ -1709,6 +1844,14 @@ def get_carrier_board_traces() -> List[TraceSegmentModel]:
             Polyline(
                 (-0.5, -1.75),
                 (-0.75, -1.75),
+                (-0.75, -4.75),
+            )
+            make_trace("GPIO0", width_mm=0.08)
+
+        # Net GPIO0 [F.Cu]
+        with BuildLine():
+            Polyline(
+                (-0.75, -4.75),
                 (-0.75, -6.75),
                 (-0.5, -6.75),
                 (-0.5, -13.5),
@@ -1723,6 +1866,10 @@ def get_carrier_board_traces() -> List[TraceSegmentModel]:
                 (-0.25, -4.75),
                 (-4.5, -4.75),
             )
+            make_trace("GPIO1", layer="B.Cu", width_mm=0.08)
+
+        # Net GPIO1 [B.Cu]
+        with BuildLine():
             Polyline(
                 (-4.5, -6.75),
                 (-3.5, -6.75),
@@ -1744,6 +1891,10 @@ def get_carrier_board_traces() -> List[TraceSegmentModel]:
                 (-0.25, -2.25),
                 (-0.25, -2.5),
             )
+            make_trace("GPIO1", width_mm=0.08)
+
+        # Net GPIO1 [F.Cu]
+        with BuildLine():
             Line((-4.5, -4.75), (-4.5, -6.75))
             Polyline(
                 (16.25, -10.75),
@@ -1755,8 +1906,13 @@ def get_carrier_board_traces() -> List[TraceSegmentModel]:
 
         # Net GPIO2 [B.Cu]
         with BuildLine():
+            Line((0.5, -2.75), (0.5, -4.75))
+            make_trace("GPIO2", layer="B.Cu", width_mm=0.08)
+
+        # Net GPIO2 [B.Cu]
+        with BuildLine():
             Polyline(
-                (0.5, -2.75),
+                (0.5, -4.75),
                 (0.5, -5.25),
                 (-7.5, -5.25),
             )
@@ -1779,6 +1935,10 @@ def get_carrier_board_traces() -> List[TraceSegmentModel]:
         # Net GPIO2 [F.Cu]
         with BuildLine():
             Line((0.5, -2.25), (0.5, -2.75))
+            make_trace("GPIO2", width_mm=0.08)
+
+        # Net GPIO2 [F.Cu]
+        with BuildLine():
             Line((-7.5, -5.25), (-7.5, -14.5))
             Line((19.0, -20.5), (19.0, -21.65))
             make_trace("GPIO2")
@@ -1790,8 +1950,13 @@ def get_carrier_board_traces() -> List[TraceSegmentModel]:
                 (1.5, -4.25),
                 (1.5, -2.25),
             )
+            Line((-2.25, -1.0), (-4.75, -1.0))
+            make_trace("GPIO3", layer="B.Cu", width_mm=0.08)
+
+        # Net GPIO3 [B.Cu]
+        with BuildLine():
             Polyline(
-                (-2.25, -1.0),
+                (-4.75, -1.0),
                 (-7.75, -1.0),
                 (-7.75, -1.25),
             )
@@ -1825,6 +1990,10 @@ def get_carrier_board_traces() -> List[TraceSegmentModel]:
                 (-0.75, -1.0),
                 (-2.25, -1.0),
             )
+            make_trace("GPIO3", width_mm=0.08)
+
+        # Net GPIO3 [F.Cu]
+        with BuildLine():
             Polyline(
                 (-7.75, -1.25),
                 (-7.75, -4.75),
@@ -1857,13 +2026,17 @@ def get_carrier_board_traces() -> List[TraceSegmentModel]:
 
         # Net I2C0_SCL [F.Cu]
         with BuildLine():
-            Line((0.5, 3.75), (0.5, 9.0))
+            Line((0.5, 3.75), (0.5, 4.75))
+            make_trace("I2C0_SCL", width_mm=0.08)
+
+        # Net I2C0_SCL [F.Cu]
+        with BuildLine():
+            Line((0.5, 4.75), (0.5, 9.0))
             Polyline(
                 (11.2, 16.275),
                 (11.2, 16.25),
-                (11.0, 16.25),
+                (10.25, 16.25),
             )
-            Line((11.0, 16.25), (10.25, 16.25))
             Line((-15.05, 16.25), (-1.5, 16.25))
             make_trace("I2C0_SCL")
 
@@ -1886,6 +2059,14 @@ def get_carrier_board_traces() -> List[TraceSegmentModel]:
             Polyline(
                 (0.5, 3.25),
                 (0.75, 3.25),
+                (0.75, 4.75),
+            )
+            make_trace("I2C0_SDA", width_mm=0.08)
+
+        # Net I2C0_SDA [F.Cu]
+        with BuildLine():
+            Polyline(
+                (0.75, 4.75),
                 (0.75, 8.5),
                 (1.0, 8.5),
                 (1.0, 9.5),
@@ -1893,9 +2074,8 @@ def get_carrier_board_traces() -> List[TraceSegmentModel]:
             Polyline(
                 (11.2, 15.625),
                 (11.2, 15.5),
-                (11.0, 15.5),
+                (9.75, 15.5),
             )
-            Line((11.0, 15.5), (9.75, 15.5))
             Polyline(
                 (-15.05, 16.75),
                 (-1.0, 16.75),
@@ -1922,8 +2102,13 @@ def get_carrier_board_traces() -> List[TraceSegmentModel]:
 
         # Net I2C2_SCL [F.Cu]
         with BuildLine():
+            Line((-4.0, 3.25), (-4.75, 3.25))
+            make_trace("I2C2_SCL", width_mm=0.08)
+
+        # Net I2C2_SCL [F.Cu]
+        with BuildLine():
             Polyline(
-                (-4.0, 3.25),
+                (-4.75, 3.25),
                 (-6.0, 3.25),
                 (-6.0, 8.0),
                 (-5.5, 8.0),
@@ -1955,7 +2140,12 @@ def get_carrier_board_traces() -> List[TraceSegmentModel]:
 
         # Net I2C2_SDA [F.Cu]
         with BuildLine():
-            Line((-4.0, 3.75), (-4.0, 8.5))
+            Line((-4.0, 3.75), (-4.0, 4.75))
+            make_trace("I2C2_SDA", width_mm=0.08)
+
+        # Net I2C2_SDA [F.Cu]
+        with BuildLine():
+            Line((-4.0, 4.75), (-4.0, 8.5))
             Line((7.5, 23.0), (8.5, 23.0))
             Polyline(
                 (23.0, 23.5),
@@ -1970,18 +2160,15 @@ def get_carrier_board_traces() -> List[TraceSegmentModel]:
             Polyline(
                 (12.25, -4.75),
                 (12.5, -4.75),
-                (12.5, -4.5),
-            )
-            Polyline(
-                (18.0, -4.5),
-                (18.0, -4.0),
-                (15.0, -4.0),
-                (15.0, -4.75),
-                (14.75, -4.75),
-                (14.75, -5.0),
                 (12.5, -5.0),
-                (12.5, -4.75),
+                (14.75, -5.0),
+                (14.75, -4.75),
+                (15.0, -4.75),
+                (15.0, -4.0),
+                (18.0, -4.0),
+                (18.0, -4.5),
             )
+            Line((12.5, -4.75), (12.5, -4.5))
             Line((18.0, -7.55), (18.0, -7.0))
             make_trace("I2C_SCL", layer="B.Cu")
 
@@ -1992,6 +2179,14 @@ def get_carrier_board_traces() -> List[TraceSegmentModel]:
                 (-1.75, 2.75),
                 (-1.75, 3.0),
                 (-1.25, 3.0),
+                (-1.25, 4.75),
+            )
+            make_trace("I2C_SCL", width_mm=0.08)
+
+        # Net I2C_SCL [F.Cu]
+        with BuildLine():
+            Polyline(
+                (-1.25, 4.75),
                 (-1.25, 5.25),
                 (-1.0, 5.25),
                 (-1.0, 6.75),
@@ -2025,10 +2220,6 @@ def get_carrier_board_traces() -> List[TraceSegmentModel]:
                 (10.0, -4.75),
                 (10.0, -6.75),
                 (12.5, -6.75),
-                (12.5, -6.0),
-            )
-            Polyline(
-                (12.5, -6.0),
                 (12.5, -5.75),
                 (13.25, -5.75),
             )
@@ -2052,6 +2243,14 @@ def get_carrier_board_traces() -> List[TraceSegmentModel]:
                 (-1.5, 2.5),
                 (-4.5, 2.5),
                 (-4.5, 2.75),
+                (-4.75, 2.75),
+            )
+            make_trace("I2C_SDA", width_mm=0.08)
+
+        # Net I2C_SDA [F.Cu]
+        with BuildLine():
+            Polyline(
+                (-4.75, 2.75),
                 (-6.0, 2.75),
                 (-6.0, 3.0),
                 (-6.25, 3.0),
@@ -2103,7 +2302,12 @@ def get_carrier_board_traces() -> List[TraceSegmentModel]:
 
         # Net I3C0_SCL [F.Cu]
         with BuildLine():
-            Line((-0.5, 3.75), (-0.5, 6.25))
+            Line((-0.5, 3.75), (-0.5, 4.75))
+            make_trace("I3C0_SCL", width_mm=0.08)
+
+        # Net I3C0_SCL [F.Cu]
+        with BuildLine():
+            Line((-0.5, 4.75), (-0.5, 6.25))
             Polyline(
                 (17.0, 8.75),
                 (17.0, 10.0),
@@ -2126,6 +2330,14 @@ def get_carrier_board_traces() -> List[TraceSegmentModel]:
             Polyline(
                 (-0.5, 2.75),
                 (-0.25, 2.75),
+                (-0.25, 4.75),
+            )
+            make_trace("I3C0_SDA", width_mm=0.08)
+
+        # Net I3C0_SDA [F.Cu]
+        with BuildLine():
+            Polyline(
+                (-0.25, 4.75),
                 (-0.25, 5.75),
                 (0.0, 5.75),
                 (0.0, 16.75),
@@ -2148,8 +2360,13 @@ def get_carrier_board_traces() -> List[TraceSegmentModel]:
                 (-3.0, 0.75),
                 (-3.25, 0.75),
                 (-3.25, 0.5),
-                (-6.5, 0.5),
+                (-4.75, 0.5),
             )
+            make_trace("I3C1_SCL", layer="B.Cu", width_mm=0.08)
+
+        # Net I3C1_SCL [B.Cu]
+        with BuildLine():
+            Line((-4.75, 0.5), (-6.5, 0.5))
             Line((-3.0, -8.75), (12.75, -8.75))
             make_trace("I3C1_SCL", layer="B.Cu")
 
@@ -2162,6 +2379,10 @@ def get_carrier_board_traces() -> List[TraceSegmentModel]:
                 (-3.0, 1.0),
                 (-3.0, 0.75),
             )
+            make_trace("I3C1_SCL", width_mm=0.08)
+
+        # Net I3C1_SCL [F.Cu]
+        with BuildLine():
             Polyline(
                 (-6.5, 0.5),
                 (-6.5, -8.25),
@@ -2191,6 +2412,10 @@ def get_carrier_board_traces() -> List[TraceSegmentModel]:
         # Net I3C1_SDA [B.Cu]
         with BuildLine():
             Line((-1.5, 0.75), (-1.5, -4.25))
+            make_trace("I3C1_SDA", layer="B.Cu", width_mm=0.08)
+
+        # Net I3C1_SDA [B.Cu]
+        with BuildLine():
             Polyline(
                 (-1.5, -6.75),
                 (9.75, -6.75),
@@ -2218,7 +2443,12 @@ def get_carrier_board_traces() -> List[TraceSegmentModel]:
         # Net I3C1_SDA [F.Cu]
         with BuildLine():
             Line((-1.5, 1.25), (-1.5, 0.75))
-            Line((-1.5, -4.25), (-1.5, -6.75))
+            Line((-1.5, -4.25), (-1.5, -4.75))
+            make_trace("I3C1_SDA", width_mm=0.08)
+
+        # Net I3C1_SDA [F.Cu]
+        with BuildLine():
+            Line((-1.5, -4.75), (-1.5, -6.75))
             Polyline(
                 (16.25, -7.0),
                 (16.25, -3.0),
@@ -2375,8 +2605,13 @@ def get_carrier_board_traces() -> List[TraceSegmentModel]:
 
         # Net NRST [B.Cu]
         with BuildLine():
+            Line((-3.0, 1.75), (-4.75, 1.75))
+            make_trace("NRST", layer="B.Cu", width_mm=0.08)
+
+        # Net NRST [B.Cu]
+        with BuildLine():
             Polyline(
-                (-3.0, 1.75),
+                (-4.75, 1.75),
                 (-6.0, 1.75),
                 (-6.0, 2.0),
                 (-7.0, 2.0),
@@ -2393,13 +2628,13 @@ def get_carrier_board_traces() -> List[TraceSegmentModel]:
         # Net NRST [F.Cu]
         with BuildLine():
             Line((-3.0, 1.25), (-3.0, 1.75))
+            make_trace("NRST", width_mm=0.08)
+
+        # Net NRST [F.Cu]
+        with BuildLine():
             Polyline(
                 (-7.0, 2.5),
                 (-7.0, 8.0),
-                (-7.5, 8.0),
-            )
-            Polyline(
-                (-7.5, 8.0),
                 (-7.75, 8.0),
                 (-7.75, 7.25),
                 (-11.0, 7.25),
@@ -2442,7 +2677,12 @@ def get_carrier_board_traces() -> List[TraceSegmentModel]:
 
         # Net OSC_IN [B.Cu]
         with BuildLine():
-            Line((-3.75, 1.0), (-10.0, 1.0))
+            Line((-3.75, 1.0), (-4.75, 1.0))
+            make_trace("OSC_IN", layer="B.Cu", width_mm=0.08)
+
+        # Net OSC_IN [B.Cu]
+        with BuildLine():
+            Line((-4.75, 1.0), (-10.0, 1.0))
             make_trace("OSC_IN", layer="B.Cu")
 
         # Net OSC_IN [F.Cu]
@@ -2452,6 +2692,10 @@ def get_carrier_board_traces() -> List[TraceSegmentModel]:
                 (-3.75, 1.25),
                 (-3.75, 1.0),
             )
+            make_trace("OSC_IN", width_mm=0.08)
+
+        # Net OSC_IN [F.Cu]
+        with BuildLine():
             Polyline(
                 (-10.0, 1.0),
                 (-10.0, 0.75),
@@ -2466,8 +2710,13 @@ def get_carrier_board_traces() -> List[TraceSegmentModel]:
 
         # Net OSC_OUT [F.Cu]
         with BuildLine():
+            Line((-4.0, 1.25), (-4.75, 1.25))
+            make_trace("OSC_OUT", width_mm=0.08)
+
+        # Net OSC_OUT [F.Cu]
+        with BuildLine():
             Polyline(
-                (-4.0, 1.25),
+                (-4.75, 1.25),
                 (-6.0, 1.25),
                 (-6.0, 2.0),
                 (-7.75, 2.0),
@@ -2492,6 +2741,14 @@ def get_carrier_board_traces() -> List[TraceSegmentModel]:
             Polyline(
                 (-3.5, 0.75),
                 (-3.5, 0.5),
+                (-4.75, 0.5),
+            )
+            make_trace("PDM_CLK", width_mm=0.08)
+
+        # Net PDM_CLK [F.Cu]
+        with BuildLine():
+            Polyline(
+                (-4.75, 0.5),
                 (-6.0, 0.5),
                 (-6.0, 1.0),
                 (-6.25, 1.0),
@@ -2520,8 +2777,13 @@ def get_carrier_board_traces() -> List[TraceSegmentModel]:
 
         # Net PDM_DAT [F.Cu]
         with BuildLine():
+            Line((-4.0, 0.25), (-4.75, 0.25))
+            make_trace("PDM_DAT", width_mm=0.08)
+
+        # Net PDM_DAT [F.Cu]
+        with BuildLine():
             Polyline(
-                (-4.0, 0.25),
+                (-4.75, 0.25),
                 (-6.0, 0.25),
                 (-6.0, 0.0),
             )
@@ -2538,8 +2800,13 @@ def get_carrier_board_traces() -> List[TraceSegmentModel]:
 
         # Net PDM_LRCLK [B.Cu]
         with BuildLine():
+            Line((-4.5, -0.25), (-4.75, -0.25))
+            make_trace("PDM_LRCLK", layer="B.Cu", width_mm=0.08)
+
+        # Net PDM_LRCLK [B.Cu]
+        with BuildLine():
             Polyline(
-                (-4.5, -0.25),
+                (-4.75, -0.25),
                 (-5.5, -0.25),
                 (-5.5, -0.5),
                 (-14.0, -0.5),
@@ -2554,6 +2821,10 @@ def get_carrier_board_traces() -> List[TraceSegmentModel]:
         # Net PDM_LRCLK [F.Cu]
         with BuildLine():
             Line((-4.0, -0.25), (-4.5, -0.25))
+            make_trace("PDM_LRCLK", width_mm=0.08)
+
+        # Net PDM_LRCLK [F.Cu]
+        with BuildLine():
             Polyline(
                 (-14.0, -0.5),
                 (-14.0, 10.75),
@@ -2579,6 +2850,22 @@ def get_carrier_board_traces() -> List[TraceSegmentModel]:
         # Net PERIPH_3V3 [F.Cu]
         with BuildLine():
             Polyline(
+                (24.5, -35.0),
+                (27.5, -35.0),
+                (27.5, -18.0),
+            )
+            Polyline(
+                (27.5, -18.0),
+                (27.5, 6.0),
+                (25.75, 6.0),
+                (25.75, 7.0),
+            )
+            Polyline(
+                (25.75, 7.0),
+                (25.75, 22.0),
+                (24.5, 22.0),
+            )
+            Polyline(
                 (17.0, 25.25),
                 (18.0, 25.25),
                 (18.0, 25.5),
@@ -2590,22 +2877,9 @@ def get_carrier_board_traces() -> List[TraceSegmentModel]:
                 (21.5, 37.0),
                 (25.75, 37.0),
                 (25.75, 22.0),
-                (24.5, 22.0),
             )
-            Line((25.75, 22.0), (25.75, 7.0))
-            Polyline(
-                (25.75, 7.0),
-                (25.75, 6.0),
-                (27.5, 6.0),
-                (27.5, -18.0),
-                (24.5, -18.0),
-            )
+            Line((27.5, -18.0), (24.5, -18.0))
             Line((25.75, 7.0), (24.5, 7.0))
-            Polyline(
-                (27.5, -18.0),
-                (27.5, -35.0),
-                (24.5, -35.0),
-            )
             make_trace("PERIPH_3V3")
 
         # Net PERIPH_3V3 [F.Cu]
@@ -2641,10 +2915,18 @@ def get_carrier_board_traces() -> List[TraceSegmentModel]:
                 (-9.5, 4.5),
                 (-5.0, 4.5),
                 (-5.0, 4.25),
+                (-4.75, 4.25),
+            )
+            make_trace("PERIPH_EN", layer="B.Cu")
+
+        # Net PERIPH_EN [B.Cu]
+        with BuildLine():
+            Polyline(
+                (-4.75, 4.25),
                 (3.25, 4.25),
                 (3.25, 4.5),
             )
-            make_trace("PERIPH_EN", layer="B.Cu")
+            make_trace("PERIPH_EN", layer="B.Cu", width_mm=0.08)
 
         # Net PERIPH_EN [F.Cu]
         with BuildLine():
@@ -2655,8 +2937,20 @@ def get_carrier_board_traces() -> List[TraceSegmentModel]:
                 (-2.25, -2.5),
                 (-4.25, -2.5),
                 (-4.25, -2.75),
-                (-6.0, -2.75),
+                (-4.75, -2.75),
             )
+            Polyline(
+                (3.25, 4.5),
+                (3.25, 3.5),
+                (3.75, 3.5),
+                (3.75, 4.0),
+                (4.75, 4.0),
+            )
+            make_trace("PERIPH_EN", width_mm=0.08)
+
+        # Net PERIPH_EN [F.Cu]
+        with BuildLine():
+            Line((-4.75, -2.75), (-6.0, -2.75))
             Polyline(
                 (-9.25, -2.75),
                 (-9.25, -1.5),
@@ -2669,10 +2963,7 @@ def get_carrier_board_traces() -> List[TraceSegmentModel]:
                 (-18.75, 3.5),
             )
             Polyline(
-                (3.25, 4.5),
-                (3.25, 3.5),
-                (3.75, 3.5),
-                (3.75, 4.0),
+                (4.75, 4.0),
                 (6.0, 4.0),
                 (6.0, 9.0),
                 (8.75, 9.0),
@@ -2708,8 +2999,13 @@ def get_carrier_board_traces() -> List[TraceSegmentModel]:
 
         # Net SPI0_CS_N [F.Cu]
         with BuildLine():
+            Line((0.0, -3.25), (0.0, -4.75))
+            make_trace("SPI0_CS_N", width_mm=0.08)
+
+        # Net SPI0_CS_N [F.Cu]
+        with BuildLine():
             Polyline(
-                (0.0, -3.25),
+                (0.0, -4.75),
                 (0.0, -5.75),
                 (5.5, -5.75),
             )
@@ -2759,6 +3055,14 @@ def get_carrier_board_traces() -> List[TraceSegmentModel]:
             Polyline(
                 (-0.5, -3.25),
                 (-0.25, -3.25),
+                (-0.25, -4.75),
+            )
+            make_trace("SPI0_MISO", width_mm=0.08)
+
+        # Net SPI0_MISO [F.Cu]
+        with BuildLine():
+            Polyline(
+                (-0.25, -4.75),
                 (-0.25, -6.25),
                 (6.0, -6.25),
                 (6.0, -5.25),
@@ -2800,7 +3104,12 @@ def get_carrier_board_traces() -> List[TraceSegmentModel]:
 
         # Net SPI0_MOSI [F.Cu]
         with BuildLine():
-            Line((-1.0, -3.75), (-1.0, -7.25))
+            Line((-1.0, -3.75), (-1.0, -4.75))
+            make_trace("SPI0_MOSI", width_mm=0.08)
+
+        # Net SPI0_MOSI [F.Cu]
+        with BuildLine():
+            Line((-1.0, -4.75), (-1.0, -7.25))
             Line((15.75, -7.5), (15.75, -4.75))
             Line((18.75, -4.75), (19.75, -4.75))
             make_trace("SPI0_MOSI")
@@ -2843,8 +3152,13 @@ def get_carrier_board_traces() -> List[TraceSegmentModel]:
             Polyline(
                 (-1.5, -3.75),
                 (-2.0, -3.75),
-                (-2.0, -7.25),
+                (-2.0, -4.75),
             )
+            make_trace("SPI0_SCK", width_mm=0.08)
+
+        # Net SPI0_SCK [F.Cu]
+        with BuildLine():
+            Line((-2.0, -4.75), (-2.0, -7.25))
             Line((6.5, -7.75), (6.5, -4.75))
             Line((10.25, -2.75), (11.25, -2.75))
             Polyline(
@@ -2922,6 +3236,14 @@ def get_carrier_board_traces() -> List[TraceSegmentModel]:
             Polyline(
                 (3.5, 3.75),
                 (3.5, 4.25),
+                (4.75, 4.25),
+            )
+            make_trace("SWD_CLK", width_mm=0.08)
+
+        # Net SWD_CLK [F.Cu]
+        with BuildLine():
+            Polyline(
+                (4.75, 4.25),
                 (5.25, 4.25),
                 (5.25, 10.0),
             )
@@ -2950,6 +3272,10 @@ def get_carrier_board_traces() -> List[TraceSegmentModel]:
                 (4.25, -4.5),
                 (4.0, -4.5),
             )
+            make_trace("SWD_DIO", layer="B.Cu", width_mm=0.08)
+
+        # Net SWD_DIO [B.Cu]
+        with BuildLine():
             Polyline(
                 (5.0, -5.0),
                 (4.75, -5.0),
@@ -2969,15 +3295,25 @@ def get_carrier_board_traces() -> List[TraceSegmentModel]:
 
         # Net SWD_DIO [F.Cu]
         with BuildLine():
+            Line((4.0, 3.75), (4.75, 3.75))
             Polyline(
-                (4.0, 3.75),
-                (6.0, 3.75),
-                (6.0, 2.5),
+                (4.75, 2.5),
                 (4.5, 2.5),
                 (4.5, 2.25),
             )
+            Line((4.0, -4.5), (4.0, -4.75))
+            make_trace("SWD_DIO", width_mm=0.08)
+
+        # Net SWD_DIO [F.Cu]
+        with BuildLine():
             Polyline(
-                (4.0, -4.5),
+                (4.75, 3.75),
+                (6.0, 3.75),
+                (6.0, 2.5),
+                (4.75, 2.5),
+            )
+            Polyline(
+                (4.0, -4.75),
                 (4.0, -5.0),
                 (5.0, -5.0),
             )
@@ -3005,7 +3341,7 @@ def get_carrier_board_traces() -> List[TraceSegmentModel]:
                 (-4.5, 8.5),
             )
             Polyline(
-                (-4.5, 4.75),
+                (-4.75, 4.75),
                 (-12.5, 4.75),
                 (-12.5, 3.75),
                 (-16.75, 3.75),
@@ -3022,11 +3358,24 @@ def get_carrier_board_traces() -> List[TraceSegmentModel]:
             )
             make_trace("UART0_CTS", layer="B.Cu")
 
+        # Net UART0_CTS [B.Cu]
+        with BuildLine():
+            Line((-4.5, 4.75), (-4.75, 4.75))
+            make_trace("UART0_CTS", layer="B.Cu", width_mm=0.08)
+
         # Net UART0_CTS [F.Cu]
         with BuildLine():
             Polyline(
                 (0.5, 1.25),
                 (1.25, 1.25),
+                (1.25, 4.75),
+            )
+            make_trace("UART0_CTS", width_mm=0.08)
+
+        # Net UART0_CTS [F.Cu]
+        with BuildLine():
+            Polyline(
+                (1.25, 4.75),
                 (1.25, 5.25),
                 (1.0, 5.25),
                 (1.0, 8.25),
@@ -3051,8 +3400,13 @@ def get_carrier_board_traces() -> List[TraceSegmentModel]:
             Polyline(
                 (0.25, 2.0),
                 (0.25, 4.0),
-                (-9.0, 4.0),
+                (-4.75, 4.0),
             )
+            make_trace("UART0_RTS", layer="B.Cu", width_mm=0.08)
+
+        # Net UART0_RTS [B.Cu]
+        with BuildLine():
+            Line((-4.75, 4.0), (-9.0, 4.0))
             Polyline(
                 (-9.0, 2.5),
                 (-10.5, 2.5),
@@ -3080,6 +3434,10 @@ def get_carrier_board_traces() -> List[TraceSegmentModel]:
                 (0.25, 1.75),
                 (0.25, 2.0),
             )
+            make_trace("UART0_RTS", width_mm=0.08)
+
+        # Net UART0_RTS [F.Cu]
+        with BuildLine():
             Line((-9.0, 4.0), (-9.0, 2.5))
             Line((-15.0, 2.0), (-15.0, -2.75))
             Polyline(
@@ -3117,6 +3475,14 @@ def get_carrier_board_traces() -> List[TraceSegmentModel]:
             Polyline(
                 (-1.5, 3.25),
                 (-1.75, 3.25),
+                (-1.75, 4.75),
+            )
+            make_trace("UART0_RXD", width_mm=0.08)
+
+        # Net UART0_RXD [F.Cu]
+        with BuildLine():
+            Polyline(
+                (-1.75, 4.75),
                 (-1.75, 5.25),
                 (-2.0, 5.25),
                 (-2.0, 6.25),
@@ -3135,7 +3501,12 @@ def get_carrier_board_traces() -> List[TraceSegmentModel]:
 
         # Net UART0_TXD [F.Cu]
         with BuildLine():
-            Line((-1.5, 3.75), (-1.5, 5.75))
+            Line((-1.5, 3.75), (-1.5, 4.75))
+            make_trace("UART0_TXD", width_mm=0.08)
+
+        # Net UART0_TXD [F.Cu]
+        with BuildLine():
+            Line((-1.5, 4.75), (-1.5, 5.75))
             Polyline(
                 (-23.5, 5.75),
                 (-23.5, -29.25),
@@ -3210,10 +3581,10 @@ def get_carrier_board_traces() -> List[TraceSegmentModel]:
                 (-24.0, 16.0),
                 (-24.0, 14.0),
                 (-21.0, 14.0),
+                (-21.0, 13.25),
             )
-            Line((-21.0, 14.0), (-20.8, 14.0))
             Polyline(
-                (-20.8, 14.0),
+                (-21.0, 14.0),
                 (-20.75, 14.0),
                 (-20.75, 17.5),
             )
@@ -3235,7 +3606,6 @@ def get_carrier_board_traces() -> List[TraceSegmentModel]:
                 (-18.25, 11.25),
                 (-18.75, 11.25),
             )
-            Line((-21.0, 13.25), (-21.0, 14.0))
             Polyline(
                 (-16.95, 16.25),
                 (-17.75, 16.25),
@@ -3275,13 +3645,16 @@ def get_carrier_board_traces() -> List[TraceSegmentModel]:
 
         # Net VBUS [B.Cu]
         with BuildLine():
-            Line((14.25, -24.8), (9.23, -24.8))
+            Polyline(
+                (14.25, -24.8),
+                (9.23, -24.8),
+                (9.23, -23.6),
+            )
             Polyline(
                 (9.23, -24.8),
                 (2.4, -24.8),
                 (2.4, -22.0),
             )
-            Line((9.23, -24.8), (9.23, -23.6))
             make_trace("VBUS", layer="B.Cu", width_mm=0.15)
 
         # Net VBUS [F.Cu]
@@ -3292,10 +3665,6 @@ def get_carrier_board_traces() -> List[TraceSegmentModel]:
                 (-15.75, -31.0),
                 (-15.5, -31.0),
                 (-15.5, -26.0),
-                (-14.0, -26.0),
-            )
-            Polyline(
-                (-14.0, -26.0),
                 (-13.0, -26.0),
                 (-13.0, -7.25),
                 (-12.75, -7.25),
@@ -3532,7 +3901,6 @@ def get_carrier_board_vias() -> List[ViaModel]:
             at=(-4.8, -38.6),
             layer2="In3.Cu",
         )
-
         Via(
             "3V3",
             at=(2.4, -13.0),
@@ -4499,7 +4867,6 @@ def get_carrier_board_vias() -> List[ViaModel]:
             at=(-13.1, -35.5),
             layer2="In1.Cu",
         )
-
         Via(
             "GND",
             at=(5.8, -36.25),
