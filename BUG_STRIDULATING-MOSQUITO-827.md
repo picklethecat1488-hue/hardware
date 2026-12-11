@@ -10,3 +10,7 @@
 #### Description
 
 GitHub Actions CI Gate Validation on PR #861 (run 48694032775 / job 149676453931) exceeded the 60-minute job timeout during SHUB offline compliance diff review: (1) auto-generated 5,500-line projects/carrier_board/carrier_board_routing.py (emitted from pcb_routing.py.j2) lacked an ignore-file pragma / generated-header auto-skip, producing 7 chunks x 2 rule batches = 14 slow CPU LLM calls (~65 min); (2) prose .md/.txt files with 'pcb' in their path (supplier_pcb_review_deck.md) and non-HTML .txt.j2/.md.j2 summary templates routed 17-18 code rules instead of privacy/template rules; (3) MAX_RULES_CHARS_PER_BATCH=22000 split 15-18 rule catalogs (~27-30k chars, ~6.8k tokens within 16k ctx) into 2 batches per chunk, doubling LLM calls and evicting the Llama KV-cache prefix.
+
+#### Review Tasks & Functional Checklist
+
+- [ ] <!-- task:88ea303b --> Run SHUB diff review on auto-generated carrier_board_routing.py and verify 0 LLM calls are made | `PYTHONPATH=.:tools python tools/bot_review.py --revision HEAD --file projects/carrier_board/carrier_board_routing.py`
