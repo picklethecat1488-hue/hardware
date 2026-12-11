@@ -79,9 +79,10 @@ DEFAULT_LLM_MAX_OUTPUT_TOKENS: int = 1536
 DEFAULT_LLM_SEED: int = 42
 MAX_DIFF_CHARS_PER_CALL: int = 6500
 MAX_CONTEXT_CHARS_PER_CALL: int = 6500
-MAX_HUNK_ADDED_LINES_PER_CHUNK: int = 120
-MAX_RULES_CHARS_PER_BATCH: int = 22000
+MAX_HUNK_ADDED_LINES_PER_CHUNK: int = 160
+MAX_RULES_CHARS_PER_BATCH: int = 32000
 MAX_JSON_SALVAGE_PROBES: int = 64
+GENERATED_HEADER_SCAN_LINES: int = 15
 DOWNLOAD_CHUNK_BYTES: int = 1024 * 1024
 
 EXCLUDED_REVIEW_GLOBS: Tuple[str, ...] = (
@@ -116,6 +117,10 @@ DIRECTIVE_COMMENT_RE: re.Pattern[str] = re.compile(r"<!--\s*bot-review:\s*(.*?)\
 DIRECTIVE_TOKEN_RE: re.Pattern[str] = re.compile(r'([a-zA-Z0-9_-]+)(?:=(?:"([^"]*)"|\'([^\']*)\'|([^\s]+)))?')
 INLINE_IGNORE_RE: re.Pattern[str] = re.compile(r"bot-review:\s*ignore(?!-file|-doc)(?:\[([^\]]*)\])?")
 FILE_IGNORE_RE: re.Pattern[str] = re.compile(r"bot-review:\s*ignore-file(?:\[([^\]]*)\])?")
+GENERATED_FILE_HEADER_RE: re.Pattern[str] = re.compile(
+    r"(?:@generated\b|Generated automatically via\b)",
+    re.IGNORECASE,
+)
 UNIFIED_HUNK_HEADER_RE: re.Pattern[str] = re.compile(r"^@@\s+-(\d+)(?:,(\d+))?\s+\+(\d+)(?:,(\d+))?\s+@@")
 
 ALLOWED_DOC_FLAGS: Set[str] = {"ignore-doc", "disable", "draft", "workflow-only", "enforce"}
@@ -587,7 +592,17 @@ class DocumentationIndex:
             wanted = {r.strip().upper() for r in rule_ids if r.strip()}
             return [sec for sec in self.enforceable_rules if sec.rule_id.upper() in wanted]
 
-        if suffix in (".md", ".txt", ".yml", ".yaml", ".json") and not any(
+        if suffix in (".md", ".txt"):
+            return [sec for sec in self.enforceable_rules if sec.rule_id == "AGENTS.PERSONAL_PRIVACY"]
+
+        if lower_path.endswith((".txt.j2", ".md.j2")):
+            return [
+                sec
+                for sec in self.enforceable_rules
+                if sec.rule_id in ("AGENTS.PERSONAL_PRIVACY", "VCS_REVIEW.JINJA2_TEMPLATES")
+            ]
+
+        if suffix in (".yml", ".yaml", ".json") and not any(
             tok in lower_path for tok in ("pcb", "footprint", "schematic", "wiring", "kicad")
         ):
             return [sec for sec in self.enforceable_rules if sec.rule_id == "AGENTS.PERSONAL_PRIVACY"]
@@ -648,8 +663,12 @@ class SuppressionScanner:
 
     @classmethod
     def parse_file_suppressions(cls, file_lines: Sequence[str]) -> FileSuppressionsModel:
-        """Scan `file_lines` for `bot-review: ignore` and `bot-review: ignore-file` pragmas."""
+        """Scan `file_lines` for generated headers, `bot-review: ignore`, and `bot-review: ignore-file` pragmas."""
         suppressions = FileSuppressionsModel()
+        for header_line in file_lines[:GENERATED_HEADER_SCAN_LINES]:
+            if GENERATED_FILE_HEADER_RE.search(header_line):
+                suppressions.file_wide_rules.add("*")
+                break
         for line_no, raw_line in enumerate(file_lines, start=1):
             file_m = FILE_IGNORE_RE.search(raw_line)
             if file_m:
