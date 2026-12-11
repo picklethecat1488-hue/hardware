@@ -14,3 +14,4 @@ GitHub Actions CI Gate Validation on PR #861 (run 48694032775 / job 149676453931
 #### Review Tasks & Functional Checklist
 
 - [ ] <!-- task:88ea303b --> Run SHUB diff review on auto-generated carrier_board_routing.py and verify 0 LLM calls are made | `PYTHONPATH=.:tools python tools/bot_review.py --revision HEAD --file projects/carrier_board/carrier_board_routing.py`
+- [ ] <!-- task:bad778e9 --> Verify byte-identical bot_reviewer.py synchronization between hardware and firmware | `diff -u provider/code_review/bot_reviewer.py ../firmware/tools/dashboard/provider/code_review/bot_reviewer.py`
