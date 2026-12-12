@@ -101,8 +101,8 @@ style: |
 | Board Thickness | $1.60 \pm 0.10$ | $0.20 \pm 0.03$ | mm |
 | Layer Count | 6 Copper Layers | 2 Copper Layers | - |
 | Substrate Material | FR4 High-Tg ($T_g \ge 170^\circ\text{C}$) | DuPont Pyralux Polyimide | - |
-| Minimum Track Width | $0.10\text{ mm}$ ($3.94\text{ mil}$) | $0.12\text{ mm}$ ($4.72\text{ mil}$) | mm (mil) |
-| Minimum Track Spacing | $0.12\text{ mm}$ ($4.72\text{ mil}$) | $0.15\text{ mm}$ ($5.91\text{ mil}$) | mm (mil) |
+| Minimum Track Width | $0.08\text{ mm}$ ($3.15\text{ mil}$) U1 BGA escape / $0.12\text{ mm}$ ($4.72\text{ mil}$) nominal | $0.12\text{ mm}$ ($4.72\text{ mil}$) | mm (mil) |
+| Minimum Track Spacing | $0.085\text{ mm}$ ($3.35\text{ mil}$) U1 BGA escape / $0.13\text{ mm}$ ($5.12\text{ mil}$) nominal | $0.15\text{ mm}$ ($5.91\text{ mil}$) | mm (mil) |
 | Minimum Hole / Drill Size | $\varnothing 0.25\text{ mm}$ ($9.84\text{ mil}$) via / $\varnothing 0.16\text{ mm}$ ($6.30\text{ mil}$) microvia | $\varnothing 0.30\text{ mm}$ ($11.81\text{ mil}$) | mm (mil) |
 
 ---
@@ -115,7 +115,7 @@ style: |
 | :---: | :--- | :---: | :--- | :---: | :--- |
 | - | Top Silkscreen | Silk | White Liquid Photoimageable | - | Canonical ref des, pin 1 markers |
 | - | Top Solder Mask | Mask | Matte Black LPI | $0.020\text{ mm}$ | Minimum dam $0.10\text{ mm}$ ($4\text{ mil}$) |
-| **L1** | **F.Cu** | **Signal** | **Copper Foil (1 oz)** | **$0.035\text{ mm}$** | High-speed FlexSPI, USB, crystal, RF |
+| **L1** | **F.Cu** | **Signal** | **Finished Outer Copper** | **$0.028\text{--}0.032\text{ mm}$** | High-speed FlexSPI, USB, crystal, RF ($28\text{--}32\ \mu\text{m}$ finished outer Cu; $15\text{--}20\ \mu\text{m}$ hole wall Cu) |
 | - | Prepreg 1 | Dielectric | FR4 2116 ($\varepsilon_r = 4.2$) | $0.100\text{ mm}$ | High dielectric breakdown ($>32\text{ kV/mm}$) |
 | **L2** | **In1.Cu** | **Plane** | **Copper Foil (1 oz)** | **$0.035\text{ mm}$** | Solid Ground Plane (unbroken L1 reference) |
 | - | Core 1 | Dielectric | FR4 Core ($\varepsilon_r = 4.4$) | $0.450\text{ mm}$ | High-Tg structural core ($T_g \ge 170^\circ\text{C}$) |
@@ -125,7 +125,7 @@ style: |
 | - | Core 2 | Dielectric | FR4 Core ($\varepsilon_r = 4.4$) | $0.450\text{ mm}$ | High-Tg structural core ($T_g \ge 170^\circ\text{C}$) |
 | **L5** | **In4.Cu** | **Signal** | **Copper Foil (1 oz)** | **$0.035\text{ mm}$** | Low-speed I2C, SPI, GPIO, control lines |
 | - | Prepreg 2 | Dielectric | FR4 2116 ($\varepsilon_r = 4.2$) | $0.100\text{ mm}$ | Symmetrical bonding layer |
-| **L6** | **B.Cu** | **Signal** | **Copper Foil (1 oz)** | **$0.035\text{ mm}$** | Bottom routing & auxiliary GND flood |
+| **L6** | **B.Cu** | **Signal** | **Finished Outer Copper** | **$0.028\text{--}0.032\text{ mm}$** | Bottom routing & auxiliary GND flood ($28\text{--}32\ \mu\text{m}$ finished outer Cu; $15\text{--}20\ \mu\text{m}$ hole wall Cu) |
 | - | Bottom Solder Mask | Mask | Matte Black LPI | $0.020\text{ mm}$ | Mask-defined bottom test pads |
 
 * **Total Finished Rigid Thickness**: $1.580\text{ mm} \pm 0.10\text{ mm}$ ($1.6\text{ mm}$ nominal).
@@ -191,6 +191,8 @@ style: |
   * Tolerance: $\pm 10\%$ ($\pm 5\ \Omega$)
 * **Zero Differential Impedance Pairs**:
   * `U9` (`FT232RNQ`) operates at 12 Mbps USB 2.0 Full-Speed with `USB_DP` (`L1`) and `USB_DM` (`L6`) routed as $50\ \Omega$ single-ended microstrip traces
+* **U1 (`VFBGA-184`) Fine-Pitch BGA Escape Neckdown**:
+  * Inside the `U1` ($0.50\text{ mm}$ pitch, $\varnothing 0.250\text{ mm}$ SMD pads) fanout courtyard ($|X|, |Y| \le 4.75\text{ mm}$), escape traces neck down from $0.120\text{ mm}$ to $0.080\text{ mm}$ ($3.15\text{ mil}$) for $\ge 0.085\text{ mm}$ ($3.35\text{ mil}$) pad-to-trace clearance, widening back to $0.120\text{ mm}$ outside `U1`
 
 </div>
 <div>
@@ -419,7 +421,7 @@ style: |
 * **Number of Unique Parts (BOM Line Items)**: **35 unique line items**
 * **Number of SMD Parts**: **59 parts**
 * **Number of BGA / QFP / QFN Parts**: **4 complex parts**
-  * `U1`: NXP MCXN947 / RT1062 Crossover MCU (`VFBGA-184`, 0.8mm pitch)
+  * `U1`: NXP MCXN947 Crossover MCU (`VFBGA-184`, 0.50mm pitch, 0.25mm circular SMD pads)
   * `U2`: Azoteq IQS7222A Capacitive Controller (`QFN-20`, 0.5mm pitch)
   * `U4`: High-efficiency Audio Amplifier (`QFN-16-AMP`, 0.5mm pitch)
   * `U9`: FTDI FT232RNQ USB-UART Interface (`QFN-32`, 0.5mm pitch)

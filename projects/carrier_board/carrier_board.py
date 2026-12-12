@@ -238,13 +238,16 @@ def build_carrier_board_schematic_config() -> SchematicConfig:
     return cfg
 
 
+CARRIER_BGA_ESCAPE_MIN_TRACK_WIDTH_MM: float = 0.08
+
+
 def build_carrier_board_design_rules() -> PCBDesignRulesModel:
     """Return fabrication and spacing design rules for Carrier Board."""
     return PCBDesignRulesModel(
         min_clearance_mm=0.03,
         min_fine_pitch_clearance_mm=0.03,
         fine_pitch_pad_threshold_mm=0.35,
-        min_track_width_mm=0.1,
+        min_track_width_mm=CARRIER_BGA_ESCAPE_MIN_TRACK_WIDTH_MM,
         default_track_width_mm=0.12,
         min_copper_edge_clearance_mm=0.15,
         min_hole_to_hole_mm=0.03,
@@ -853,24 +856,24 @@ class CarrierBoardPCBListing:
                     "BOTTOM SHIELD / GROUND REF", layer="B.SilkS", font_size=1.0, thickness=0.15, mirror=True
                 )
 
-            # BUG-272, BUG-OPEN-003: Fabrication notes and controlled impedance specification table on Dwgs.User
+            # BUG-272, BUG-OPEN-003, BUG-AGILE-FLEA-161: Fabrication notes and controlled impedance table on Dwgs.User
             with Locations((0.0, 42.0)):
                 SilkscreenText(
-                    "FAB NOTES: 6-LAYER TG150 ENIG | SOLDERMASK: MATTE BLACK | SILK: WHITE",
+                    "FAB NOTES: 6-LAYER TG150 ENIG | OUTER CU: 28-32um, HOLE CU: 15-20um | SOLDERMASK: MATTE BLACK | SILK: WHITE",
                     layer="Dwgs.User",
                     font_size=0.7,
                     thickness=0.1,
                 )
             with Locations((0.0, 40.5)):
                 SilkscreenText(
-                    "IMPEDANCE: 50 OHM SE ONLY (L1 W=0.12mm REF L2 GND & L6 W=0.12mm REF L5 GND; NO DIFF PAIRS)",
+                    "IMPEDANCE: 50 OHM SE ONLY (L1 W=0.12mm REF L2 GND & L6 W=0.12mm REF L5 GND; 0.08mm U1 BGA ESCAPE; NO DIFF PAIRS)",
                     layer="Dwgs.User",
                     font_size=0.55,
                     thickness=0.08,
                 )
             with Locations((0.0, -43.5)):
                 SilkscreenText(
-                    "VIA PROCESS: RESIN FILL & CAP (VIPPO / IPC-4761 TYPE VII) FOR BGA & SMD PADS",
+                    "VIA PROCESS: RESIN FILL & CAP (VIPPO / IPC-4761 TYPE VII) FOR BGA (0.25mm PADS) & SMD PADS",
                     layer="Dwgs.User",
                     font_size=0.55,
                     thickness=0.08,
