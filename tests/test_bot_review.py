@@ -649,3 +649,69 @@ def test_parse_llm_findings_json_salvages_max_tokens_truncated_output() -> None:
     assert salvaged[0].start_line == 4
     assert salvaged[0].end_line == 7
     assert "<script>" in salvaged[0].violating_code
+
+
+def test_generated_files_and_prose_template_routing_skip_redundant_batches(tmp_path: Path) -> None:
+    """Verify generated codegen files make 0 LLM calls, prose/text templates scope rules, and rule catalogs fit in 1 batch."""
+    repo_root = Path(__file__).resolve().parent.parent
+    doc_idx = DocumentationIndex(repo_root)
+
+    # 1. Markdown/text docs containing domain words like 'pcb' route strictly to AGENTS.PERSONAL_PRIVACY
+    deck_rules = [
+        r.rule_id for r in doc_idx.route_rules_for_file("projects/carrier_board/docs/supplier_pcb_review_deck.md")
+    ]
+    assert deck_rules == ["AGENTS.PERSONAL_PRIVACY"]
+
+    # 2. Non-HTML .txt.j2 / .md.j2 summary templates route only privacy + Jinja2 template rules, while .html.j2 keeps JS_STYLE
+    txt_j2_rules = {r.rule_id for r in doc_idx.route_rules_for_file("provider/templates/pcb_project_summary.txt.j2")}
+    assert txt_j2_rules == {"AGENTS.PERSONAL_PRIVACY", "VCS_REVIEW.JINJA2_TEMPLATES"}
+    html_j2_rules = {r.rule_id for r in doc_idx.route_rules_for_file("provider/templates/code_review.html.j2")}
+    assert "JS_STYLE.CANONICAL_LAYOUT" in html_j2_rules
+    assert "VCS_REVIEW.JINJA2_TEMPLATES" in html_j2_rules
+
+    # 3. Full routed rule set for PCB/Python source files fits in a single KV-cached rule batch
+    pcb_py_rules = doc_idx.route_rules_for_file("projects/carrier_board/carrier_board.py")
+    assert len(pcb_py_rules) >= 14
+    assert len(_partition_rule_batches(pcb_py_rules)) == 1
+
+    # 4. Auto-generated files ('Generated automatically via' or '@generated' header) skip LLM evaluation (0 calls)
+    repo_dir = tmp_path / "repo"
+    repo_dir.mkdir(parents=True, exist_ok=True)
+    _init_temp_git_repo(repo_dir)
+    backend = _DeterministicRuleBackend()
+    # bot-review: ignore[AGENTS.GEOMETRY_PROVIDERS] -- BotDiffReviewer is a review engine, not a CAD geometry provider
+    reviewer = BotDiffReviewer(
+        repo_root=repo_dir,
+        backend=backend,
+        cache=BotReviewCache(tmp_path / "cache.sqlite"),
+        review_store=SQLiteReviewStore(tmp_path / "review.sqlite"),
+        feedback_dir=tmp_path / "feedback",
+        use_cache=False,
+    )
+    gen_lines = [
+        '"""Pre-routed copper traces for Carrier Board.',
+        "",
+        "Generated automatically via templatized routing code generator.",
+        '"""',
+        "def broken():",
+        "    try:",
+        "        return 1 / 0",
+        "    except Exception:",
+        "        pass",
+    ]
+    gen_chunk = DiffChunkModel(
+        file_path="projects/carrier_board/carrier_board_routing.py",
+        diff_text="@@ -0,0 +1,9 @@\n" + "\n".join(f"+{ln}" for ln in gen_lines),
+        numbered_context="\n".join(f"L{i}: {ln}" for i, ln in enumerate(gen_lines, start=1)),
+        added_lines=list(range(1, 10)),
+        start_line=1,
+        end_line=9,
+    )
+    res = reviewer.evaluate_chunks(
+        revision="working",
+        file_lines_map={"projects/carrier_board/carrier_board_routing.py": gen_lines},
+        chunks=[gen_chunk],
+    )
+    assert res.llm_calls == 0
+    assert backend.calls == 0
+    assert res.suppressed_count == 1
