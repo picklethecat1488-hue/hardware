@@ -163,10 +163,11 @@ def test_carrier_board_persisted_routing_module() -> None:
     vias = get_carrier_board_vias()
     r_traces, r_vias = get_carrier_board_routing()
 
-    assert len(traces) == 1577
+    assert len(traces) == 1630
     assert len(vias) == 438
-    assert len(r_traces) == 1577
+    assert len(r_traces) == 1630
     assert len(r_vias) == 438
+    assert {round(t.width_mm, 2) for t in traces} == {0.08, 0.12, 0.15}
 
     # Verify key carrier board power and high-speed nets are present
     nets = {t.net for t in traces}

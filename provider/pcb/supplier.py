@@ -109,6 +109,7 @@ def generate_pcb_project_summary(
             coverlay = "Matte Black Polyimide Coverlay (Both Sides)"
         silkscreen = "White"
         surface_finish = job_finish or 'ENIG (Electroless Nickel Immersion Gold, Au: 1-2 u", Ni: 100-200 u")'
+        copper_spec = "35 um (1.0 oz) Rolled Annealed (RA) Copper (Both Sides)"
         min_track = "0.15 mm / 0.15 mm (6.0 mil / 6.0 mil)"
         min_drill = (
             "None (SMT only, 0 drill holes / 0 vias). Valid drill file included. "
@@ -132,7 +133,8 @@ def generate_pcb_project_summary(
         coverlay = "Matte Black LPI Solder Mask (Both Sides)"
         silkscreen = "High-contrast White (Both Sides)"
         surface_finish = job_finish or 'ENIG (Electroless Nickel Immersion Gold, Au: 1-2 u", Ni: 100-200 u")'
-        min_track = "0.10 mm / 0.10 mm (4.0 mil / 4.0 mil)"
+        copper_spec = "Finished Outer Cu: 28-32 um; Plated Hole Wall Cu: 15-20 um; Inner Cu: 35 um (1.0 oz)"
+        min_track = "0.08 mm / 0.085 mm at U1 BGA escape (3.15 mil / 3.35 mil); 0.12 mm / 0.13 mm nominal"
         min_drill = "0.25 mm (9.84 mil) via drill / 0.16 mm (6.30 mil) microvia"
         via_process = "Non-conductive epoxy resin filled & capped / plated-over (VIPPO / IPC-4761 Type VII) on all vias in BGA area and SMD pads"
         panel_spec = "Single piece or supplier panelized per order specifications"
@@ -206,11 +208,13 @@ def generate_pcb_project_summary(
             "J4 is male mating tab for J2 (no component to populate)."
         )
     else:
-        chips_note = "U1 0.4mm BGA, U2 QFN" if bga_qfn_chips else "SMT chips"
+        chips_note = "U1 0.5mm BGA (0.25mm pads), U2 QFN" if bga_qfn_chips else "SMT chips"
         remarks = (
-            f"{layer_count}-Layer Rigid FR4 (TG150), {int(w)}x{int(l)}mm, {t:.1f}mm, ENIG, Matte Black mask, White silk. "
-            "Min 4/4 mil, min drill 0.25mm. Double-sided SMT: "
-            f"{chips_note}. IMPEDANCE: 50Ω SE only (L1 w=0.12mm ref L2 GND & L6 w=0.12mm ref L5 GND; no diff pairs). "
+            f"{layer_count}-Layer Rigid FR4 (TG150), {int(w)}x{int(l)}mm, {t:.1f}mm, ENIG, "
+            "Outer Cu 28-32 um, Hole Cu 15-20 um, Matte Black mask, White silk. "
+            "Min 0.08 mm (3.15 mil) U1 BGA escape, min drill 0.16mm. Double-sided SMT: "
+            f"{chips_note}. IMPEDANCE: 50Ω SE only (L1 w=0.12mm ref L2 GND & L6 w=0.12mm ref L5 GND; "
+            "0.08mm BGA escape neckdown; no diff pairs). "
             "VIAS: Fill all vias in BGA/SMD pads with resin and cap (VIPPO/IPC-4761 Type VII). "
             "SAC305 lead-free RoHS, 100% 3D AOI & AXI."
         )
@@ -225,6 +229,7 @@ def generate_pcb_project_summary(
         "dim_str": dim_str,
         "cr": cr,
         "surface_finish": surface_finish,
+        "copper_spec": copper_spec,
         "coverlay": coverlay,
         "silkscreen": silkscreen,
         "stiffener": stiffener,
@@ -292,6 +297,7 @@ Project:               {provider_name}
 Subassembly / Board:   {name}
 Layer Count:           {layer_count} Layers
 Base Material:         TG150 FR-4
+Outer / Hole Copper:   Finished Outer Cu 28-32 um; Plated Hole Wall Cu 15-20 um (Inner Cu 35 um / 1.0 oz)
 Stackup Reference:     Symmetric L1 (ref L2 GND) & L6 (ref L5 GND) Microstrip (H=0.100 mm, Er=4.2)
 Solder Mask:           Matte Black LPI Solder Mask (Both Sides)
 Surface Finish:        ENIG (Electroless Nickel Immersion Gold)
@@ -300,28 +306,32 @@ Test Requirement:      100% TDR coupon test report per manufacturing lot (Tolera
 CONTROLLED IMPEDANCE TARGETS (SINGLE-ENDED ONLY — NO DIFFERENTIAL PAIRS):
 --------------------------------------------------------------------------------
 Note: NO differential impedance-controlled pairs exist on Top or Bottom layers.
-All 0.120 mm outer-layer signal traces use 50.0 Ohms +/- 10% single-ended microstrip
-(minimum trace-to-trace grid clearance is 0.130 mm; U9 FT232RNQ is 12 Mbps USB Full-Speed).
+All 0.120 mm outer-layer signal traces outside the U1 BGA fanout courtyard use
+50.0 Ohms +/- 10% single-ended microstrip (minimum trace-to-trace grid clearance is 0.130 mm;
+U9 FT232RNQ is 12 Mbps USB Full-Speed). Inside the U1 (MCXN947VDFT VFBGA-184, 0.50 mm pitch,
+0.250 mm BGA SMD pads) fanout courtyard, escape traces neck down to 0.080 mm (3.15 mil)
+yielding >= 0.085 mm (3.35 mil) pad-to-trace clearance, then widen back to 0.120 mm outside U1.
 
 1. Top Single-Ended Microstrip (FlexSPI / I3C / USB FS / High-Speed Signals):
-   - Layer / Position:      Layer 1 (F.Cu - Top Layer)
+   - Layer / Position:      Layer 1 (F.Cu - Top Layer, Finished Cu 28-32 um)
    - Reference Plane:       Layer 2 (In1.Cu - Continuous GND Plane)
    - Target Impedance:      50.0 Ohms +/- 10% (45.0 - 55.0 Ohms)
-   - Nominal Trace Width:   0.120 mm (4.72 mil)
+   - Nominal Trace Width:   0.120 mm (4.72 mil) outside U1; 0.080 mm (3.15 mil) U1 BGA escape neckdown
    - Dielectric Distance:   0.100 mm (Prepreg 2116, Er = 4.2)
 
 2. Bottom Single-Ended Microstrip (FlexSPI / I3C / USB FS / High-Speed Signals):
-   - Layer / Position:      Layer 6 (B.Cu - Bottom Layer)
+   - Layer / Position:      Layer 6 (B.Cu - Bottom Layer, Finished Cu 28-32 um)
    - Reference Plane:       Layer 5 (In4.Cu - Continuous GND Plane)
    - Target Impedance:      50.0 Ohms +/- 10% (45.0 - 55.0 Ohms)
-   - Nominal Trace Width:   0.120 mm (4.72 mil)
+   - Nominal Trace Width:   0.120 mm (4.72 mil) outside U1; 0.080 mm (3.15 mil) U1 BGA escape neckdown
    - Dielectric Distance:   0.100 mm (Prepreg 2116, Er = 4.2)
 
 VIA PROCESS & HOLE PLUGGING SPECIFICATION:
 --------------------------------------------------------------------------------
 - Via Process:          Non-conductive epoxy resin filled and capped (plated over)
+- Plated Hole Copper:   15-20 um hole wall copper thickness
 - Applicable Standard:  IPC-4761 Type VII (VIPPO - Via In Pad Plated Over)
-- Scope / Area:         100% of vias within MCU U1 (0.4mm pitch BGA) courtyard area
+- Scope / Area:         100% of vias within MCU U1 (0.50 mm pitch VFBGA-184, 0.250 mm pads) courtyard area
                         and all vias located on or directly adjacent to SMD component pads.
 - Surface Planarity:    Resin fill cured, planarized/sanded flush with copper surface,
                         and over-plated with copper (< 15 um dimple depth).
