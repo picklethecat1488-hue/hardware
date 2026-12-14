@@ -9,7 +9,7 @@ import shutil
 import subprocess
 import sys
 import threading
-from typing import Any, Dict, Optional, Tuple
+from typing import Any, Dict, Optional, Sequence, Tuple
 import urllib.request
 
 import pytest
@@ -51,9 +51,9 @@ class TestSmoke:
     def run_command(self, args: list[str], extra_env: Optional[dict[str, str]] = None):
         """Run a command using the current python interpreter."""
         env = os.environ.copy()
-        # Force CPU execution for JAX in smoke tests to bypass MPS compilation/deadlock lag on macOS
+        # Force CPU execution for JAX in headless smoke tests on CPU CI and macOS MPS
+        env.setdefault("JAX_PLATFORMS", "cpu")
         if sys.platform == "darwin":
-            env["JAX_PLATFORMS"] = "cpu"
             env["XLA_FLAGS"] = "--xla_cpu_multi_thread_eigen=false"
         if extra_env:
             env.update(extra_env)
@@ -70,21 +70,17 @@ class TestSmoke:
         return result
 
     def test_build_commands(self) -> None:
-        """Verify build.py commands execute correctly with various options and wildcards."""
-        # 1. Verify building all parts and diagrams by default
-        self.run_command(["tools/build.py"])
+        """Verify fast build.py CLI options, project wildcards, action suffixes, and env overrides."""
+        # 1. Verify project wildcard building
+        self.run_command(["tools/build.py", "exhaust_manifolds/*"])
         assert (self.build_dir / "svg/exhaust_manifolds/exhaust_manifolds_diagram.svg").exists()
         assert (self.build_dir / "stl/exhaust_manifolds/driver_left.stl").exists()
 
-        # 2. Verify wildcard building
-        self.run_command(["tools/build.py", "cat_fountain/*"])
-        assert (self.build_dir / "stl/cat_fountain/bowl.stl").exists()
-
-        # 3. Verify building a specific subassembly and mode via string format
+        # 2. Verify building a specific subassembly and mode via string format
         self.run_command(["tools/build.py", "valve_actuator_limiter/limiter:part/default"])
         assert (self.build_dir / "stl/valve_actuator_limiter/limiter.stl").exists()
 
-        # 4. Verify diagram-only building using the :diagram action suffix
+        # 3. Verify diagram-only building using the :diagram action suffix
         limiter_stl = self.build_dir / "stl/valve_actuator_limiter/limiter.stl"
         if limiter_stl.exists():
             limiter_stl.unlink()
@@ -92,17 +88,31 @@ class TestSmoke:
         assert (self.build_dir / "svg/valve_actuator_limiter/valve_actuator_limiter_diagram.svg").exists()
         assert not limiter_stl.exists()
 
-        # 5. Verify diagram options integration via environment variables
+        # 4. Verify diagram options integration via environment variables
         extra_env = {"VALVE_ACTUATOR_LIMITER__DIAGRAM_OPTIONS__SHOW_HIDDEN": "True"}
         self.run_command(["tools/build.py", "valve_actuator_limiter/*:diagram"], extra_env=extra_env)
         assert (self.build_dir / "svg/valve_actuator_limiter/valve_actuator_limiter_diagram.svg").exists()
 
     def test_config_commands(self) -> None:
-        """Verify config.py commands run without error."""
+        """Verify fast config.py CLI commands across wildcards, explicit targets, modes, and PCB route metadata."""
         env_file = self.build_dir / ".test.env"
-        self.run_command(["tools/config.py", "-e", str(env_file)])
+        self.run_command(["tools/config.py", "exhaust_manifolds/*:config/text", "-e", str(env_file)])
         self.run_command(["tools/config.py", "exhaust_manifolds/driver", "-e", str(env_file)])
         self.run_command(["tools/config.py", "exhaust_manifolds/driver:config/text", "-e", str(env_file)])
+        self.run_command(["tools/config.py", "carrier_board/route", "-e", str(env_file)])
+
+    @pytest.mark.slow
+    def test_full_repository_build_and_simulation_tune(self) -> None:
+        """Verify full-repository build.py and unscoped config.py (including cat_fountain JAX SPH Monte Carlo tuning)."""
+        env_file = self.build_dir / ".slow_test.env"
+        self.run_command(["tools/build.py"])
+        assert (self.build_dir / "svg/exhaust_manifolds/exhaust_manifolds_diagram.svg").exists()
+        assert (self.build_dir / "stl/cat_fountain/bowl.stl").exists()
+
+        self.run_command(["tools/build.py", "cat_fountain/*"])
+        assert (self.build_dir / "stl/cat_fountain/bowl.stl").exists()
+
+        self.run_command(["tools/config.py", "-e", str(env_file)])
 
     def test_scope_commands(self) -> None:
         """Verify scope.py workstation CLI commands execute correctly."""
@@ -258,5 +268,19 @@ class TestSmoke:
         assert res.returncode == 0, f"Node unit tests failed:\nSTDOUT:\n{res.stdout}\nSTDERR:\n{res.stderr}"
 
 
+def build_smoke_pytest_args(argv: Sequence[str]) -> list[str]:
+    """Construct pytest CLI arguments for `tools/smoke.py` (`--fast` excludes `@pytest.mark.slow`)."""
+    cli_args = list(argv)
+    fast_only = False
+    if "--fast" in cli_args:
+        cli_args.remove("--fast")
+        fast_only = True
+    pytest_args = [__file__, "-s", "-v", "-n", "0"]
+    if fast_only:
+        pytest_args.extend(["-m", "not slow"])
+    pytest_args.extend(cli_args)
+    return pytest_args
+
+
 if __name__ == "__main__":
-    sys.exit(pytest.main([__file__, "-s", "-v", "-n", "0"]))
+    sys.exit(pytest.main(build_smoke_pytest_args(sys.argv[1:])))

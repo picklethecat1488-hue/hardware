@@ -252,6 +252,104 @@ def test_regression_bug_flying_grasshopper_413_ci_dependencies() -> None:
     assert not by_name["ocp-vscode"][0].specifier.contains(Version("2.7.1")), (
         "ocp-vscode==2.7.1 omits ocp-viewer-core and breaks ScopeGeometryPipeline in CI"
     )
-    assert "ocp-viewer-core" in by_name, "environment.yml must explicitly include ocp-viewer-core"
+    assert "ocp-viewer-core" in by_name, "environment.yml must explicitly include orjson/ocp-viewer-core"
     assert "orjson" in by_name, "environment.yml must include orjson for Scope pipeline/server"
     assert CoreViewer is not None, "ocp_viewer_core.show.Viewer must be importable in active test environment"
+
+
+def test_regression_bug_swift_blowfly_201_ci_gate_fast_smoke_excludes_slow_sph_tuning(tmp_path: Path) -> None:
+    """Verify BUG-SWIFT-BLOWFLY-201: ci-gate.yml uses 'tools/smoke.py --fast' and fast smoke skips SPH tuning."""
+    import unittest.mock
+    import smoke as smoke_mod
+    from smoke import TestSmoke
+
+    # 1. Verify ci-gate.yml runs 'python tools/smoke.py --fast' while nightly.yml keeps full 'python tools/smoke.py'
+    ci_gate_data = yaml.safe_load(
+        (WORKSPACE_ROOT / ".github" / "workflows" / "ci-gate.yml").read_text(encoding="utf-8")
+    )
+    ci_steps = ci_gate_data.get("jobs", {}).get("validate", {}).get("steps", [])
+    ci_smoke_step = next((s for s in ci_steps if "tools/smoke.py" in s.get("run", "")), None)
+    assert ci_smoke_step is not None, "ci-gate.yml must run tools/smoke.py"
+    assert "--fast" in ci_smoke_step.get("run", ""), "ci-gate.yml must pass --fast to tools/smoke.py"
+
+    nightly_data = yaml.safe_load(
+        (WORKSPACE_ROOT / ".github" / "workflows" / "nightly.yml").read_text(encoding="utf-8")
+    )
+    nightly_steps = nightly_data.get("jobs", {}).get("test", {}).get("steps", [])
+    nightly_smoke_step = next((s for s in nightly_steps if "tools/smoke.py" in s.get("run", "")), None)
+    assert nightly_smoke_step is not None
+    assert "--fast" not in nightly_smoke_step.get("run", ""), (
+        "nightly.yml must run full tools/smoke.py including slow tests"
+    )
+
+    # 2. Verify build_smoke_pytest_args translates --fast into -m 'not slow'
+    assert hasattr(smoke_mod, "build_smoke_pytest_args"), "smoke.py must expose build_smoke_pytest_args(argv)"
+    fast_args = smoke_mod.build_smoke_pytest_args(["--fast"])
+    assert "-m" in fast_args and "not slow" in fast_args
+    full_args = smoke_mod.build_smoke_pytest_args([])
+    assert "not slow" not in full_args
+
+    # 3. Behaviorally execute fast test_build_commands and test_config_commands with mocked subprocess.run
+    #    and verify neither triggers unscoped full-repo 'tools/build.py' or unscoped 'tools/config.py' (cat_fountain SPH tune)
+    dispatched_cmds: list[list[str]] = []
+
+    def fake_run(cmd: list[str], **kwargs):
+        dispatched_cmds.append(list(cmd))
+        # Touch expected fast build artifacts so existence assertions in test_build_commands succeed
+        for expected_rel in (
+            "svg/exhaust_manifolds/exhaust_manifolds_diagram.svg",
+            "stl/exhaust_manifolds/driver_left.stl",
+            "stl/valve_actuator_limiter/limiter.stl",
+            "svg/valve_actuator_limiter/valve_actuator_limiter_diagram.svg",
+        ):
+            if ":diagram" in " ".join(cmd) and expected_rel.endswith("limiter.stl"):
+                continue
+            out_file = (tmp_path / "integration_build") / expected_rel
+            out_file.parent.mkdir(parents=True, exist_ok=True)
+            out_file.write_text("ok", encoding="utf-8")
+
+        class _OkResult:
+            returncode = 0
+            stdout = ""
+            stderr = ""
+
+        return _OkResult()
+
+    inst = TestSmoke()
+    inst.build_dir = tmp_path / "integration_build"
+    inst.build_dir.mkdir(parents=True, exist_ok=True)
+
+    with unittest.mock.patch("subprocess.run", side_effect=fake_run):
+        inst.test_build_commands()
+        inst.test_config_commands()
+
+    for cmd in dispatched_cmds:
+        # Strip python executable
+        cli_tail = cmd[1:]
+        if cli_tail and cli_tail[0] == "tools/config.py":
+            positional_targets = [
+                arg
+                for idx, arg in enumerate(cli_tail[1:], start=1)
+                if not arg.startswith("-") and cli_tail[idx - 1] not in ("-e", "--env")
+            ]
+            assert len(positional_targets) >= 1, (
+                f"Fast test_config_commands must scope tools/config.py to explicit targets (never unscoped SPH tune): {cli_tail}"
+            )
+            assert all("cat_fountain" not in t for t in positional_targets), (
+                f"Fast test_config_commands must not invoke slow cat_fountain SPH simulation tune: {cli_tail}"
+            )
+        if cli_tail and cli_tail[0] == "tools/build.py":
+            positional_targets = [
+                arg
+                for idx, arg in enumerate(cli_tail[1:], start=1)
+                if not arg.startswith("-") and cli_tail[idx - 1] != "-out"
+            ]
+            assert len(positional_targets) >= 1, (
+                f"Fast test_build_commands must scope tools/build.py to explicit targets: {cli_tail}"
+            )
+
+    # 4. Verify slow full-repository build & SPH config tune method carries @pytest.mark.slow
+    slow_method = getattr(TestSmoke, "test_full_repository_build_and_simulation_tune", None)
+    assert slow_method is not None, "TestSmoke must retain slow full-repo build & config tune test for nightly/release"
+    marks = [m.name for m in getattr(slow_method, "pytestmark", [])]
+    assert "slow" in marks, "test_full_repository_build_and_simulation_tune must be decorated with @pytest.mark.slow"
