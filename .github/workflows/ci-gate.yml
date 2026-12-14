@@ -124,7 +124,7 @@ jobs:
           PYTHONPATH: .:tools
         run: |
           set -o pipefail
-          python tools/smoke.py
+          python tools/smoke.py --fast
 
       - name: Stop Build Daemon
         if: always()
