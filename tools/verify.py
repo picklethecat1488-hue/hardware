@@ -225,7 +225,10 @@ def main(argv: Optional[Sequence[str]] = None) -> int:
 
     if run_smoke:
         print(f"🔥 [{step}/{total_steps}] Running integration smoke test suite...")
-        run_step([python_exe, "tools/smoke.py"], cwd=repo_root, env=env)
+        smoke_cmd = [python_exe, "tools/smoke.py"]
+        if not run_slow:
+            smoke_cmd.append("--fast")
+        run_step(smoke_cmd, cwd=repo_root, env=env)
 
     elapsed = int(time.monotonic() - start_time)
     print(f"✅ Pre-commit verification PASSED in {elapsed}s")
