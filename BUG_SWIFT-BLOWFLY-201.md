@@ -1,11 +1,12 @@
-# 🔴 `[BUG-SWIFT-BLOWFLY-201]` CI Gate timeout in Run Smoke Tests: tools/smoke.py runs 25-min cat_fountain JAX SPH Monte Carlo tuning on every PR
+# 🟢 `[BUG-SWIFT-BLOWFLY-201]` CI Gate timeout in Run Smoke Tests: tools/smoke.py runs 25-min cat_fountain JAX SPH Monte Carlo tuning on every PR
 
 - **UUID**: `809bb685-0682-4a56-b761-d25210c014b3`
 - **ID**: `BUG-SWIFT-BLOWFLY-201`
-- **Status**: `OPEN`
+- **Status**: `RESOLVED`
 - **Severity**: `HIGH`
 - **Category**: `INFRASTRUCTURE`
 - **Component**: `tools/smoke.py`
+- **Resolved**: `2026-12-14 12:08:54 UTC`
 
 #### Description
 
@@ -19,3 +20,7 @@ On PR #861 (run 48877442244) and PR #863 (run 48904420645), SHUB passed (10s war
 
 - [ ] <!-- task:eef8a34c --> Execute fast integration smoke suite excluding slow JAX SPH simulation tuning | `PYTHONPATH=.:tools python tools/smoke.py --fast`
 - [ ] <!-- task:6a7fa687 --> Inspect CI Gate smoke step in .github/workflows/ci-gate.yml | `tail -n 22 .github/workflows/ci-gate.yml`
+
+#### Resolution Notes
+
+Separated full-repository build.py and unscoped config.py (cat_fountain/simulation:config/tune PyBullet + JAX SPH Monte Carlo fluid optimization) under @pytest.mark.slow in tools/smoke.py (retained for nightly.yml and release.yml), added build_smoke_pytest_args('--fast'), updated .github/workflows/ci-gate.yml and tools/verify.py --smoke to run 'python tools/smoke.py --fast' (< 5 min vs 35+ min), and added behavioral unit tests in tests/test_ci_workflows.py.
