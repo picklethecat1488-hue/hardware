@@ -1011,3 +1011,125 @@ def test_regression_bug_stridulating_mantis_544_eq2_single_ended_top_and_bottom_
     assert "NO differential" in packaged_imp
     assert "90.0 Ohms" not in packaged_imp
     assert len(packaged_dwgs) > 100
+
+
+def test_regression_bug_agile_flea_161_eq3_bga_escape_neckdown_and_outer_copper() -> None:
+    """Verify BUG-AGILE-FLEA-161: PCBWay EQ-3 replies, 0.25mm VFBGA-184 pads, 0.08mm BGA escape, and 28-32um Cu."""
+    import csv
+    import zipfile
+    import openpyxl
+    import xlrd
+    from provider.pcb.drc import PCBDesignRulesChecker, _dist_point_to_segment, _get_pin_absolute_pos
+
+    # 1. Verify EQ-3 replied CSV, .xls, and .xlsx spreadsheets
+    att_dir = Path("feedback/attachments/BUG-AGILE-FLEA-161")
+    csv_path = att_dir / "W908185ASE67-EQ-3.1210.csv"
+    xls_path = att_dir / "W908185ASE67-EQ-3.1210_replied.xls"
+    xlsx_path = att_dir / "W908185ASE67-EQ-3.1210_replied.xlsx"
+    fig1_path = att_dir / "extracted_figs" / "fig1_bga_escape_spacing.png"
+    assert csv_path.is_file(), "EQ-3 CSV reply must exist"
+    assert xls_path.is_file(), "EQ-3 .xls reply must exist"
+    assert xlsx_path.is_file(), "EQ-3 .xlsx reply must exist"
+    assert fig1_path.is_file(), "EQ-3 extracted Fig1 screenshot must exist"
+
+    with open(csv_path, "r", encoding="utf-8") as handle:
+        csv_rows = [row for row in csv.reader(handle) if row and row[0].isdigit()]
+    assert len(csv_rows) == 2
+    assert csv_rows[0][6].startswith("A:")
+    assert "0.08 mm" in csv_rows[0][6] and "0.25 mm" in csv_rows[0][6]
+    assert csv_rows[1][6].startswith("A:")
+    assert "28–32 um" in csv_rows[1][6] and "15–20 um" in csv_rows[1][6]
+
+    wb_xls = xlrd.open_workbook(str(xls_path))
+    assert wb_xls.sheet_names() == ["E   Q", "Fig1", "Fig2"]
+    sh_xls = wb_xls.sheet_by_name("E   Q")
+    for row_idx in (1, 2):
+        assert str(sh_xls.cell_value(row_idx, 6)).strip() == csv_rows[row_idx - 1][6]
+
+    wb_xlsx = openpyxl.load_workbook(str(xlsx_path))
+    assert wb_xlsx.sheetnames == ["E   Q", "Fig1", "Fig2"]
+    sh_xlsx = wb_xlsx["E   Q"]
+    for row_idx in (2, 3):
+        assert str(sh_xlsx.cell(row_idx, 7).value).strip() == csv_rows[row_idx - 2][6]
+
+    # 2. Verify U1 (VFBGA-184) BGA pad diameter is 0.25 mm and minTrackWidth allows 0.08 mm escape neckdown
+    provider = CarrierBoardProvider()
+    wiring = provider.wiring
+    pcb_cfg = provider.pcb_config
+    assert pytest.approx(pcb_cfg.design_rules.min_track_width_mm, abs=1e-4) == 0.08
+
+    u1 = next(fp for fp in wiring.footprints if fp.name == "U1")
+    assert len(u1.pins) == 184
+    for pin in u1.pins:
+        assert pin.pad_size_mm is not None
+        assert pytest.approx(pin.pad_size_mm[0], abs=1e-4) == 0.25
+        assert pytest.approx(pin.pad_size_mm[1], abs=1e-4) == 0.25
+
+    # 3. Verify U1 BGA escape traces use 0.08 mm inside fanout courtyard and 0.12 mm outside, with >= 0.085 mm pad clearance
+    pin_to_net = {pin_name: net.name for net in wiring.nets for comp_name, pin_name in net.pins if comp_name == "U1"}
+    u1_balls = [(p.name, _get_pin_absolute_pos(u1, p), pin_to_net.get(p.name, "")) for p in u1.pins]
+
+    escape_segments = [
+        seg
+        for seg in pcb_cfg.traces
+        if abs(seg.start_mm[0]) <= 4.75
+        and abs(seg.start_mm[1]) <= 4.75
+        and abs(seg.end_mm[0]) <= 4.75
+        and abs(seg.end_mm[1]) <= 4.75
+    ]
+    assert len(escape_segments) > 100
+    assert all(pytest.approx(seg.width_mm, abs=1e-4) == 0.08 for seg in escape_segments), (
+        "All U1 BGA fanout courtyard trace segments inside [-4.75, 4.75] mm must neck down to 0.08 mm"
+    )
+
+    outer_signal_segments = [
+        seg
+        for seg in pcb_cfg.traces
+        if (abs(seg.start_mm[0]) > 4.75 + 1e-4 or abs(seg.start_mm[1]) > 4.75 + 1e-4)
+        and (abs(seg.end_mm[0]) > 4.75 + 1e-4 or abs(seg.end_mm[1]) > 4.75 + 1e-4)
+        and seg.width_mm < 0.14
+    ]
+    assert len(outer_signal_segments) > 500
+    assert all(pytest.approx(seg.width_mm, abs=1e-4) == 0.12 for seg in outer_signal_segments), (
+        "All 50-ohm SE signal segments outside the [-4.75, 4.75] mm U1 BGA fanout courtyard must remain 0.12 mm"
+    )
+
+    min_pad_trace_clr = float("inf")
+    for seg in pcb_cfg.traces:
+        if seg.layer != "F.Cu":
+            continue
+        for _ball_name, ball_pos, ball_net in u1_balls:
+            if ball_net and ball_net == seg.net:
+                continue
+            dist = _dist_point_to_segment(ball_pos, seg.start_mm, seg.end_mm)
+            clr = dist - 0.125 - seg.width_mm / 2.0
+            if clr < min_pad_trace_clr:
+                min_pad_trace_clr = clr
+    assert min_pad_trace_clr >= 0.085 - 1e-4, (
+        f"Minimum U1 BGA pad-to-trace clearance must be >= 0.085 mm, got {min_pad_trace_clr:.4f} mm"
+    )
+
+    # 4. Verify full DRC passes with 0 errors and 0 warnings
+    drc = PCBDesignRulesChecker(pcb_cfg)
+    report = drc.check_all(wiring=wiring)
+    assert report.passed, f"PCB DRC failed:\n{report.summary()}"
+    assert report.error_count == 0
+    assert report.warning_count == 0
+
+    # 5. Verify Dwgs.User, project_summary.txt, and impedance_control_info.txt document EQ-3 specs
+    dwgs_texts = [t.text for t in provider.silkscreen if t.layer == "Dwgs.User"]
+    assert any("28-32um" in t and "15-20um" in t for t in dwgs_texts), (
+        f"Dwgs.User must specify 28-32um outer Cu and 15-20um hole Cu, got: {dwgs_texts}"
+    )
+    assert any("0.08mm" in t for t in dwgs_texts), (
+        f"Dwgs.User must specify 0.08mm U1 BGA escape neckdown, got: {dwgs_texts}"
+    )
+
+    carrier_dir = Path("build/board/carrier_board/carrier_board")
+    with zipfile.ZipFile(carrier_dir / "gerbers.zip", "r") as zf:
+        packaged_summary = zf.read("project_summary.txt").decode("utf-8")
+        packaged_imp = zf.read("impedance_control_info.txt").decode("utf-8")
+    assert "28-32 um" in packaged_summary and "15-20 um" in packaged_summary
+    assert "0.08 mm" in packaged_summary
+    assert "28-32 um" in packaged_imp and "15-20 um" in packaged_imp
+    assert "0.080 mm" in packaged_imp and "0.250 mm" in packaged_imp
