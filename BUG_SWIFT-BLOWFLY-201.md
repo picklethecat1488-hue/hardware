@@ -10,3 +10,7 @@
 #### Description
 
 On PR #861 (run 48877442244) and PR #863 (run 48904420645), SHUB passed (10s warm / 17m cold), but Step 17 (Run Smoke Tests: python tools/smoke.py) ran for 24-35+ minutes and hit the 60-minute job timeout during test_config_commands: invoking 'tools/config.py' without target arguments runs cat_fountain/simulation:config/tune (full PyBullet + JAX SPH Monte Carlo fluid dynamics optimization sweep on CPU) after rebuilding all repository CAD/PCB targets twice in test_build_commands. Per AGENTS.TEST_ISOLATION, PyBullet/JAX SPH simulation sweeps and full-repo rebuilds belong under @pytest.mark.slow (run in nightly.yml and release.yml), while ci-gate.yml should run fast CLI/workstation smoke checks ('python tools/smoke.py --fast').
+
+#### Review Tasks & Functional Checklist
+
+- [ ] <!-- task:eef8a34c --> Execute fast integration smoke suite excluding slow JAX SPH simulation tuning | `PYTHONPATH=.:tools python tools/smoke.py --fast`
