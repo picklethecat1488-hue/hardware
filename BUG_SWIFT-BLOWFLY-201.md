@@ -14,3 +14,4 @@ On PR #861 (run 48877442244) and PR #863 (run 48904420645), SHUB passed (10s war
 #### Review Tasks & Functional Checklist
 
 - [ ] <!-- task:eef8a34c --> Execute fast integration smoke suite excluding slow JAX SPH simulation tuning | `PYTHONPATH=.:tools python tools/smoke.py --fast`
+- [ ] <!-- task:6a7fa687 --> Inspect CI Gate smoke step in .github/workflows/ci-gate.yml | `tail -n 22 .github/workflows/ci-gate.yml`
