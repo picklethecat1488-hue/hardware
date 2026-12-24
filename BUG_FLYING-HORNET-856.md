@@ -1,0 +1,12 @@
+# 🔴 `[BUG-FLYING-HORNET-856]` PCBWay SMT EQ (T-E68W908185A): Y1 BOM regressed to 5032 ECS-240-8-30B-CKM on XTAL-3225-4P footprint
+
+- **UUID**: `bd29f89a-5558-4eba-a226-eac343e8556a`
+- **ID**: `BUG-FLYING-HORNET-856`
+- **Status**: `OPEN`
+- **Severity**: `HIGH`
+- **Category**: `PCB`
+- **Component**: `carrier_board`
+
+#### Description
+
+Row 39 of EQ of T-E68W908185A.xlsx: consigned ECS-240-8-30B-CKM is 5032 (5.0x3.2mm nom, measured 4.97x3.19mm) and does not fit XTAL-3225-4P (3.2x2.5mm, 3.43x2.50mm pad span). BUG-SEGMENTED-PALOLO-739 intended to update Y1 to 3225 ECS-240-8-32B-CKM, but carrier_board.py line 1406 still specifies ECS-240-8-30B-CKM. Silkscreen also overlaps Y1 pads.
