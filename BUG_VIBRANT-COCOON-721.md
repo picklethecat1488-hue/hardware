@@ -14,3 +14,7 @@ Row 15 of EQ of T-E68W908185A.xlsx: consigned UJ20-C-H-G-SMT-P16-TR (note: Excel
 #### Attached Commits
 
 - `e371e464`
+
+#### Review Tasks & Functional Checklist
+
+- [ ] <!-- task:1e940218 --> Inspect USB-C-16P footprint in Scope and confirm G85 slots in carrier_board-PTH.drl | `python tools/scope.py footprints/USB-C-16P`
