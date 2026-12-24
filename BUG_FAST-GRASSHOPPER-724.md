@@ -10,3 +10,7 @@
 #### Description
 
 Supplier EQ for SMT order T-E68W908185A (EQ of T-E68W908185A.xlsx, rows 3, 9, and 13): coordinates for C17 (0.1uF 0402, CC0402KRX7R9BB104), C15/C16 (10uF 0603, GRM188R61A106KE69D), and D8 (TVS_3V3 SOD-123, SMF05CT1G) do not correspond to any pads on the fabricated bare PCB. Root cause: all four parts were intentionally removed as redundant parallel 3V3-to-GND decoupling/TVS components in commit 3120b5c6 (BUG-JUMPING-SILVERFISH-144) to eliminate B.Cu stubs and preserve the ground plane; the bare board reflects the post-removal Gerbers, whereas the SMT order BOM and centroid files were submitted from the pre-removal revision. Note: the same workbook (EQ of T-E68W908185A.xlsx) also contains 10 passive brand confirmations and 11 separate unaddressed component/footprint mismatch EQs (D1, J2, J3, J5, J13, SW1/SW2, U1, U4, U6, U11, Y1) requiring separate tracking and user decisions.
+
+#### Review Tasks & Functional Checklist
+
+- [ ] <!-- task:1b06c7a1 --> Inspect replied PCBWay EQ responses for C17, C15/C16, and D8 (Rows 3, 9, and 13) | `cat feedback/attachments/BUG-FAST-GRASSHOPPER-724/EQ_of_T-E68W908185A_C15_C16_C17_D8.csv`
