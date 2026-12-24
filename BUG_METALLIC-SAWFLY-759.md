@@ -11,6 +11,10 @@
 
 Row 16 of EQ of T-E68W908185A.xlsx: carrier_board.py specifies Samtec FTSH-105-01-L-DV-K (-DV = SMT gull-wing) on pin_header_2x5_1.27mm, which is a through-hole footprint (0.65mm drills, 1.27mm pitch). Change J5 MPN to through-hole variant FTSH-105-01-L-D (or convert J5 footprint to SMT).
 
+#### Attached Commits
+
+- `ba2d4df1`
+
 #### Review Tasks & Functional Checklist
 
 - [ ] <!-- task:5427cd18 --> Verify J5 uses through-hole MPN FTSH-105-01-L-D (SAM10499-ND) in BOM | `grep J5 build/bom/carrier_board/carrier_board_bom.csv`
