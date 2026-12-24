@@ -1,0 +1,12 @@
+# 🔴 `[BUG-VIBRANT-COCOON-721]` PCBWay SMT EQ (T-E68W908185A): J3 (USB-C-16P) has only 10 irregular SMD pads and mismatches UJ20-C-H-G-SMT-P16-TR
+
+- **UUID**: `b8ab2211-dd36-41fe-b9ca-5b046f51f3f5`
+- **ID**: `BUG-VIBRANT-COCOON-721`
+- **Status**: `OPEN`
+- **Severity**: `CRITICAL`
+- **Category**: `PCB`
+- **Component**: `carrier_board`
+
+#### Description
+
+Row 15 of EQ of T-E68W908185A.xlsx: consigned UJ20-C-H-G-SMT-P16-TR (note: Excel text dropped the '6' as P1) does not match USB-C-16P pads. provider/footprints/ic.py USB-C-16P defines only 10 SMD pads at irregular pitches (0.8/0.55/0.5mm) plus 4 TH shield tabs (+/-4.2, y=0.0/3.5), which does not fit any standard 16-pin USB-C receptacle. Also update BOM MPN/Supplier_PN if switching from TYPE-C-16P-3MD to consigned UJ20-C-H-G-SMT-P16-TR.
