@@ -18,3 +18,4 @@ Row 31 of EQ of T-E68W908185A.xlsx: MAX98357AETE+ does not match board land patt
 #### Review Tasks & Functional Checklist
 
 - [ ] <!-- task:684cd86c --> Inspect QFN-16-AMP 16+EP footprint in Scope | `python tools/scope.py footprints/QFN-16-AMP`
+- [ ] <!-- task:0b5e1127 --> Verify KiCad 10 DRC reports 0 violations and 0 unconnected items | `/Applications/KiCad/KiCad.app/Contents/MacOS/kicad-cli pcb drc --severity-all build/board/carrier_board/carrier_board.kicad_pcb`
