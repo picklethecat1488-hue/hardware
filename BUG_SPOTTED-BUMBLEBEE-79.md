@@ -1,0 +1,12 @@
+# 🔴 `[BUG-SPOTTED-BUMBLEBEE-79]` Rev 4 Audit: Inverted rotation sign in exporter.py/cad_assembler.py and missing B.Cu pad mirroring
+
+- **UUID**: `29b50dcd-4e5d-406b-8c2e-3d1f4289de8d`
+- **ID**: `BUG-SPOTTED-BUMBLEBEE-79`
+- **Status**: `OPEN`
+- **Severity**: `CRITICAL`
+- **Category**: `PCB`
+- **Component**: `provider/pcb`
+
+#### Description
+
+exporter.py (L106-107, L206-207) and cad_assembler.py (L337-338) rotate footprint pads with Y-up CCW instead of KiCad Y-down (matching drc.py/router.py). Additionally, none of exporter.py, drc.py, router.py, or cad_assembler.py mirror B.Cu footprint pad X coordinates (U2 QFN-20 only lands CCW on B.Cu by coincidence because fp_qfn20 was authored Y-up).
