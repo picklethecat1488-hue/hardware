@@ -1,0 +1,12 @@
+# 🔴 `[BUG-MOTTLED-FIREFLY-406]` PCBWay SMT EQ (T-E68W908185A): SW1/SW2 (PTS645SL43SMTR92LFS) SW_PUSH_SMD has 2 pads (3x2.5mm) instead of 4 pads (6x6mm)
+
+- **UUID**: `4b33ce3e-012f-4ab2-831d-b887444d50e9`
+- **ID**: `BUG-MOTTLED-FIREFLY-406`
+- **Status**: `OPEN`
+- **Severity**: `CRITICAL`
+- **Category**: `PCB`
+- **Component**: `carrier_board`
+
+#### Description
+
+Row 27 of EQ of T-E68W908185A.xlsx: PTS645SL43SMTR92LFS is a 4-pin 6x6mm SMT tactile switch (recommended PCB layout 9.5x5.8mm outer span, 3.2mm row pitch), whereas provider/footprints/smd.py SW_PUSH_SMD defines only 2 pads in a 3.0x2.5mm body. Silkscreen also overlaps SW1 pads.
