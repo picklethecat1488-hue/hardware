@@ -1,0 +1,12 @@
+# 🔴 `[BUG-FAST-GRASSHOPPER-724]` PCBWay SMT EQ (T-E68W908185A): C15, C16, C17, and D8 coordinates have no pads on board (stale BOM/CPL)
+
+- **UUID**: `b71727ac-d763-497e-9c3e-5c5f2da66936`
+- **ID**: `BUG-FAST-GRASSHOPPER-724`
+- **Status**: `OPEN`
+- **Severity**: `HIGH`
+- **Category**: `PCB`
+- **Component**: `carrier_board`
+
+#### Description
+
+Supplier EQ for SMT order T-E68W908185A (EQ of T-E68W908185A.xlsx, rows 3, 9, and 13): coordinates for C17 (0.1uF 0402, CC0402KRX7R9BB104), C15/C16 (10uF 0603, GRM188R61A106KE69D), and D8 (TVS_3V3 SOD-123, SMF05CT1G) do not correspond to any pads on the fabricated bare PCB. Root cause: all four parts were intentionally removed as redundant parallel 3V3-to-GND decoupling/TVS components in commit 3120b5c6 (BUG-JUMPING-SILVERFISH-144) to eliminate B.Cu stubs and preserve the ground plane; the bare board reflects the post-removal Gerbers, whereas the SMT order BOM and centroid files were submitted from the pre-removal revision. Note: the same workbook (EQ of T-E68W908185A.xlsx) also contains 10 passive brand confirmations and 11 separate unaddressed component/footprint mismatch EQs (D1, J2, J3, J5, J13, SW1/SW2, U1, U4, U6, U11, Y1) requiring separate tracking and user decisions.
