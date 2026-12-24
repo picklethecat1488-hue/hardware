@@ -18,3 +18,4 @@ Row 33 of EQ of T-E68W908185A.xlsx: LP5009PWR is a 24-pin TSSOP (PW0024A, 7.80x4
 #### Review Tasks & Functional Checklist
 
 - [ ] <!-- task:72192c7c --> Inspect TSSOP-24 (PW0024A) footprint in Scope and confirm C20/R13/R7..R12 in BOM | `python tools/scope.py footprints/TSSOP-24`
+- [ ] <!-- task:1cc13b73 --> Verify KiCad 10 DRC reports 0 violations and 0 unconnected items | `/Applications/KiCad/KiCad.app/Contents/MacOS/kicad-cli pcb drc --severity-all build/board/carrier_board/carrier_board.kicad_pcb`
