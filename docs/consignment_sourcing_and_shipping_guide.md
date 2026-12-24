@@ -19,7 +19,7 @@ The consigned components comprise 6 customer-supplied parts:
 3. **`D1`**: Cree LED **`CLV1A-FKB-CK1VW1DE1BB7C3C3`** (Tri-Color RGB 4-PLCC SMD LED)
 4. **`J3`**: Korean Hroparts / Standard **`TYPE-C-16P-3MD`** (USB Type-C 16-Pin Receptacle SMD RA)
 5. **`U5`**: CUI Devices / Same Sky **`CPT-1207-5LTH-T`** (12.5mm Piezoelectric Sounder Buzzer, Through-Hole)
-6. **`Y1`**: ECS Inc **`ECS-240-8-30B-CKM`** (24.000 MHz Crystal Resonator, XTAL-3225-4P)
+6. **`Y1`**: ECS Inc **`ECS-240-8-33B2-CKM-TR3`** (24.000 MHz Crystal Resonator, XTAL-3225-4P)
 
 Per customer instructions, all shipment quantities, carton dimensions, and package weights are formatted with blank fillable fields (`[     ]`) for manual completion prior to final dispatch. An editable spreadsheet workbook is also provided at `attachments/BUG-FAST-KATYDID-792/commercial_invoice_and_packing_list.xlsx`.
 
@@ -54,7 +54,7 @@ Per customer instructions, all shipment quantities, carton dimensions, and packa
 | 3 | `D1` | Cree LED | `CLV1A-FKB-CK1VW1DE1BB7C3C3` | Light Emitting Diode: Tri-Color RGB LED, 4-PLCC SMD | China | `8541.41.0000` | [     ] | $0.255 | [     ] |
 | 4 | `J3` | Korean Hroparts | `TYPE-C-16P-3MD` | Electrical Connector: 16-Pin USB Type-C Receptacle SMD | China | `8536.69.0000` | [     ] | $0.19 | [     ] |
 | 5 | `U5` | CUI Devices | `CPT-1207-5LTH-T` | Acoustic Sounder: 12.5mm Piezoelectric Buzzer, Through-Hole | China | `8531.80.0000` | [     ] | $0.78 | [     ] |
-| 6 | `Y1` | ECS Inc | `ECS-240-8-30B-CKM` | Piezoelectric Crystal: 24.000 MHz Resonator, 3225-4P SMD | Taiwan, China | `8541.60.0000` | [     ] | $0.98 | [     ] |
+| 6 | `Y1` | ECS Inc | `ECS-240-8-33B2-CKM-TR3` | Piezoelectric Crystal: 24.000 MHz Resonator, 3225-4P SMD | Taiwan, China | `8541.60.0000` | [     ] | $0.98 | [     ] |
 | **TOTAL** | | | | **Total Consigned Parts** | | | **[     ] PCS** | | **$[     ] USD** |
 
 **Exporter Certification**:  
@@ -82,7 +82,7 @@ I declare that the information above is true and correct, and that the declared 
 | Carton 1 | Antistatic Cut Tape | 3 | `D1` | `CLV1A-FKB-CK1VW1DE1BB7C3C3` | Cree Tri-Color RGB LED (PLCC-4) | [     ] | ESD Antistatic Carrier Tape |
 | Carton 1 | Antistatic Tape/Bag | 4 | `J3` | `TYPE-C-16P-3MD` | Korean Hroparts USB Type-C Receptacle | [     ] | ESD Antistatic Packaging |
 | Carton 1 | Rigid Protective Box | 5 | `U5` | `CPT-1207-5LTH-T` | CUI Devices 12.5mm Piezo Sounder Buzzer | [     ] | Rigid Protective Tube / Box |
-| Carton 1 | Antistatic Cut Tape | 6 | `Y1` | `ECS-240-8-30B-CKM` | ECS 24.000 MHz Crystal Resonator (3225-4P) | [     ] | ESD Antistatic Carrier Tape |
+| Carton 1 | Antistatic Cut Tape | 6 | `Y1` | `ECS-240-8-33B2-CKM-TR3` | ECS 24.000 MHz Crystal Resonator (3225-4P) | [     ] | ESD Antistatic Carrier Tape |
 | **TOTAL** | | | | | **Total Packed Units** | **[     ] PCS** | |
 
 **Packing Inspector**: `[Customer Name]`  
@@ -125,7 +125,7 @@ Take one high-resolution photo for each category of consigned parts prior to sea
 3. **Photo 3: Electromechanical & Connectors**
    - Includes: `J3` (`TYPE-C-16P-3MD`, USB-C 16P) and `U5` (`CPT-1207-5LTH-T`, 12.5mm Piezo Sounder).
 4. **Photo 4: Frequency Control & Crystals**
-   - Includes: `Y1` (`ECS-240-8-30B-CKM`, 24.000 MHz 3225-4P Crystal).
+   - Includes: `Y1` (`ECS-240-8-33B2-CKM-TR3`, 24.000 MHz 3225-4P Crystal).
 
 ### 5.2 Component Bag Labels
 Affix one clearly printed label to each individual component bag before packing into Carton 1:
@@ -212,7 +212,7 @@ Order Number:     T-E68W908185A
 Subassembly:      carrier_board
 Reference Des:    Y1
 Manufacturer:     ECS Inc
-MPN:              ECS-240-8-30B-CKM
+MPN:              ECS-240-8-33B2-CKM-TR3
 Footprint:        XTAL-3225-4P
 Country of Origin: Taiwan, China
 Quantity:         [     ] PCS

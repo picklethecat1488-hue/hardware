@@ -1403,8 +1403,8 @@ def build_carrier_board_wiring(
                 package="XTAL-3225-4P",
                 position=(-9.0, 1.25, 0.8),
                 rotation=(0.0, 0.0, 0.0),
-                mpn="ECS-240-8-30B-CKM",
-                supplier_pn="XC1842CT-ND",
+                mpn="ECS-240-8-33B2-CKM-TR3",
+                supplier_pn="50-ECS-240-8-33B2-CKM-TR3CT-ND",
                 sheet="Microcontroller Core, Clock & Reset",
                 pin_sides=PinSideDef(left=["1", "3"], right=["2", "4"]),
             )

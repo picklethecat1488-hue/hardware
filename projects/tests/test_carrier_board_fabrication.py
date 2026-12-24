@@ -443,25 +443,26 @@ def test_regression_bug_277_bom_excel_pcbway_export() -> None:
 
 
 def test_regression_bug_segmented_palolo_739_bom_supplier_questions() -> None:
-    """Verify BUG-SEGMENTED-PALOLO-739: Supplier questions resolved, Y1 package matches 3225, and consignment docs exist."""
-    from model.wiring import Wiring
-
-    # 1. Y1 crystal MPN must be ECS-240-8-32B-CKM to match XTAL-3225-4P package
+    """Verify BUG-SEGMENTED-PALOLO-739 & BUG-FLYING-HORNET-856: Y1 uses real 3225 MPN ECS-240-8-33B2-CKM-TR3."""
     from projects.carrier_board.provider import CarrierBoardProvider
 
     wiring = CarrierBoardProvider().wiring
     y1 = next(c for c in wiring.footprints if c.name == "Y1")
-    assert y1.mpn in ("ECS-240-8-32B-CKM", "ECS-240-8-30B-CKM"), f"Y1 MPN must be valid ECS crystal, got {y1.mpn}"
+    assert y1.mpn == "ECS-240-8-33B2-CKM-TR3", f"Y1 MPN must be 3225 crystal ECS-240-8-33B2-CKM-TR3, got {y1.mpn}"
+    assert y1.supplier_pn == "50-ECS-240-8-33B2-CKM-TR3CT-ND"
     assert y1.package == "XTAL-3225-4P"
 
-    # 2. Downselection documentation must reflect ECS-240-8-32B-CKM
+    # 2. Downselection documentation must reflect ECS-240-8-33B2-CKM-TR3 (not 5032 -30B or non-existent -32B)
     for doc in [
         Path("docs/downselection_report.md"),
         Path("projects/carrier_board/docs/downselection_report.md"),
+        Path("docs/consignment_sourcing_and_shipping_guide.md"),
+        Path("projects/carrier_board/docs/consignment_sourcing_and_shipping_guide.md"),
     ]:
         content = doc.read_text(encoding="utf-8")
-        assert "ECS-240-8-32B-CKM" in content, f"{doc} must document ECS-240-8-32B-CKM"
+        assert "ECS-240-8-33B2-CKM-TR3" in content, f"{doc} must document ECS-240-8-33B2-CKM-TR3"
         assert "ECS-240-8-30B-CKM" not in content, f"{doc} must not reference 5032 MPN ECS-240-8-30B-CKM"
+        assert "ECS-240-8-32B-CKM" not in content, f"{doc} must not reference non-existent MPN ECS-240-8-32B-CKM"
 
     # 3. Consignment sourcing and shipping guide must exist
     consignment_guide = Path("projects/carrier_board/docs/consignment_sourcing_and_shipping_guide.md")
