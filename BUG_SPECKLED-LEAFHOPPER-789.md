@@ -14,3 +14,7 @@ Row 28 of EQ of T-E68W908185A.xlsx: consigned MCXN947VDFT solder balls do not ma
 #### Attached Commits
 
 - `e371e464`
+
+#### Review Tasks & Functional Checklist
+
+- [ ] <!-- task:12265bb3 --> Inspect VFBGA-184 184-ball 9x9x0.86 mm Y-down footprint in Scope | `python tools/scope.py footprints/VFBGA-184`
