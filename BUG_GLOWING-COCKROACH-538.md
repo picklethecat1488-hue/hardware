@@ -14,3 +14,7 @@ Row 38 of EQ of T-E68W908185A.xlsx: NINA-B312-02B does not match board land patt
 #### Attached Commits
 
 - `e371e464`
+
+#### Review Tasks & Functional Checklist
+
+- [ ] <!-- task:99a259e0 --> Inspect MOD-BLE-PCB-ANT 39-pad NINA-B312 footprint in Scope | `python tools/scope.py footprints/MOD-BLE-PCB-ANT`
