@@ -693,7 +693,7 @@ def test_regression_bug_fertile_sandworm_588_consign_remaining_components() -> N
         "CLV1A-FKB-CK1VW1DE1BB7C3C3",
         "TYPE-C-16P-3MD",
         "CPT-1207-5LTH-T",
-        "ECS-240-8-30B-CKM",
+        "ECS-240-8-33B2-CKM-TR3",
     ):
         assert comp in guide_text, f"Consignment guide must include {comp}"
 
@@ -750,7 +750,7 @@ def test_regression_bug_fast_katydid_792_supplier_assembly_documents() -> None:
             "CLV1A-FKB-CK1VW1DE1BB7C3C3",
             "TYPE-C-16P-3MD",
             "CPT-1207-5LTH-T",
-            "ECS-240-8-30B-CKM",
+            "ECS-240-8-33B2-CKM-TR3",
         ):
             assert mpn in text
 
