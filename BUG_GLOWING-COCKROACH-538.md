@@ -10,3 +10,7 @@
 #### Description
 
 Row 38 of EQ of T-E68W908185A.xlsx: NINA-B312-02B does not match board land pattern. provider/footprints/ic.py MOD-BLE-PCB-ANT defines 27 pads with wrong side assignments (pin 6 on top; 11/12/15/18 on top; 19-23 on bottom; 24-30 on right; single center pad). Per u-blox_NINA-B30_datasheet.pdf Figure 5, real pins are 1-10 left, 11-15 bottom (antenna end), 16-25 right, 26-30 top, plus multi-pad center GND grid. Also silkscreen overlaps pads.
+
+#### Attached Commits
+
+- `e371e464`
