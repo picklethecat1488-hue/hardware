@@ -10,3 +10,7 @@
 #### Description
 
 Row 33 of EQ of T-E68W908185A.xlsx: LP5009PWR is a 24-pin TSSOP (PW0024A, 7.80x4.40mm, 0.65mm pitch) per TI_LP5009_led_driver.pdf, whereas carrier_board assigns U6 to TSSOP-16 (16 pads, 5.0x4.4mm) and wires pins 1..16 assuming a 16-pin package.
+
+#### Attached Commits
+
+- `e371e464`
