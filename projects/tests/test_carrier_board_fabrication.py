@@ -1133,3 +1133,19 @@ def test_regression_bug_agile_flea_161_eq3_bga_escape_neckdown_and_outer_copper(
     assert "0.08 mm" in packaged_summary
     assert "28-32 um" in packaged_imp and "15-20 um" in packaged_imp
     assert "0.080 mm" in packaged_imp and "0.250 mm" in packaged_imp
+
+
+def test_regression_bug_metallic_sawfly_759_j5_through_hole_mpn() -> None:
+    """Verify BUG-METALLIC-SAWFLY-759: J5 uses through-hole MPN FTSH-105-01-L-D matching PTH footprint."""
+    from projects.carrier_board.provider import CarrierBoardProvider
+    from provider.footprints.thru_hole import THRU_HOLE_FOOTPRINTS
+
+    wiring = CarrierBoardProvider().wiring
+    j5 = next(c for c in wiring.footprints if c.name == "J5")
+    assert j5.package == "pin_header_2x5_1.27mm"
+    assert j5.mpn == "FTSH-105-01-L-D"
+    assert j5.supplier_pn == "SAM10499-ND"
+
+    fp = THRU_HOLE_FOOTPRINTS[j5.package]
+    assert len(fp.pins) == 10
+    assert all(p.pad_type == "thru_hole" for p in fp.pins)

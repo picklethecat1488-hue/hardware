@@ -1413,8 +1413,8 @@ def build_carrier_board_wiring(
                 package="pin_header_2x5_1.27mm",
                 position=(-18.0, -15.0, 0.8),
                 rotation=(0.0, 0.0, 90.0),
-                mpn="FTSH-105-01-L-DV-K",
-                supplier_pn="SAMTEC-FTSH105-ND",
+                mpn="FTSH-105-01-L-D",
+                supplier_pn="SAM10499-ND",
                 sheet="Telemetry & Debug Communications",
                 pin_sides=PinSideDef(left=["1", "2", "3", "4", "5"]),
             )
