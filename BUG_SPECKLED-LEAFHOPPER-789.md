@@ -1,11 +1,12 @@
-# 🔴 `[BUG-SPECKLED-LEAFHOPPER-789]` PCBWay SMT EQ (T-E68W908185A): U1 (MCXN947VDFT) VFBGA-184 footprint missing row U, wrong ball map, and 11x11mm body
+# 🟢 `[BUG-SPECKLED-LEAFHOPPER-789]` PCBWay SMT EQ (T-E68W908185A): U1 (MCXN947VDFT) VFBGA-184 footprint missing row U, wrong ball map, and 11x11mm body
 
 - **UUID**: `4ed116b9-b10b-4389-a708-f2d6f03cfe84`
 - **ID**: `BUG-SPECKLED-LEAFHOPPER-789`
-- **Status**: `OPEN`
+- **Status**: `RESOLVED`
 - **Severity**: `CRITICAL`
 - **Category**: `PCB`
 - **Component**: `carrier_board`
+- **Resolved**: `2026-12-24 12:44:18 UTC`
 
 #### Description
 
@@ -19,3 +20,7 @@ Row 28 of EQ of T-E68W908185A.xlsx: consigned MCXN947VDFT solder balls do not ma
 
 - [ ] <!-- task:12265bb3 --> Inspect VFBGA-184 184-ball 9x9x0.86 mm Y-down footprint in Scope | `python tools/scope.py footprints/VFBGA-184`
 - [ ] <!-- task:ae2ff4e8 --> Verify KiCad 10 DRC reports 0 violations and 0 unconnected items | `/Applications/KiCad/KiCad.app/Contents/MacOS/kicad-cli pcb drc --severity-all build/board/carrier_board/carrier_board.kicad_pcb`
+
+#### Resolution Notes
+
+Fixed VFBGA-184 to NXP SOT2172-1 (9.0x9.0x0.86 mm, 0.50 mm pitch, 0.25 mm pads, 184/184 balls incl. row U, KiCad Y-down A1=(-4,-4)/U1=(-4,+4)). Reassigned U1 Table 93 pins (PDM_CLK=K2, PDM_DAT=H3, PDM_LRCLK=L2, BLE_RX=P1, BLE_TX=P2, BLE_CTS=U1), rerouted 6-layer board (0.08 mm escape, 0.12 mm outer, 0.085 mm min F.Cu pad clearance), and verified 0 Python/KiCad 10 DRC violations.
