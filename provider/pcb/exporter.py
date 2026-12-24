@@ -125,6 +125,7 @@ class PCBExporter:
                 net_idx = net_name_to_idx.get(net_name, 0)
                 pad_type = getattr(p, "pad_type", None)
                 drill_dia = getattr(p, "drill_dia_mm", None)
+                drill_size = getattr(p, "drill_size_mm", None)
                 pad_size = getattr(p, "pad_size_mm", None)
                 pad_shape = getattr(p, "pad_shape", None)
 
@@ -175,6 +176,8 @@ class PCBExporter:
                         "pad_size_x": round(pad_size[0], 4),
                         "pad_size_y": round(pad_size[1], 4),
                         "drill_dia_mm": round(drill_dia, 4) if drill_dia else None,
+                        "drill_size_x": round(drill_size[0], 4) if drill_size else None,
+                        "drill_size_y": round(drill_size[1], 4) if drill_size else None,
                         "net_idx": net_idx,
                         "net_name": net_name,
                     }
@@ -274,21 +277,31 @@ class PCBExporter:
 
             tick_w = round(min(1.0, max(0.2, w_half * 0.4)), 4)
             tick_h = round(min(1.0, max(0.2, h_half * 0.4)), 4)
+            local_pad_max_x = max(
+                (abs(p.position[0]) + (p.pad_size_mm[0] / 2.0) for p in fp.pins),
+                default=0.0,
+            )
+            local_pad_max_y = max(
+                (abs(p.position[1]) + (p.pad_size_mm[1] / 2.0) for p in fp.pins),
+                default=0.0,
+            )
+            silk_w = round(max(w_half, local_pad_max_x + 0.25), 4)
+            silk_h = round(max(h_half, local_pad_max_y + 0.25), 4)
             alignment_lines = [
-                {"x1": -w_half, "y1": -h_half, "x2": round(-w_half + tick_w, 4), "y2": -h_half},
-                {"x1": -w_half, "y1": -h_half, "x2": -w_half, "y2": round(-h_half + tick_h, 4)},
-                {"x1": w_half, "y1": -h_half, "x2": round(w_half - tick_w, 4), "y2": -h_half},
-                {"x1": w_half, "y1": -h_half, "x2": w_half, "y2": round(-h_half + tick_h, 4)},
-                {"x1": -w_half, "y1": h_half, "x2": round(-w_half + tick_w, 4), "y2": -h_half},
-                {"x1": -w_half, "y1": h_half, "x2": -w_half, "y2": round(h_half - tick_h, 4)},
-                {"x1": w_half, "y1": h_half, "x2": round(w_half - tick_w, 4), "y2": h_half},
-                {"x1": w_half, "y1": h_half, "x2": w_half, "y2": round(h_half - tick_h, 4)},
+                {"x1": -silk_w, "y1": -silk_h, "x2": round(-silk_w + tick_w, 4), "y2": -silk_h},
+                {"x1": -silk_w, "y1": -silk_h, "x2": -silk_w, "y2": round(-silk_h + tick_h, 4)},
+                {"x1": silk_w, "y1": -silk_h, "x2": round(silk_w - tick_w, 4), "y2": -silk_h},
+                {"x1": silk_w, "y1": -silk_h, "x2": silk_w, "y2": round(-silk_h + tick_h, 4)},
+                {"x1": -silk_w, "y1": silk_h, "x2": round(-silk_w + tick_w, 4), "y2": silk_h},
+                {"x1": -silk_w, "y1": silk_h, "x2": -silk_w, "y2": round(silk_h - tick_h, 4)},
+                {"x1": silk_w, "y1": silk_h, "x2": round(silk_w - tick_w, 4), "y2": silk_h},
+                {"x1": silk_w, "y1": silk_h, "x2": silk_w, "y2": round(silk_h - tick_h, 4)},
             ]
             pin1_dot = {
-                "cx": round(-w_half - 0.5, 4),
-                "cy": round(-h_half - 0.5, 4),
-                "ex": round(-w_half - 0.25, 4),
-                "ey": round(-h_half - 0.5, 4),
+                "cx": round(-silk_w - 0.5, 4),
+                "cy": round(-silk_h - 0.5, 4),
+                "ex": round(-silk_w - 0.25, 4),
+                "ey": round(-silk_h - 0.5, 4),
             }
 
             fp_x = round(self.config.sheet_center_x_mm + fp.position[0], 4)

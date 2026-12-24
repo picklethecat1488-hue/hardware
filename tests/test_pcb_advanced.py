@@ -1684,14 +1684,14 @@ def test_regression_inner_copper_layers_and_auto_routing_connectivity(tmp_path: 
     assert cc1_pin is not None
     rx, ry = PCBAutoRouter.get_pin_absolute_position(j3, cc1_pin)
     drc_rx, drc_ry = _get_pin_absolute_pos(j3, cc1_pin)
-    # J3 is at (-25.0, 0.0), rot=270 deg. CC1 local pos is (-0.8, 2.5).
-    # In KiCad screen coordinates (where Y points down):
-    # rx = -25.0 + (-2.5) = -27.5
-    # ry = 0.0 + (-0.8) = -0.8
-    assert math.isclose(rx, -27.5, abs_tol=1e-3), f"Expected rx=-27.5, got {rx}"
-    assert math.isclose(ry, -0.8, abs_tol=1e-3), f"Expected ry=-0.8, got {ry}"
-    assert math.isclose(drc_rx, -27.5, abs_tol=1e-3)
-    assert math.isclose(drc_ry, -0.8, abs_tol=1e-3)
+    # J3 is at (-25.0, 0.0), rot=270 deg. CC1 local pos is (-1.25, -2.55) (KiCad Y-down, UJ20-C-H-G-SMT-P16-TR).
+    # In KiCad screen coordinates (where Y points down, rx = -y, ry = +x):
+    # rx = -25.0 - (-2.55) = -22.45 (rear SMD pads pointing inward toward board interior)
+    # ry = 0.0 + (-1.25) = -1.25
+    assert math.isclose(rx, -22.45, abs_tol=1e-3), f"Expected rx=-22.45, got {rx}"
+    assert math.isclose(ry, -1.25, abs_tol=1e-3), f"Expected ry=-1.25, got {ry}"
+    assert math.isclose(drc_rx, -22.45, abs_tol=1e-3)
+    assert math.isclose(drc_ry, -1.25, abs_tol=1e-3)
 
     # 2. Verify carrier board routing has stitching vias for U1 BGA pins H7 (GND) and H8 (3V3)
     cfg = provider.pcb_config
@@ -2830,12 +2830,14 @@ def test_regression_bugs_115_through_127() -> None:
     ftdi_nrst_comps = [p[0] for p in ftdi_nrst_net.pins]
     assert "U9" in ftdi_nrst_comps and "JP1" in ftdi_nrst_comps, "BUG-183: FTDI_NRST must connect U9 to JP1"
 
-    # BUG-118: U6 pins 6, 7, 8 on right side and pin 15 on left side
+    # BUG-118 (superseded by BUG-FLITTING-SPIDER-987): U6 TSSOP-24 LP5009PWR pin sides
     sheet_ui = next((s for s in pcb_cfg.schematic_sheets if "User Interface" in s.title), None)
     assert sheet_ui is not None
     u6_sides = sheet_ui.pin_sides.get("U6", {})
-    assert u6_sides.get("6") == "right" and u6_sides.get("7") == "right" and u6_sides.get("8") == "right"
-    assert u6_sides.get("15") == "left", "BUG-118: U6 pin 15 (GND) must be on left side"
+    for pin_num in ("1", "2", "3", "4", "5", "6", "7", "8", "9", "10"):
+        assert u6_sides.get(pin_num) == "left", f"U6 TSSOP-24 pin {pin_num} must be on left side"
+    for pin_num in ("12", "13", "14", "18"):
+        assert u6_sides.get(pin_num) == "right", f"U6 TSSOP-24 pin {pin_num} must be on right side"
 
     # BUG-119: J2 pin breakout order matches U2 on Cap Touch sheet
     sheet_cap = next((s for s in pcb_cfg.schematic_sheets if "Capacitive Sensing" in s.title), None)

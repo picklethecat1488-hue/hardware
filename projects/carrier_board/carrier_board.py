@@ -884,8 +884,8 @@ class CarrierBoardPCBListing:
                 SilkscreenText("OVERRIDES", layer="F.SilkS", font_size=0.75, thickness=0.11)
             with Locations((4.5, -12.5)):
                 SilkscreenText("STATUS", layer="F.SilkS", font_size=0.75, thickness=0.11)
-            # Reset button label close to U1 central (0, 0) and SW1 (0, -11) (BUG-219)
-            with Locations((0.0, -9.2)):
+            # Reset button label adjacent to relocated SW1 at (-3.5, -17.0)
+            with Locations((-3.5, -13.0)):
                 SilkscreenText("RESET", layer="F.SilkS", font_size=0.6, thickness=0.09)
             # Jumper labels placed to the right of each horizontal jumper at X=14.0 (BUG-219)
             with Locations((14.0, -15.5)):
@@ -917,8 +917,8 @@ class CarrierBoardPCBListing:
                 SilkscreenText("+", layer="B.SilkS", font_size=1.5, thickness=0.25, mirror=True)
 
             # Alignment markers for ICs and connectors
-            # U1 BGA pin-1 indicator
-            with Locations((-7.0, 7.0)):
+            # U1 BGA pin-1 indicator (KiCad Y-down: A1 at top-left (-4, -4))
+            with Locations((-6.5, -5.8)):
                 SilkscreenText("• Pin 1", layer="F.SilkS", font_size=0.8, thickness=0.12)
             # U2 QFN pin-1 indicator
             with Locations((15.0, -6.5)):
@@ -928,8 +928,8 @@ class CarrierBoardPCBListing:
                 SilkscreenText("|", layer="F.SilkS", font_size=1.0, thickness=0.15)
             with Locations((0.0, -41.5)):
                 SilkscreenText("BLE ANT", layer="F.SilkS", font_size=0.7, thickness=0.10)
-            # J2 FPC connector alignment markers
-            with Locations((-10.0, 39.5), (10.0, 39.5)):
+            # J2 FPC connector alignment markers (clear of MP1/MP2 at +/-9.15, 39.40)
+            with Locations((-11.2, 39.4), (11.2, 39.4)):
                 SilkscreenText("|", layer="F.SilkS", font_size=1.0, thickness=0.15)
 
             # Battery polarity markings
@@ -950,7 +950,7 @@ class CarrierBoardPCBListing:
                 SilkscreenText("J15", layer="F.SilkS", font_size=0.8, thickness=0.12)
             with Locations((-14.5, -43.0)):
                 SilkscreenText("BLE SWD", layer="F.SilkS", font_size=0.6, thickness=0.09)
-            with Locations((0.0, 35.5)):
+            with Locations((0.0, 34.5)):
                 SilkscreenText("J2", layer="F.SilkS", font_size=1.0, thickness=0.15)
             with Locations((-17.5, 0.0)):
                 SilkscreenText("J3", layer="F.SilkS", font_size=1.0, thickness=0.15)
@@ -974,7 +974,7 @@ class CarrierBoardPCBListing:
                 SilkscreenText("U9", layer="F.SilkS", font_size=0.8, thickness=0.12)
             with Locations((18.0, 26.5)):
                 SilkscreenText("U10", layer="F.SilkS", font_size=0.8, thickness=0.12)
-            with Locations((19.5, 10.0)):
+            with Locations((14.0, 23.0)):
                 SilkscreenText("D1", layer="F.SilkS", font_size=0.7, thickness=0.10)
             with Locations((-18.0, -18.5)):
                 SilkscreenText("J5", layer="F.SilkS", font_size=0.8, thickness=0.12)
@@ -1030,10 +1030,14 @@ class CarrierBoardPCBListing:
                 SilkscreenText("C11", layer="F.SilkS", font_size=0.7, thickness=0.10)
             with Locations((14.0, -6.5)):
                 SilkscreenText("C12", layer="B.SilkS", font_size=0.7, thickness=0.10, mirror=True)
-            with Locations((-20.0, 15.5)):
+            with Locations((-17.8, 12.6)):
                 SilkscreenText("C13", layer="F.SilkS", font_size=0.7, thickness=0.10)
             with Locations((14.0, -12.0)):
                 SilkscreenText("C14", layer="B.SilkS", font_size=0.7, thickness=0.10, mirror=True)
+            with Locations((8.5, 19.0)):
+                SilkscreenText("C20", layer="F.SilkS", font_size=0.7, thickness=0.10)
+            with Locations((8.5, 14.3)):
+                SilkscreenText("R13", layer="F.SilkS", font_size=0.7, thickness=0.10)
         return silk.texts
 
 
@@ -1070,8 +1074,8 @@ def build_carrier_board_wiring(
                     "Telemetry & Debug Communications": PinSideDef(right=["B6", "A6", "F10", "E10", "A17", "A16"]),
                     "User Interface & Status Indication": PinSideDef(right=["A10", "B10"]),
                     "Capacitive Sensing & Control (Azoteq IQS7222A)": PinSideDef(right=["C5", "C6", "C4"]),
-                    "Audio Subsystem": PinSideDef(right=["G2", "H1", "J1", "L4"]),
-                    "High-Speed BTLE UART & Wireless Interface": PinSideDef(left=["T2", "T1", "T3", "T4"]),
+                    "Audio Subsystem": PinSideDef(right=["K2", "H3", "L2", "L4"]),
+                    "High-Speed BTLE UART & Wireless Interface": PinSideDef(left=["P1", "T1", "P2", "U1"]),
                     "I2C Peripheral Expansion Interface (J6)": PinSideDef(right=["B2", "A1", "B1"]),
                     "I3C Primary Controller Expansion Interface (J7)": PinSideDef(right=["B8", "A8", "C8"]),
                     "I3C Secondary Controller Expansion Interface (J8)": PinSideDef(right=["E4", "F6", "F4"]),
@@ -1120,12 +1124,12 @@ def build_carrier_board_wiring(
             sw2 = Component(
                 name="SW2",
                 package="SW_PUSH_SMD",
-                position=(-14.5, -36.5, 0.8),
+                position=(-11.0, -34.0, 0.8),
                 rotation=(0.0, 0.0, 0.0),
                 mpn="PTS645SL43SMTR92LFS",
                 supplier_pn="CKN9012CT-ND",
                 sheet="BTLE Programming & Reset Interface (J15, SW2)",
-                pin_sides=PinSideDef(left=["1"], right=["2"]),
+                pin_sides=PinSideDef(left=["1"], right=["3"]),
             )
             j2 = Component(
                 name="J2",
@@ -1331,7 +1335,7 @@ def build_carrier_board_wiring(
             c13 = Component(
                 "C",
                 package="0603",
-                position=(-20.0, 14.0, 0.8),
+                position=(-17.8, 13.5, 0.8),
                 rotation=(0.0, 0.0, 0.0),
                 mpn="CL10A106KP8NNNC",
                 supplier_pn="1276-1004-1-ND",
@@ -1357,12 +1361,12 @@ def build_carrier_board_wiring(
                 package="USB-C-16P",
                 position=(-25.0, 0.0, 0.8),
                 rotation=(0.0, 0.0, 270.0),
-                mpn="TYPE-C-16P-3MD",
-                supplier_pn="6652-TYPE-C-16P-3MDTR-ND",
+                mpn="UJ20-C-H-G-SMT-P16-TR",
+                supplier_pn="2223-UJ20-C-H-G-SMT-P16-TRCT-ND",
                 sheet="USB-C Power & Battery Interface",
                 pin_sides=PinSideDef(
-                    left=["VBUS", "VBUS2", "SHIELD1", "SHIELD2"],
-                    right=["GND", "GND2", "CC1", "CC2"],
+                    left=["VBUS", "VBUS2", "SHIELD1", "SHIELD2", "SHIELD3", "SHIELD4"],
+                    right=["GND", "GND2", "CC1", "CC2", "DP1", "DN1", "DP2", "DN2"],
                 ),
             )
             u3 = Component(
@@ -1520,18 +1524,31 @@ def build_carrier_board_wiring(
             )
             u6 = Component(
                 name="U6",
-                package="TSSOP-16",
+                package="TSSOP-24",
                 position=(14.0, 14.0, 0.8),
                 rotation=(0.0, 0.0, 0.0),
                 mpn="LP5009PWR",
                 supplier_pn="296-LP5009PWR-ND",
                 sheet="User Interface & Status Indication",
-                pin_sides=PinSideDef(left=["1", "2", "5", "3", "4", "15"], right=["6", "7", "8", "16"]),
+                pin_sides=PinSideDef(
+                    left=["1", "2", "3", "4", "5", "6", "7", "8", "9", "10"], right=["12", "13", "14", "18"]
+                ),
+            )
+            c20 = Component(
+                name="C20",
+                package="0603",
+                position=(8.5, 17.5, 0.8),
+                rotation=(0.0, 0.0, 180.0),
+                mpn="CL10A105KP8NNNC",
+                supplier_pn="1276-1002-1-ND",
+                value="1uF",
+                sheet="User Interface & Status Indication",
+                pin_sides=PinSideDef(left=["1"], right=["2"]),
             )
             d1 = Component(
                 name="D1",
                 package="LED_RGB_4P",
-                position=(17.0, 10.0, 0.8),
+                position=(14.0, 20.5, 0.8),
                 rotation=(0.0, 0.0, 0.0),
                 mpn="CLV1A-FKB-CK1VW1DE1BB7C3C3",
                 supplier_pn="CLV1A-FKB-CK1VW1DE1BB7C3C3CT-ND",
@@ -1578,13 +1595,13 @@ def build_carrier_board_wiring(
             sw1 = Component(
                 name="SW1",
                 package="SW_PUSH_SMD",
-                position=(0.0, -11.0, 0.8),
+                position=(-3.5, -17.0, 0.8),
                 rotation=(0.0, 0.0, 0.0),
                 mpn="PTS645SL43SMTR92LFS",
                 supplier_pn="CKN9012CT-ND",
                 show_designator=False,
                 sheet="Status and Overrides - MCU Reset & Bootloader",
-                pin_sides=PinSideDef(left=["1", "2"]),
+                pin_sides=PinSideDef(left=["1", "3"]),
             )
 
         with BuildComponents(
@@ -1698,6 +1715,18 @@ def build_carrier_board_wiring(
                 )
             r10, r11, r12 = r_leds_periph[0], r_leds_periph[1], r_leds_periph[2]
 
+            r13 = Component(
+                name="R13",
+                package="0402",
+                position=(8.5, 15.5, 0.8),
+                rotation=(0.0, 0.0, 180.0),
+                mpn="RC0402FR-0710KL",
+                supplier_pn="311-10.0KLRCT-ND",
+                value="10k",
+                sheet="User Interface & Status Indication",
+                pin_sides=PinSideDef(left=["1"], right=["2"]),
+            )
+
             with Locations(
                 [
                     Location((7.0, -35.2, 0.8), (0.0, 0.0, 90.0)),
@@ -1737,6 +1766,19 @@ def build_carrier_board_wiring(
                 c2.pin("2"),
                 c3.pin("2"),
                 u11.pin("GND"),
+                u11.pin("GND_12"),
+                u11.pin("GND_14"),
+                u11.pin("GND_26"),
+                u11.pin("GND_30"),
+                u11.pin("EGP"),
+                u11.pin("EGP_0"),
+                u11.pin("EGP_1"),
+                u11.pin("EGP_2"),
+                u11.pin("EGP_3"),
+                u11.pin("EGP_5"),
+                u11.pin("EGP_6"),
+                u11.pin("EGP_7"),
+                u11.pin("EGP_8"),
                 j2.pin("GND"),
                 j2.pin("MP1"),
                 j2.pin("MP2"),
@@ -1774,15 +1816,13 @@ def build_carrier_board_wiring(
                 u7.pin("4"),
                 u7.pin("6"),
                 u7.pin("EP"),
+                u6.pin("1"),
+                u6.pin("2"),
                 u6.pin("3"),
-                u6.pin("4"),
-                u6.pin("9"),
-                u6.pin("10"),
-                u6.pin("11"),
-                u6.pin("12"),
-                u6.pin("13"),
-                u6.pin("14"),
-                u6.pin("15"),
+                u6.pin("6"),
+                u6.pin("18"),
+                c20.pin("2"),
+                r13.pin("2"),
                 u9.pin("7"),
                 u9.pin("18"),
                 u9.pin("21"),
@@ -1797,6 +1837,9 @@ def build_carrier_board_wiring(
                 j5.pin("9"),
                 u10.pin("2"),
                 u4.pin("GND"),
+                u4.pin("GND_11"),
+                u4.pin("GND_15"),
+                u4.pin("EP"),
                 u4.pin("GAIN"),
                 c8.pin("2"),
                 j6.pin("5"),
@@ -1808,14 +1851,16 @@ def build_carrier_board_wiring(
                 j9.pin("7"),
                 j10.pin("1"),
                 j14.pin("6"),
-                sw1.pin("2"),
+                sw1.pin("3"),
+                sw1.pin("4"),
                 r7.pin("2"),
                 r8.pin("2"),
                 r9.pin("2"),
                 r10.pin("2"),
                 r11.pin("2"),
                 r12.pin("2"),
-                sw2.pin("2"),
+                sw2.pin("3"),
+                sw2.pin("4"),
             ],
             color="#475569",
         )
@@ -1836,15 +1881,16 @@ def build_carrier_board_wiring(
                 u3.pin("5"),
                 c7.pin("1"),
                 u4.pin("VDD"),
+                u4.pin("VDD_8"),
                 c8.pin("1"),
                 r5.pin("1"),
                 c4.pin("1"),
                 c5.pin("1"),
                 u8.pin("8"),
                 u7.pin("3"),
-                u6.pin("5"),
-                u6.pin("16"),
-                d1.pin("4"),
+                u6.pin("4"),
+                u6.pin("8"),
+                d1.pin("2"),
                 u9.pin("4"),
                 u9.pin("19"),
                 j5.pin("1"),
@@ -1911,7 +1957,7 @@ def build_carrier_board_wiring(
         Net(name="OSC_OUT", pins=[mcu.pin("F1"), y1.pin("3"), c10.pin("1")], color="#10b981", priority=2)
         Net(
             name="NRST",
-            pins=[mcu.pin("F3"), r5.pin("2"), c11.pin("1"), jp1.pin("2"), sw1.pin("1")],
+            pins=[mcu.pin("F3"), r5.pin("2"), c11.pin("1"), jp1.pin("2"), sw1.pin("1"), sw1.pin("2")],
             color="#eab308",
             priority=21,
         )
@@ -1924,13 +1970,14 @@ def build_carrier_board_wiring(
         Net(name="LED_AUD_K", pins=[d5.pin("2"), r10.pin("1")], color="#ea580c")
         Net(name="LED_PERIPH_K", pins=[d6.pin("2"), r11.pin("1")], color="#dc2626")
         Net(name="LED_MCU_K", pins=[d7.pin("2"), r12.pin("1")], color="#ea580c")
-        Net(name="BLE_RX", pins=[mcu.pin("T2"), u11.pin("RXD")], color="#2563eb", priority=9)
+        Net(name="BLE_RX", pins=[mcu.pin("P1"), u11.pin("RXD")], color="#2563eb", priority=9)
         Net(name="BLE_RTS", pins=[mcu.pin("T1"), u11.pin("RTS")], color="#3b82f6", priority=10)
-        Net(name="BLE_TX", pins=[mcu.pin("T3"), u11.pin("TXD")], color="#059669", priority=11)
-        Net(name="BLE_CTS", pins=[mcu.pin("T4"), u11.pin("CTS")], color="#10b981", priority=12)
-        Net(name="BLE_RESET_N", pins=[u11.pin("RESET_N"), sw2.pin("1")], color="#f97316", priority=13)
-        Net(name="BLE_SWDCLK", pins=[u11.pin("SWDCLK"), j15.pin("4")], color="#4169e1", priority=13)
-        Net(name="BLE_SWDIO", pins=[u11.pin("SWDIO"), j15.pin("2")], color="#1e90ff", priority=14)
+        Net(name="BLE_TX", pins=[mcu.pin("P2"), u11.pin("TXD")], color="#059669", priority=11)
+        Net(name="BLE_CTS", pins=[mcu.pin("U1"), u11.pin("CTS")], color="#10b981", priority=12)
+        Net(name="BLE_RESET_N", pins=[u11.pin("RESET_N"), sw2.pin("1"), sw2.pin("2")], color="#f97316", priority=13)
+        # NINA-B312 marks pins 11/15 as RSVD (SWD disabled); kept wired only to DNP J15 for NINA-B30 pin compatibility
+        Net(name="BLE_SWDCLK", pins=[u11.pin("RSVD_11"), j15.pin("4")], color="#4169e1", priority=13)
+        Net(name="BLE_SWDIO", pins=[u11.pin("RSVD_15"), j15.pin("2")], color="#1e90ff", priority=14)
         Net(name="NFC1", pins=[u11.pin("NFC1"), c18.pin("1"), j16.pin("1")], color="#8b5cf6", priority=15)
         Net(name="NFC2", pins=[u11.pin("NFC2"), c19.pin("1"), j16.pin("2")], color="#a855f7", priority=16)
         Net(
@@ -1947,19 +1994,21 @@ def build_carrier_board_wiring(
         Net(name="CAP_RX1", pins=[u2.pin("CR1"), j2.pin("CAP_RX1"), j4.pin("CAP_RX1")], color="#0369a1", priority=31)
         Net(name="CAP_RX0", pins=[u2.pin("CR0"), j2.pin("CAP_RX0"), j4.pin("CAP_RX0")], color="#0891b2", priority=32)
         Net(name="CAP_CT8", pins=[u2.pin("CT8"), j2.pin("NC3")], color="#0284c7", priority=33)
-        Net(name="PDM_CLK", pins=[mcu.pin("G2"), u4.pin("BCLK")], color="#a855f7", priority=13)
-        Net(name="PDM_DAT", pins=[mcu.pin("H1"), u4.pin("DIN")], color="#9333ea", priority=14)
-        Net(name="PDM_LRCLK", pins=[mcu.pin("J1"), u4.pin("LRCLK")], color="#c084fc", priority=15)
+        Net(name="PDM_CLK", pins=[mcu.pin("K2"), u4.pin("BCLK")], color="#a855f7", priority=13)
+        Net(name="PDM_DAT", pins=[mcu.pin("H3"), u4.pin("DIN")], color="#9333ea", priority=14)
+        Net(name="PDM_LRCLK", pins=[mcu.pin("L2"), u4.pin("LRCLK")], color="#c084fc", priority=15)
         Net(name="SPK_P", pins=[u4.pin("OUTP"), u5.pin("1")], color="#e11d48")
         Net(name="SPK_N", pins=[u4.pin("OUTN"), u5.pin("2")], color="#be123c")
         Net(name="VREGD", pins=[u2.pin("VREGD"), c12.pin("1")], color="#0891b2")
         Net(name="VREGA", pins=[u2.pin("VREGA"), c14.pin("1")], color="#06b6d4")
-        Net(name="I2C0_SCL", pins=[u7.pin("7"), u6.pin("1"), mcu.pin("A10")], color="#22c55e", priority=15)
-        Net(name="I2C0_SDA", pins=[u7.pin("8"), u6.pin("2"), mcu.pin("B10")], color="#16a34a", priority=16)
+        Net(name="I2C0_SCL", pins=[u7.pin("7"), u6.pin("7"), mcu.pin("A10")], color="#22c55e", priority=15)
+        Net(name="I2C0_SDA", pins=[u7.pin("8"), u6.pin("5"), mcu.pin("B10")], color="#16a34a", priority=16)
+        Net(name="LP5009_IREF", pins=[u6.pin("9"), r13.pin("1")], color="#f59e0b")
+        Net(name="LP5009_VCAP", pins=[u6.pin("10"), c20.pin("1")], color="#0891b2")
         Net(name="FUEL_ALRT", pins=[u7.pin("5"), mcu.pin("G5")], color="#eab308", priority=24)
-        Net(name="LED_R", pins=[u6.pin("6"), d1.pin("1")], color="#ef4444")
-        Net(name="LED_G", pins=[u6.pin("7"), d1.pin("2")], color="#22c55e")
-        Net(name="LED_B", pins=[u6.pin("8"), d1.pin("3")], color="#3b82f6")
+        Net(name="LED_R", pins=[u6.pin("12"), d1.pin("1")], color="#ef4444")
+        Net(name="LED_G", pins=[u6.pin("13"), d1.pin("4")], color="#22c55e")
+        Net(name="LED_B", pins=[u6.pin("14"), d1.pin("3")], color="#3b82f6")
         Net(name="FLEX0_A_CS0_N", pins=[u8.pin("1"), mcu.pin("B17")], color="#6366f1", priority=9)
         Net(name="FLEX0_A_IO2", pins=[u8.pin("3"), mcu.pin("F17")], color="#a5b4fc", priority=10)
         Net(name="FLEX0_A_IO3", pins=[u8.pin("7"), mcu.pin("F16")], color="#c7d2fe", priority=11)
@@ -1982,8 +2031,8 @@ def build_carrier_board_wiring(
         Net(name="UART0_RTS", pins=[u9.pin("11"), mcu.pin("E10")], color="#6d28d9", priority=26)
         Net(name="UART0_TXD", pins=[u9.pin("5"), mcu.pin("A6")], color="#7c3aed", priority=3)
         Net(name="UART0_RXD", pins=[u9.pin("1"), mcu.pin("B6")], color="#8b5cf6", priority=4)
-        Net(name="USB_DP", pins=[u9.pin("15"), j3.pin("DP1")], color="#ec4899", priority=21)
-        Net(name="USB_DM", pins=[u9.pin("16"), j3.pin("DN1")], color="#db2777", priority=22)
+        Net(name="USB_DP", pins=[u9.pin("15"), j3.pin("DP1"), j3.pin("DP2")], color="#ec4899", priority=21)
+        Net(name="USB_DM", pins=[u9.pin("16"), j3.pin("DN1"), j3.pin("DN2")], color="#db2777", priority=22)
         Net(name="FTDI_3V3", pins=[u9.pin("17"), u9.pin("24")], color="#f43f5e", priority=25)
         Net(name="DTR_N", pins=[u9.pin("2"), j10.pin("3")], color="#64748b")
         Net(name="DSR_N", pins=[u9.pin("9"), j10.pin("7")], color="#64748b")

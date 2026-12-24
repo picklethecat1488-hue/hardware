@@ -103,6 +103,8 @@ class BuildFootprint(BuildPart):
                 p_dict["signal_name"] = p.signal_name
             if p.drill_dia_mm is not None:
                 p_dict["drill_dia_mm"] = p.drill_dia_mm
+            if p.drill_size_mm is not None:
+                p_dict["drill_size_mm"] = list(p.drill_size_mm)
             if getattr(p, "_explicit_label", False) and p.label is not None:
                 p_dict["label"] = p.label
             pins_data.append(p_dict)
@@ -135,6 +137,7 @@ class Pad:
         pad_type: Union[PadType, str] = PadType.SMD,
         side: Union[PinSide, str, Sequence[Union[PinSide, str]]] = PinSide.LEFT,
         drill_dia_mm: Optional[float] = None,
+        drill_size_mm: Optional[Tuple[float, float]] = None,
         pin_name: Optional[Union[str, Sequence[str]]] = None,
         signal_name: Optional[Union[str, Sequence[str]]] = None,
         label: Optional[Union[str, Sequence[str]]] = None,
@@ -230,6 +233,7 @@ class Pad:
                     pad_shape=resolved_shape,
                     pad_size_mm=size,
                     drill_dia_mm=drill_dia_mm,
+                    drill_size_mm=drill_size_mm,
                 )
                 pin_model._explicit_label = p_lbl is not None
                 ctx.pins.append(pin_model)
@@ -252,6 +256,7 @@ class Pad:
                 pad_shape=resolved_shape,
                 pad_size_mm=size,
                 drill_dia_mm=drill_dia_mm,
+                drill_size_mm=drill_size_mm,
             )
             pin_model._explicit_label = p_lbl is not None
             ctx.pins.append(pin_model)

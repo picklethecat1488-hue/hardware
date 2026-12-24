@@ -1156,3 +1156,80 @@ def test_drc_schematic_unconnected_pin() -> None:
         assert "J16" in nfc2_violation.description
     finally:
         SchematicWireSegmentPlanner.compute_sheet_wire_segments_for_plan = orig_method
+
+
+def test_drc_through_hole_via_bridges_inner_layers(base_pcb_config: PCBConfig) -> None:
+    """Verify F.Cu..B.Cu through-hole vias bridge inner copper layers (In2.Cu) in continuity and antenna checks."""
+    from model.pcb import LayerType, StackupLayerModel, StackupModel
+    from model.wiring import FootprintModel, NetModel, PinModel, Wiring
+
+    base_pcb_config.stackup = StackupModel(
+        layers=[
+            StackupLayerModel(name="F.Cu", layer_type=LayerType.SIGNAL, thickness_mm=0.035),
+            StackupLayerModel(name="Prepreg1", layer_type=LayerType.DIELECTRIC, thickness_mm=0.1, material="FR4"),
+            StackupLayerModel(name="In1.Cu", layer_type=LayerType.GROUND, thickness_mm=0.035),
+            StackupLayerModel(name="Core", layer_type=LayerType.DIELECTRIC, thickness_mm=0.5, material="FR4"),
+            StackupLayerModel(name="In2.Cu", layer_type=LayerType.SIGNAL, thickness_mm=0.035),
+            StackupLayerModel(name="Prepreg2", layer_type=LayerType.DIELECTRIC, thickness_mm=0.1, material="FR4"),
+            StackupLayerModel(name="B.Cu", layer_type=LayerType.SIGNAL, thickness_mm=0.035),
+        ]
+    )
+    wiring = Wiring.from_models(
+        footprints=[
+            FootprintModel(
+                name="U1",
+                package="0402",
+                position=(-5.0, 0.0, 0.0),
+                dimensions=(1.0, 0.5, 0.4),
+                layer="F.Cu",
+                pins=[PinModel(name="1", position=(0.0, 0.0, 0.0), pad_type="smd", pad_size_mm=(0.5, 0.5))],
+            ),
+            FootprintModel(
+                name="U2",
+                package="0402",
+                position=(5.0, 0.0, 0.0),
+                dimensions=(1.0, 0.5, 0.4),
+                layer="F.Cu",
+                pins=[PinModel(name="1", position=(0.0, 0.0, 0.0), pad_type="smd", pad_size_mm=(0.5, 0.5))],
+            ),
+        ],
+        nets=[NetModel(name="SIG_IN2", pins=[("U1", "1"), ("U2", "1")], color="#ff0000")],
+    )
+    base_pcb_config.vias = [
+        ViaModel(
+            net="SIG_IN2",
+            position_mm=(-3.0, 0.0),
+            pad_diameter_mm=0.36,
+            drill_diameter_mm=0.16,
+            layer_start="F.Cu",
+            layer_end="B.Cu",
+        ),
+        ViaModel(
+            net="SIG_IN2",
+            position_mm=(3.0, 0.0),
+            pad_diameter_mm=0.36,
+            drill_diameter_mm=0.16,
+            layer_start="F.Cu",
+            layer_end="B.Cu",
+        ),
+    ]
+    base_pcb_config.traces = [
+        TraceSegmentModel(net="SIG_IN2", layer="F.Cu", width_mm=0.12, start_mm=(-5.0, 0.0), end_mm=(-3.0, 0.0)),
+        TraceSegmentModel(net="SIG_IN2", layer="In2.Cu", width_mm=0.12, start_mm=(-3.0, 0.0), end_mm=(3.0, 0.0)),
+        TraceSegmentModel(net="SIG_IN2", layer="F.Cu", width_mm=0.12, start_mm=(3.0, 0.0), end_mm=(5.0, 0.0)),
+    ]
+
+    report = PCBDesignRulesChecker(base_pcb_config).check_all(wiring=wiring)
+    continuity_or_antenna = [
+        v
+        for v in report.violations
+        if v.rule_name
+        in (
+            DRCRuleName.NET_ROUTING_INCOMPLETE,
+            DRCRuleName.DISCONNECTED_TRACE_SEGMENT,
+            DRCRuleName.ANTENNA_TRACE_DETECTED,
+        )
+    ]
+    assert continuity_or_antenna == [], (
+        f"Expected inner-layer trace bridged by F.Cu..B.Cu vias, got {continuity_or_antenna}"
+    )

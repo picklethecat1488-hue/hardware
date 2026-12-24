@@ -1420,11 +1420,20 @@ class PCBDesignRulesChecker:
                 p2 = (round(tr.end_mm[0], 2), round(tr.end_mm[1], 2), tr.layer)
                 uf.union(p1, p2)
 
-            # 2. Add via connections across layers
+            # 2. Add via connections across all spanned copper layers (through-hole F.Cu..B.Cu bridges inner layers)
+            cu_layers = [
+                lay.name
+                for lay in (self.config.stackup.layers if self.config.stackup and self.config.stackup.layers else [])
+                if lay.name.endswith(".Cu")
+            ] or ["F.Cu", "B.Cu"]
             for v in net_v:
-                p_f = (round(v.position_mm[0], 2), round(v.position_mm[1], 2), "F.Cu")
-                p_b = (round(v.position_mm[0], 2), round(v.position_mm[1], 2), "B.Cu")
-                uf.union(p_f, p_b)
+                vx_r, vy_r = round(v.position_mm[0], 2), round(v.position_mm[1], 2)
+                p_start = (vx_r, vy_r, v.layer_start)
+                p_end = (vx_r, vy_r, v.layer_end)
+                uf.union(p_start, p_end)
+                if v.layer_start == "F.Cu" and v.layer_end == "B.Cu":
+                    for lay_name in cu_layers:
+                        uf.union(p_start, (vx_r, vy_r, lay_name))
 
             # 3. Connect co-located trace vertices, vias, and T-junctions
             all_nodes = list(uf.parent.keys())
@@ -2202,13 +2211,15 @@ class PCBDesignRulesChecker:
                 if connected_to_trace:
                     continue
 
-                # Check connection to a via of the same net
+                # Check connection to a via of the same net (through-hole F.Cu..B.Cu spans inner layers)
                 connected_to_via = False
                 for vx, vy, l_start, l_end, v_r in via_targets.get(tr.net, []):
-                    if tr.layer in (l_start, l_end) or l_start == "all":
-                        if math.hypot(pt_x - vx, pt_y - vy) <= v_r + 0.10:
-                            connected_to_via = True
-                            break
+                    spans_layer = (
+                        tr.layer in (l_start, l_end) or l_start == "all" or (l_start == "F.Cu" and l_end == "B.Cu")
+                    )
+                    if spans_layer and math.hypot(pt_x - vx, pt_y - vy) <= v_r + 0.10:
+                        connected_to_via = True
+                        break
                 if connected_to_via:
                     continue
 

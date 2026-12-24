@@ -84,7 +84,7 @@
 {% endif %}
 {% for pin in fp.pins %}
 {% if pin.pad_type == "thru_hole" %}
-    (pad "{{ pin.name }}" thru_hole {{ pin.pad_shape }} (at {{ pin.x_mm }} {{ pin.y_mm }}{% if fp.rotation and fp.rotation[2] %} {{ fp.rotation[2] }}{% endif %}) (size {{ pin.pad_size_x }} {{ pin.pad_size_y }}) (drill {{ pin.drill_dia_mm or 0.7 }}) (layers "*.Cu" "*.Mask") (net {{ pin.net_idx }} "{{ pin.net_name }}"))
+    (pad "{{ pin.name }}" thru_hole {{ pin.pad_shape }} (at {{ pin.x_mm }} {{ pin.y_mm }}{% if fp.rotation and fp.rotation[2] %} {{ fp.rotation[2] }}{% endif %}) (size {{ pin.pad_size_x }} {{ pin.pad_size_y }}) ({% if pin.drill_size_x and pin.drill_size_y %}drill oval {{ pin.drill_size_x }} {{ pin.drill_size_y }}{% else %}drill {{ pin.drill_dia_mm or 0.7 }}{% endif %}) (layers "*.Cu" "*.Mask") (net {{ pin.net_idx }} "{{ pin.net_name }}"))
 {% else %}
     (pad "{{ pin.name }}" smd {{ pin.pad_shape }} (at {{ pin.x_mm }} {{ pin.y_mm }}{% if fp.rotation and fp.rotation[2] %} {{ fp.rotation[2] }}{% endif %}) (size {{ pin.pad_size_x }} {{ pin.pad_size_y }}) (layers "{{ fp.layer }}" "{{ fp.paste_layer }}" "{{ fp.mask_layer }}") (net {{ pin.net_idx }} "{{ pin.net_name }}"))
 {% endif %}

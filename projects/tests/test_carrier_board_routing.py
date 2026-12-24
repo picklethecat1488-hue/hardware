@@ -12,8 +12,8 @@ def test_regression_bug_219_reset_relocation_and_horizontal_jumpers() -> None:
     """Verify BUG-219: Relocate RESET button, remove grouping borders, orient jumpers horizontally.
 
     Asserts that:
-    1. SW1 (RESET button) is moved out of the overrides group and placed centrally below U1 at (0.0, -11.0).
-    2. RESET silkscreen label is placed between U1 and SW1 at (0.0, -9.2).
+    1. SW1 (RESET button, PTS645SL43SMTR92LFS 6x6mm body / 9.5mm lead span) is placed clear of U1/R6/D7 at (-3.5, -17.0).
+    2. RESET silkscreen label is placed adjacent to SW1 at (-3.5, -13.0).
     3. Rectangular grouping borders around STATUS and OVERRIDES are removed.
     4. Jumpers JP1, JP2, JP3, JP4 are oriented horizontally with rotation (0.0, 0.0, 0.0).
     5. Silkscreen text labels (NRST, BOOT0, ISP, VBUS) are positioned to the right of each jumper at X=14.0.
@@ -28,17 +28,17 @@ def test_regression_bug_219_reset_relocation_and_horizontal_jumpers() -> None:
 
     fp_map = {fp.name: fp for fp in wiring.footprints}
 
-    # 1. SW1 relocation
+    # 1. SW1 relocation (shifted clear of U1/R6/C5/D7 for real 9.5x6.0mm PTS645 gullwing span)
     assert "SW1" in fp_map
     sw1 = fp_map["SW1"]
-    assert abs(sw1.position[0] - 0.0) < 0.1, f"SW1 X position must be 0.0, got {sw1.position[0]}"
-    assert abs(sw1.position[1] - (-11.0)) < 0.1, f"SW1 Y position must be -11.0, got {sw1.position[1]}"
+    assert abs(sw1.position[0] - (-3.5)) < 0.1, f"SW1 X position must be -3.5, got {sw1.position[0]}"
+    assert abs(sw1.position[1] - (-17.0)) < 0.1, f"SW1 Y position must be -17.0, got {sw1.position[1]}"
     assert abs(sw1.rotation[2] - 0.0) < 0.1, f"SW1 rotation must be 0.0, got {sw1.rotation}"
 
     # 2. RESET silkscreen label
     reset_text = next(t for t in pcb_cfg.silkscreen_texts if t.layer == "F.SilkS" and t.text == "RESET")
-    assert abs(reset_text.position[0] - 0.0) < 0.1, f"RESET text X must be 0.0, got {reset_text.position[0]}"
-    assert abs(reset_text.position[1] - (-9.2)) < 0.2, f"RESET text Y must be -9.2, got {reset_text.position[1]}"
+    assert abs(reset_text.position[0] - (-3.5)) < 0.1, f"RESET text X must be -3.5, got {reset_text.position[0]}"
+    assert abs(reset_text.position[1] - (-13.0)) < 0.2, f"RESET text Y must be -13.0, got {reset_text.position[1]}"
 
     # 3. Rectangular grouping borders removed
     rect_frames = [

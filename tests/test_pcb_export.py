@@ -825,3 +825,54 @@ def test_pcb_exporter_package_supplier_files_delegation(tmp_path: Path) -> None:
     assert str(board_dir / "gerbers.zip") in zips
     assert (board_dir / "test_board" / "project_summary.txt").is_file()
     assert (board_dir / "test_board" / "impedance_control_info.txt").is_file()
+
+
+def test_export_kicad_pcb_orthogonal_silkscreen_and_slotted_drill(tmp_path: Path, mock_pcb_config: PCBConfig) -> None:
+    """Verify exported KiCad PCB emits orthogonal corner ticks (no diagonal slash) and oval drill slots."""
+    import re
+    from model.wiring import FootprintModel, PinModel, NetModel, Wiring
+    from provider.pcb.exporter import PCBExporter
+
+    wiring = Wiring.from_models(
+        footprints=[
+            FootprintModel(
+                name="J3",
+                package="USB-C-16P",
+                position=(0.0, 0.0, 0.0),
+                dimensions=(8.94, 6.5, 3.16),
+                layer="F.Cu",
+                pins=[
+                    PinModel(
+                        name="S1",
+                        position=(-4.32, -2.0, 0.0),
+                        pad_type="thru_hole",
+                        pad_shape="oval",
+                        pad_size_mm=(1.0, 1.8),
+                        drill_size_mm=(0.6, 1.4),
+                    ),
+                    PinModel(
+                        name="P1",
+                        position=(0.0, -2.55, 0.0),
+                        pad_type="smd",
+                        pad_shape="rect",
+                        pad_size_mm=(0.3, 1.0),
+                    ),
+                ],
+            )
+        ],
+        nets=[NetModel(name="GND", pins=[("J3", "S1")], color="#00ff00")],
+    )
+    out = tmp_path / "slot_test.kicad_pcb"
+    PCBExporter(mock_pcb_config, wiring).export_kicad_pcb(out)
+    text = out.read_text(encoding="utf-8")
+
+    assert "(drill oval 0.6 1.4)" in text
+    lines = [
+        tuple(map(float, m.groups()))
+        for m in re.finditer(r"\(fp_line \(start ([\-\d.]+) ([\-\d.]+)\) \(end ([\-\d.]+) ([\-\d.]+)\)", text)
+    ]
+    assert len(lines) == 8
+    for x1, y1, x2, y2 in lines:
+        assert abs(x1 - x2) < 1e-4 or abs(y1 - y2) < 1e-4, f"Unexpected diagonal corner tick: {(x1, y1, x2, y2)}"
+    # Silkscreen corner X span must clear local pad edge at |x| = 4.32 + 0.50 = 4.82 mm
+    assert max(max(abs(x1), abs(x2)) for x1, _, x2, _ in lines) >= 4.82 + 0.25 - 1e-3

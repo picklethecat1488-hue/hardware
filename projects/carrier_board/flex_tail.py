@@ -150,12 +150,12 @@ def build_flex_tail_assembly_test() -> AssemblyTestModel:
 def get_flex_tail_traces() -> List[TraceSegmentModel]:
     """Return pre-routed copper trace segments on F.Cu for the flexible polyimide tail."""
     with BuildTraces(default_layer="F.Cu", default_width_mm=0.15) as bt:
-        # Net CAP_TX2 (Left outermost sensing drive line & button taps)
+        # Net CAP_TX2 (Left outermost sensing drive line & button taps; J4 pad 10 at (-2.75, -24.60))
         with BuildLine():
             Polyline(
-                (1.0, -22.75),
-                (1.0, -24.2),
-                (-7.5, -24.2),
+                (-2.75, -24.60),
+                (-2.75, -23.0),
+                (-7.5, -23.0),
                 (-7.5, -19.5),
                 (-6.6, -18.6),
                 (-6.6, 7.0),
@@ -165,13 +165,12 @@ def get_flex_tail_traces() -> List[TraceSegmentModel]:
             Line((-6.6, 18.0), (-4.0, 18.0))
             make_trace("CAP_TX2")
 
-        # Net CAP_TX1 (Left intermediate sensing drive line & slider taps)
+        # Net CAP_TX1 (Left intermediate sensing drive line & slider taps; J4 pad 11 at (-2.25, -24.60))
         with BuildLine():
             Polyline(
-                (2.0, -22.75),
-                (2.0, -22.0),
-                (1.8, -21.8),
-                (-6.5, -21.8),
+                (-2.25, -24.60),
+                (-2.25, -22.2),
+                (-6.5, -22.2),
                 (-6.5, -19.5),
                 (-6.0, -19.0),
                 (-6.0, -3.0),
@@ -181,14 +180,12 @@ def get_flex_tail_traces() -> List[TraceSegmentModel]:
             Line((-6.0, 2.0), (-5.0, 2.0))
             make_trace("CAP_TX1")
 
-        # Net CAP_TX0 (Left innermost sensing drive line & slider taps)
+        # Net CAP_TX0 (Left innermost sensing drive line & slider taps; J4 pad 12 at (-1.75, -24.60))
         with BuildLine():
             Polyline(
-                (3.0, -22.75),
-                (3.0, -22.0),
-                (3.5, -21.5),
-                (3.5, -20.5),
-                (-5.4, -20.5),
+                (-1.75, -24.60),
+                (-1.75, -21.4),
+                (-5.4, -21.4),
                 (-5.4, -13.0),
                 (-5.4, -8.0),
             )
@@ -196,23 +193,23 @@ def get_flex_tail_traces() -> List[TraceSegmentModel]:
             Line((-5.4, -8.0), (-5.0, -8.0))
             make_trace("CAP_TX0")
 
-        # Net CAP_RX0 (Right innermost sensing receive line & slider tap)
+        # Net CAP_RX0 (Right innermost sensing receive line & slider tap; J4 pad 14 at (-0.75, -24.60))
         with BuildLine():
             Polyline(
-                (5.0, -22.75),
-                (5.0, -22.0),
-                (5.4, -21.6),
+                (-0.75, -24.60),
+                (-0.75, -22.0),
+                (5.4, -22.0),
                 (5.4, -13.0),
                 (5.0, -13.0),
             )
             make_trace("CAP_RX0")
 
-        # Net CAP_RX1 (Right intermediate sensing receive line & slider taps)
+        # Net CAP_RX1 (Right intermediate sensing receive line & slider taps; J4 pad 15 at (-0.25, -24.60))
         with BuildLine():
             Polyline(
-                (6.0, -22.75),
-                (6.0, -22.0),
-                (6.45, -21.55),
+                (-0.25, -24.60),
+                (-0.25, -22.7),
+                (6.45, -22.7),
                 (6.45, -19.5),
                 (6.0, -19.0),
                 (6.0, -8.0),
@@ -222,12 +219,12 @@ def get_flex_tail_traces() -> List[TraceSegmentModel]:
             Line((6.0, -3.0), (5.0, -3.0))
             make_trace("CAP_RX1")
 
-        # Net CAP_RX2 (Right outermost sensing receive line & button taps)
+        # Net CAP_RX2 (Right outermost sensing receive line & button taps; J4 pad 16 at (0.25, -24.60))
         with BuildLine():
             Polyline(
-                (7.0, -22.75),
-                (7.0, -21.7),
-                (6.8, -21.5),
+                (0.25, -24.60),
+                (0.25, -23.4),
+                (6.8, -23.4),
                 (6.8, -19.5),
                 (6.6, -19.0),
                 (6.6, 2.0),
@@ -239,13 +236,13 @@ def get_flex_tail_traces() -> List[TraceSegmentModel]:
             Line((6.6, 18.0), (4.0, 18.0))
             make_trace("CAP_RX2")
 
-        # Net CAP_RX3 (Perimeter guard / proximity loop enclosing sensing tail)
+        # Net CAP_RX3 (Perimeter guard / proximity loop enclosing sensing tail; J4 pad 13 at (-1.25, -24.60))
         with BuildLine():
             Polyline(
-                (4.0, -22.75),
-                (4.0, -24.2),
-                (7.4, -24.2),
-                (7.4, -18.5),
+                (-1.25, -24.60),
+                (-1.25, -25.8),
+                (7.80, -25.8),
+                (7.80, -18.5),
                 (7.1, -18.1),
                 (7.1, 24.5),
                 (-7.1, 24.5),

@@ -7,19 +7,29 @@ from model.wiring import PinSide
 from provider.pcb.footprint import BuildFootprint, Pad, PadShape, PadType, footprint
 
 
-@footprint("SW_PUSH_SMD", dimensions=(3.0, 2.5, 1.5))
+@footprint("SW_PUSH_SMD", dimensions=(6.0, 6.0, 4.3))
 def fp_sw_push_smd() -> BuildFootprint:
-    """SMD tactile momentary push button switch."""
-    with BuildFootprint("SW_PUSH_SMD", dimensions=(3.0, 2.5, 1.5)) as fp:
-        with Locations([(-1.4, 0.0), (1.4, 0.0)]):
+    """C&K PTS645SL43SMTR92LFS 6x6mm 4-lead SMD tactile momentary push button switch."""
+    with BuildFootprint("SW_PUSH_SMD", dimensions=(6.0, 6.0, 4.3)) as fp:
+        with Locations([(-3.98, 2.25), (3.98, 2.25)]):
             Pad(
                 name=["1", "2"],
-                size=(0.8, 1.2),
+                number=["1", "2"],
+                size=(1.55, 1.3),
                 shape=PadShape.ROUNDRECT,
                 pad_type=PadType.SMD,
                 side=[PinSide.LEFT, PinSide.RIGHT],
             )
-        Box(3.0, 2.5, 1.5)
+        with Locations([(-3.98, -2.25), (3.98, -2.25)]):
+            Pad(
+                name=["3", "4"],
+                number=["3", "4"],
+                size=(1.55, 1.3),
+                shape=PadShape.ROUNDRECT,
+                pad_type=PadType.SMD,
+                side=[PinSide.LEFT, PinSide.RIGHT],
+            )
+        Box(6.0, 6.0, 4.3)
     return fp
 
 
@@ -178,20 +188,25 @@ def fp_xtal_3225_4p() -> BuildFootprint:
     return fp
 
 
-@footprint("LED_RGB_4P", dimensions=(2.1, 2.1, 1.0))
+@footprint("LED_RGB_4P", dimensions=(3.5, 2.8, 1.9))
 def fp_led_rgb_4p() -> BuildFootprint:
-    """4-lead RGB surface mount LED."""
-    with BuildFootprint("LED_RGB_4P", dimensions=(2.1, 2.1, 1.0)) as fp:
-        with Locations([(-0.8, -0.8), (0.8, -0.8), (0.8, 0.8), (-0.8, 0.8)]):
+    """Cree CLV1A-FKB SMD3528 (3.2x2.8mm body, 3.5mm lead span) 4-PLCC RGB LED.
+
+    Pin assignment per Cree CLV1A-FKB datasheet (KiCad Y-down top view, CCW from pin 1 bevel):
+      1 = Red cathode, 2 = Common Anode, 3 = Blue cathode, 4 = Green cathode.
+    """
+    with BuildFootprint("LED_RGB_4P", dimensions=(3.5, 2.8, 1.9)) as fp:
+        with Locations([(-1.25, -0.7), (-1.25, 0.7), (1.25, 0.7), (1.25, -0.7)]):
             Pad(
                 name=["1", "2", "3", "4"],
-                label=["A", "R", "G", "B"],
-                size=(0.7, 0.7),
+                number=["1", "2", "3", "4"],
+                label=["R", "A", "B", "G"],
+                size=(1.0, 0.8),
                 shape=PadShape.ROUNDRECT,
                 pad_type=PadType.SMD,
-                side=[PinSide.LEFT, PinSide.RIGHT, PinSide.RIGHT, PinSide.LEFT],
+                side=[PinSide.LEFT, PinSide.LEFT, PinSide.RIGHT, PinSide.RIGHT],
             )
-        Box(2.1, 2.1, 1.0)
+        Box(3.2, 2.8, 1.9)
     return fp
 
 
