@@ -10,3 +10,7 @@
 #### Description
 
 Row 14 of EQ of T-E68W908185A.xlsx: FH12-30S-0.5SH(55) (30-pos 0.50mm pitch single-row right-angle bottom-contact FPC) does not match board pads. provider/footprints/ic.py FPC-30P-0.5MM places 17 pads at 1.0mm pitch on y=0.0 plus 13 NC pads at 1.0mm pitch on y=1.6 instead of 30 single-row 0.50mm pitch pads (14.50mm span) plus mounting tabs. flex_tail J4 shares FPC-30P-0.5MM and must be updated together.
+
+#### Attached Commits
+
+- `e371e464`
