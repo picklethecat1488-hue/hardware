@@ -14,3 +14,7 @@ Row 27 of EQ of T-E68W908185A.xlsx: PTS645SL43SMTR92LFS is a 4-pin 6x6mm SMT tac
 #### Attached Commits
 
 - `e371e464`
+
+#### Review Tasks & Functional Checklist
+
+- [ ] <!-- task:cecb02c1 --> Inspect SW_PUSH_SMD 6x6 mm 4-pad footprint in Scope | `python tools/scope.py footprints/SW_PUSH_SMD`
