@@ -1,0 +1,12 @@
+# 🔴 `[BUG-METALLIC-SAWFLY-759]` PCBWay SMT EQ (T-E68W908185A): J5 BOM specifies SMT FTSH-105-01-L-DV-K on through-hole 2x5 1.27mm footprint
+
+- **UUID**: `2cf6c117-5ce1-4820-b43b-f6945891b1b9`
+- **ID**: `BUG-METALLIC-SAWFLY-759`
+- **Status**: `OPEN`
+- **Severity**: `HIGH`
+- **Category**: `PCB`
+- **Component**: `carrier_board`
+
+#### Description
+
+Row 16 of EQ of T-E68W908185A.xlsx: carrier_board.py specifies Samtec FTSH-105-01-L-DV-K (-DV = SMT gull-wing) on pin_header_2x5_1.27mm, which is a through-hole footprint (0.65mm drills, 1.27mm pitch). Change J5 MPN to through-hole variant FTSH-105-01-L-D (or convert J5 footprint to SMT).
