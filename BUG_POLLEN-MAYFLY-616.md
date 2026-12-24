@@ -14,3 +14,7 @@ Row 11 of EQ of T-E68W908185A.xlsx: consigned Cree CLV1A-FKB-CK1VW1DE1BB7C3C3 is
 #### Attached Commits
 
 - `e371e464`
+
+#### Review Tasks & Functional Checklist
+
+- [ ] <!-- task:334a1019 --> Inspect LED_RGB_4P 3.5x2.8 mm Y-down CCW footprint in Scope | `python tools/scope.py footprints/LED_RGB_4P`
