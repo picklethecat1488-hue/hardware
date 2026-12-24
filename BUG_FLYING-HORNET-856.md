@@ -10,3 +10,7 @@
 #### Description
 
 Row 39 of EQ of T-E68W908185A.xlsx: consigned ECS-240-8-30B-CKM is 5032 (5.0x3.2mm nom, measured 4.97x3.19mm) and does not fit XTAL-3225-4P (3.2x2.5mm, 3.43x2.50mm pad span). BUG-SEGMENTED-PALOLO-739 intended to update Y1 to 3225 ECS-240-8-32B-CKM, but carrier_board.py line 1406 still specifies ECS-240-8-30B-CKM. Silkscreen also overlaps Y1 pads.
+
+#### Review Tasks & Functional Checklist
+
+- [ ] <!-- task:415ca9c7 --> Verify Y1 uses 3225 MPN ECS-240-8-33B2-CKM-TR3 (50-ECS-240-8-33B2-CKM-TR3CT-ND) in BOM | `grep Y1 build/bom/carrier_board/carrier_board_bom.csv`
