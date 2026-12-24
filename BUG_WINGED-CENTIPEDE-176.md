@@ -18,3 +18,4 @@ Row 14 of EQ of T-E68W908185A.xlsx: FH12-30S-0.5SH(55) (30-pos 0.50mm pitch sing
 #### Review Tasks & Functional Checklist
 
 - [ ] <!-- task:1c249d47 --> Inspect FPC-30P-0.5MM single-row footprint and verify flex_tail KiCad 10 DRC | `python tools/scope.py footprints/FPC-30P-0.5MM`
+- [ ] <!-- task:bce1b9f7 --> Verify KiCad 10 DRC reports 0 violations and 0 unconnected items | `/Applications/KiCad/KiCad.app/Contents/MacOS/kicad-cli pcb drc --severity-all build/board/carrier_board/carrier_board.kicad_pcb`
