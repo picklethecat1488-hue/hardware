@@ -10,3 +10,7 @@
 #### Description
 
 Row 31 of EQ of T-E68W908185A.xlsx: MAX98357AETE+ does not match board land pattern. provider/footprints/ic.py QFN-16-AMP defines only 9 perimeter pads (4 left, 2 bottom, 2 right, 1 top) and omits the center exposed pad, whereas Maxim package 21-0136 (16L TQFN 3x3x0.75mm, 0.50mm pitch) requires 16 perimeter pads (4 per side) plus exposed pad.
+
+#### Attached Commits
+
+- `e371e464`
