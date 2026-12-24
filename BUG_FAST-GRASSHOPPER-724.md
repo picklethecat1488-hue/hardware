@@ -15,3 +15,4 @@ Supplier EQ for SMT order T-E68W908185A (EQ of T-E68W908185A.xlsx, rows 3, 9, an
 
 - [ ] <!-- task:1b06c7a1 --> Inspect replied PCBWay EQ responses for C17, C15/C16, and D8 (Rows 3, 9, and 13) | `cat feedback/attachments/BUG-FAST-GRASSHOPPER-724/EQ_of_T-E68W908185A_C15_C16_C17_D8.csv`
 - [ ] <!-- task:80e6e95e --> Verify current carrier_board BOM, centroid pos.csv, and B.Cu/B.Mask/B.Silkscreen Gerbers exclude C15, C16, C17, and D8 | `cat build/bom/carrier_board/carrier_board_pos.csv && cat build/bom/carrier_board/carrier_board_bom.csv`
+- [ ] <!-- task:0026cd1f --> Inspect carrier_board B.Cu back side in Scope to confirm empty bottom-right ground plane where C15-C17 and D8 were removed | `python tools/scope.py carrier_board/carrier_board`
