@@ -1165,8 +1165,8 @@ def build_carrier_board_wiring(
                 package="JST-PH-2P",
                 position=(-23.0, 16.0, 0.8),
                 rotation=(0.0, 0.0, 0.0),
-                mpn="S2B-PH-K-S",
-                supplier_pn="455-1165-ND",
+                mpn="B2B-PH-K-S",
+                supplier_pn="455-1704-ND",
                 sheet="USB-C Power & Battery Interface",
                 pin_sides=PinSideDef(left=["1"], right=["2"]),
             )

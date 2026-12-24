@@ -1149,3 +1149,18 @@ def test_regression_bug_metallic_sawfly_759_j5_through_hole_mpn() -> None:
     fp = THRU_HOLE_FOOTPRINTS[j5.package]
     assert len(fp.pins) == 10
     assert all(p.pad_type == "thru_hole" for p in fp.pins)
+
+
+def test_regression_bug_proboscid_moth_729_j13_top_entry_mpn() -> None:
+    """Verify BUG-PROBOSCID-MOTH-729: J13 uses top-entry B2B-PH-K-S (4.5mm deep) to clear C8."""
+    from projects.carrier_board.provider import CarrierBoardProvider
+
+    wiring = CarrierBoardProvider().wiring
+    j13 = next(c for c in wiring.footprints if c.name == "J13")
+    c8 = next(c for c in wiring.footprints if c.name == "C8")
+    assert j13.package == "JST-PH-2P"
+    assert j13.mpn == "B2B-PH-K-S"
+    assert j13.supplier_pn == "455-1704-ND"
+    # Verify B2B-PH-K-S (4.5mm deep; max ~2.8mm front wall from pin center) clears C8 0603 pad edge (0.4mm half-height)
+    dy = abs(c8.position[1] - j13.position[1])
+    assert dy - 0.4 > 2.8, f"J13 top-entry housing would encroach on C8 pad (dy={dy:.2f} mm)"
