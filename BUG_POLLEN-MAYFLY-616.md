@@ -10,3 +10,7 @@
 #### Description
 
 Row 11 of EQ of T-E68W908185A.xlsx: consigned Cree CLV1A-FKB-CK1VW1DE1BB7C3C3 is SMD3528 (3.5x2.8mm, 2.2mm pad vertical span), whereas provider/footprints/smd.py LED_RGB_4P is 2.1x2.1mm (2.3mm diagonal). In addition, the datasheet shows Pin 1=R cathode, Pin 2=Common Anode, Pin 3=B cathode, Pin 4=G cathode, but carrier_board.py wires d1.pin('4') to 3V3 instead of pin 2. Silkscreen also overlaps pads.
+
+#### Attached Commits
+
+- `e371e464`
