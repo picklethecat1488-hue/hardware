@@ -18,3 +18,4 @@ Row 38 of EQ of T-E68W908185A.xlsx: NINA-B312-02B does not match board land patt
 #### Review Tasks & Functional Checklist
 
 - [ ] <!-- task:99a259e0 --> Inspect MOD-BLE-PCB-ANT 39-pad NINA-B312 footprint in Scope | `python tools/scope.py footprints/MOD-BLE-PCB-ANT`
+- [ ] <!-- task:fdfa1421 --> Verify KiCad 10 DRC reports 0 violations and 0 unconnected items | `/Applications/KiCad/KiCad.app/Contents/MacOS/kicad-cli pcb drc --severity-all build/board/carrier_board/carrier_board.kicad_pcb`
