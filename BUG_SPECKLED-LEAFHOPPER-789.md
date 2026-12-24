@@ -18,3 +18,4 @@ Row 28 of EQ of T-E68W908185A.xlsx: consigned MCXN947VDFT solder balls do not ma
 #### Review Tasks & Functional Checklist
 
 - [ ] <!-- task:12265bb3 --> Inspect VFBGA-184 184-ball 9x9x0.86 mm Y-down footprint in Scope | `python tools/scope.py footprints/VFBGA-184`
+- [ ] <!-- task:ae2ff4e8 --> Verify KiCad 10 DRC reports 0 violations and 0 unconnected items | `/Applications/KiCad/KiCad.app/Contents/MacOS/kicad-cli pcb drc --severity-all build/board/carrier_board/carrier_board.kicad_pcb`
