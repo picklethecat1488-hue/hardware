@@ -14,3 +14,7 @@ Row 31 of EQ of T-E68W908185A.xlsx: MAX98357AETE+ does not match board land patt
 #### Attached Commits
 
 - `e371e464`
+
+#### Review Tasks & Functional Checklist
+
+- [ ] <!-- task:684cd86c --> Inspect QFN-16-AMP 16+EP footprint in Scope | `python tools/scope.py footprints/QFN-16-AMP`
