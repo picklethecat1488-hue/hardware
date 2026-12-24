@@ -1,0 +1,12 @@
+# 🔴 `[BUG-GLOWING-COCKROACH-538]` PCBWay SMT EQ (T-E68W908185A): U11 (NINA-B312-02B) MOD-BLE-PCB-ANT has 27 scrambled pads instead of u-blox land pattern
+
+- **UUID**: `6a5019ae-320a-4a30-b97d-4765d8b83923`
+- **ID**: `BUG-GLOWING-COCKROACH-538`
+- **Status**: `OPEN`
+- **Severity**: `CRITICAL`
+- **Category**: `PCB`
+- **Component**: `carrier_board`
+
+#### Description
+
+Row 38 of EQ of T-E68W908185A.xlsx: NINA-B312-02B does not match board land pattern. provider/footprints/ic.py MOD-BLE-PCB-ANT defines 27 pads with wrong side assignments (pin 6 on top; 11/12/15/18 on top; 19-23 on bottom; 24-30 on right; single center pad). Per u-blox_NINA-B30_datasheet.pdf Figure 5, real pins are 1-10 left, 11-15 bottom (antenna end), 16-25 right, 26-30 top, plus multi-pad center GND grid. Also silkscreen overlaps pads.
