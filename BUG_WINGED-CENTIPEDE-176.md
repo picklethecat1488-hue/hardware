@@ -14,3 +14,7 @@ Row 14 of EQ of T-E68W908185A.xlsx: FH12-30S-0.5SH(55) (30-pos 0.50mm pitch sing
 #### Attached Commits
 
 - `e371e464`
+
+#### Review Tasks & Functional Checklist
+
+- [ ] <!-- task:1c249d47 --> Inspect FPC-30P-0.5MM single-row footprint and verify flex_tail KiCad 10 DRC | `python tools/scope.py footprints/FPC-30P-0.5MM`
