@@ -2,11 +2,12 @@
 
 - **UUID**: `c37f1a5b-beaf-4355-bae6-108d53e719ec`
 - **ID**: `BUG-STRIDULATING-MOSQUITO-827`
-- **Status**: `RESOLVED`
+- **Status**: `CLOSED`
 - **Severity**: `HIGH`
 - **Category**: `INFRASTRUCTURE`
 - **Component**: `provider/code_review/bot_reviewer.py`
 - **Resolved**: `2026-12-25 04:04:17 UTC`
+- **Accepted**: `2026-12-25 04:04:43 UTC`
 
 #### Description
 
