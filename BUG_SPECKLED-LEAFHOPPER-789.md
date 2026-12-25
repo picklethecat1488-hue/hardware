@@ -2,11 +2,12 @@
 
 - **UUID**: `4ed116b9-b10b-4389-a708-f2d6f03cfe84`
 - **ID**: `BUG-SPECKLED-LEAFHOPPER-789`
-- **Status**: `RESOLVED`
+- **Status**: `CLOSED`
 - **Severity**: `CRITICAL`
 - **Category**: `PCB`
 - **Component**: `carrier_board`
 - **Resolved**: `2026-12-25 04:07:34 UTC`
+- **Accepted**: `2026-12-25 04:07:51 UTC`
 
 #### Description
 
