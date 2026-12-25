@@ -2,11 +2,12 @@
 
 - **UUID**: `3afff980-4158-4a03-bfe3-c2c029caeaea`
 - **ID**: `BUG-FLITTING-SPIDER-987`
-- **Status**: `RESOLVED`
+- **Status**: `CLOSED`
 - **Severity**: `CRITICAL`
 - **Category**: `PCB`
 - **Component**: `carrier_board`
 - **Resolved**: `2026-12-25 04:01:26 UTC`
+- **Accepted**: `2026-12-25 04:01:48 UTC`
 
 #### Description
 
