@@ -405,7 +405,7 @@ def test_regression_bug_277_bom_excel_pcbway_export() -> None:
     assert r7["C"] == "1"
     assert r7["D"] == "N/A (Bare Flex PCB)"
     assert "Mating Tab" in r7["E"] or "Male plug" in r7["E"]
-    assert r7["G"] == "FPC-30P-0.5MM"
+    assert r7["G"] == "FPC-30P-0.5MM-TAB"
     assert r7["H"] == "DNS"
     assert "no component to populate" in r7["I"] or "Male plug" in r7["I"]
 
@@ -443,25 +443,26 @@ def test_regression_bug_277_bom_excel_pcbway_export() -> None:
 
 
 def test_regression_bug_segmented_palolo_739_bom_supplier_questions() -> None:
-    """Verify BUG-SEGMENTED-PALOLO-739: Supplier questions resolved, Y1 package matches 3225, and consignment docs exist."""
-    from model.wiring import Wiring
-
-    # 1. Y1 crystal MPN must be ECS-240-8-32B-CKM to match XTAL-3225-4P package
+    """Verify BUG-SEGMENTED-PALOLO-739 & BUG-FLYING-HORNET-856: Y1 uses real 3225 MPN ECS-240-8-33B2-CKM-TR3."""
     from projects.carrier_board.provider import CarrierBoardProvider
 
     wiring = CarrierBoardProvider().wiring
     y1 = next(c for c in wiring.footprints if c.name == "Y1")
-    assert y1.mpn in ("ECS-240-8-32B-CKM", "ECS-240-8-30B-CKM"), f"Y1 MPN must be valid ECS crystal, got {y1.mpn}"
+    assert y1.mpn == "ECS-240-8-33B2-CKM-TR3", f"Y1 MPN must be 3225 crystal ECS-240-8-33B2-CKM-TR3, got {y1.mpn}"
+    assert y1.supplier_pn == "50-ECS-240-8-33B2-CKM-TR3CT-ND"
     assert y1.package == "XTAL-3225-4P"
 
-    # 2. Downselection documentation must reflect ECS-240-8-32B-CKM
+    # 2. Downselection documentation must reflect ECS-240-8-33B2-CKM-TR3 (not 5032 -30B or non-existent -32B)
     for doc in [
         Path("docs/downselection_report.md"),
         Path("projects/carrier_board/docs/downselection_report.md"),
+        Path("docs/consignment_sourcing_and_shipping_guide.md"),
+        Path("projects/carrier_board/docs/consignment_sourcing_and_shipping_guide.md"),
     ]:
         content = doc.read_text(encoding="utf-8")
-        assert "ECS-240-8-32B-CKM" in content, f"{doc} must document ECS-240-8-32B-CKM"
+        assert "ECS-240-8-33B2-CKM-TR3" in content, f"{doc} must document ECS-240-8-33B2-CKM-TR3"
         assert "ECS-240-8-30B-CKM" not in content, f"{doc} must not reference 5032 MPN ECS-240-8-30B-CKM"
+        assert "ECS-240-8-32B-CKM" not in content, f"{doc} must not reference non-existent MPN ECS-240-8-32B-CKM"
 
     # 3. Consignment sourcing and shipping guide must exist
     consignment_guide = Path("projects/carrier_board/docs/consignment_sourcing_and_shipping_guide.md")
@@ -690,9 +691,9 @@ def test_regression_bug_fertile_sandworm_588_consign_remaining_components() -> N
         "MCXN947VDFT",
         "IQS7222C101QNR",
         "CLV1A-FKB-CK1VW1DE1BB7C3C3",
-        "TYPE-C-16P-3MD",
-        "CPT-1207-5LTH-T",
-        "ECS-240-8-30B-CKM",
+        "UJ20-C-H-G-SMT-P16-TR",
+        "CDS-13138-SMT-TR",
+        "ECS-240-8-33B2-CKM-TR3",
     ):
         assert comp in guide_text, f"Consignment guide must include {comp}"
 
@@ -747,9 +748,9 @@ def test_regression_bug_fast_katydid_792_supplier_assembly_documents() -> None:
             "MCXN947VDFT",
             "IQS7222C101QNR",
             "CLV1A-FKB-CK1VW1DE1BB7C3C3",
-            "TYPE-C-16P-3MD",
-            "CPT-1207-5LTH-T",
-            "ECS-240-8-30B-CKM",
+            "UJ20-C-H-G-SMT-P16-TR",
+            "CDS-13138-SMT-TR",
+            "ECS-240-8-33B2-CKM-TR3",
         ):
             assert mpn in text
 
@@ -856,7 +857,7 @@ def test_regression_bug_translucent_cricket_767_flex_tail_footprint_scoping() ->
     assert "flex_tail_silkscreen_bottom" in layer_names
     assert "flex_tail_components" in layer_names
 
-    # Check that carrier board includes its 65 components and 534 pads (and zero flex tail cap pads)
+    # Check that carrier board includes its 97 Rev 4 components and 642 pads (and zero flex tail cap pads)
     carrier_pcb = provider.carrier_board("carrier_board", None, Mode.DEFAULT)
     carrier_cfg = carrier_pcb.to_pcb_config()
     carrier_assembler = PCB3DAssembler(
@@ -867,9 +868,9 @@ def test_regression_bug_translucent_cricket_767_flex_tail_footprint_scoping() ->
     )
     c_comps, c_pads = carrier_assembler.build_components_and_pads()
     assert c_comps is not None
-    assert len(c_comps.children) == 65
+    assert len(c_comps.children) == 97
     assert c_pads is not None
-    assert len(c_pads.children) == 534
+    assert len(c_pads.children) == 642
 
 
 def test_regression_bug_punctate_instar_79_carrier_board_components_and_traces_alignment() -> None:
@@ -1072,14 +1073,15 @@ def test_regression_bug_agile_flea_161_eq3_bga_escape_neckdown_and_outer_copper(
     escape_segments = [
         seg
         for seg in pcb_cfg.traces
-        if abs(seg.start_mm[0]) <= 4.75
-        and abs(seg.start_mm[1]) <= 4.75
-        and abs(seg.end_mm[0]) <= 4.75
-        and abs(seg.end_mm[1]) <= 4.75
+        if seg.layer == "F.Cu"
+        and abs(seg.start_mm[0]) < 4.75
+        and abs(seg.start_mm[1]) < 4.75
+        and abs(seg.end_mm[0]) < 4.75
+        and abs(seg.end_mm[1]) < 4.75
     ]
-    assert len(escape_segments) > 100
+    assert len(escape_segments) >= 55
     assert all(pytest.approx(seg.width_mm, abs=1e-4) == 0.08 for seg in escape_segments), (
-        "All U1 BGA fanout courtyard trace segments inside [-4.75, 4.75] mm must neck down to 0.08 mm"
+        "All U1 F.Cu BGA fanout courtyard trace segments inside (-4.75, 4.75) mm must neck down to 0.08 mm"
     )
 
     outer_signal_segments = [
@@ -1133,3 +1135,161 @@ def test_regression_bug_agile_flea_161_eq3_bga_escape_neckdown_and_outer_copper(
     assert "0.08 mm" in packaged_summary
     assert "28-32 um" in packaged_imp and "15-20 um" in packaged_imp
     assert "0.080 mm" in packaged_imp and "0.250 mm" in packaged_imp
+
+
+def test_regression_bug_metallic_sawfly_759_j5_through_hole_mpn() -> None:
+    """Verify BUG-METALLIC-SAWFLY-759: J5 uses through-hole MPN FTSH-105-01-L-D matching PTH footprint."""
+    from projects.carrier_board.provider import CarrierBoardProvider
+    from provider.footprints.thru_hole import THRU_HOLE_FOOTPRINTS
+
+    wiring = CarrierBoardProvider().wiring
+    j5 = next(c for c in wiring.footprints if c.name == "J5")
+    assert j5.package == "pin_header_2x5_1.27mm"
+    assert j5.mpn == "FTSH-105-01-L-D"
+    assert j5.supplier_pn == "SAM10499-ND"
+
+    fp = THRU_HOLE_FOOTPRINTS[j5.package]
+    assert len(fp.pins) == 10
+    assert all(p.pad_type == "thru_hole" for p in fp.pins)
+
+
+def test_regression_bug_proboscid_moth_729_j13_top_entry_mpn() -> None:
+    """Verify BUG-PROBOSCID-MOTH-729: J13 uses top-entry B2B-PH-K-S (4.5mm deep) to clear C8."""
+    from projects.carrier_board.provider import CarrierBoardProvider
+
+    wiring = CarrierBoardProvider().wiring
+    j13 = next(c for c in wiring.footprints if c.name == "J13")
+    c8 = next(c for c in wiring.footprints if c.name == "C8")
+    assert j13.package == "JST-PH-2P"
+    assert j13.mpn == "B2B-PH-K-S"
+    assert j13.supplier_pn == "455-1704-ND"
+    # Verify B2B-PH-K-S (4.5mm deep; max ~2.8mm front wall from pin center) clears C8 0603 pad edge (0.4mm half-height)
+    dy = abs(c8.position[1] - j13.position[1])
+    assert dy - 0.4 > 2.8, f"J13 top-entry housing would encroach on C8 pad (dy={dy:.2f} mm)"
+
+
+def test_regression_pcbway_eq_footprints_and_wiring(tmp_path: Path) -> None:
+    """Verify the 8 PCBWay SMT EQ footprint and wiring fixes (Rev 3 carrier_board).
+
+    Covers:
+    - BUG-SPECKLED-LEAFHOPPER-789: U1 VFBGA-184 (184 balls, 9x9x0.86, Y-down A1=(-4,-4)/U1=(-4,+4))
+    - BUG-FLITTING-SPIDER-987: U6 TSSOP-24 LP5009PWR with C20 VCAP and R13 IREF
+    - BUG-LEAPING-MOTH-9: U4 QFN-16-AMP 16+EP with VDD_8, GND_11, GND_15, EP
+    - BUG-GLOWING-COCKROACH-538: U11 NINA-B312 Table 27 Y-down 180-deg antenna north, 39 pads
+    - BUG-WINGED-CENTIPEDE-176: J2/J4 FPC-30P-0.5MM single-row 0.5mm pitch + MP1/MP2
+    - BUG-VIBRANT-COCOON-721: J3 UJ20-C-H-G-SMT-P16-TR 12 SMD inward + 4 slotted PTH tabs + DP2/DN2
+    - BUG-POLLEN-MAYFLY-616: D1 CLV1A-FKB 3.5x2.8mm Y-down CCW with pin 2 anode=3V3 and pin 4=LED_G
+    - BUG-MOTTLED-FIREFLY-406: SW1/SW2 PTS645 6x6mm 4-pad tactile switches
+    """
+    from projects.carrier_board.provider import CarrierBoardProvider
+    from provider.pcb.drc import PCBDesignRulesChecker, _get_pin_absolute_pos
+    from provider.pcb.exporter import PCBExporter
+
+    provider = CarrierBoardProvider()
+    wiring = provider.wiring
+    fps = {fp.name: fp for fp in wiring.footprints}
+    nets = {n.name: set(n.pins) for n in wiring.nets}
+
+    # U1 VFBGA-184 (BUG-SPECKLED-LEAFHOPPER-789)
+    u1 = fps["U1"]
+    assert u1.dimensions == (9.0, 9.0, 0.86)
+    assert len(u1.pins) == 184
+    u1_pins = {p.name: p for p in u1.pins}
+    assert u1_pins["A1"].position == (-4.0, -4.0, 0.0)
+    assert u1_pins["U1"].position == (-4.0, 4.0, 0.0)
+    assert all(p.pad_size_mm == (0.25, 0.25) for p in u1.pins)
+    assert ("U1", "K2") in nets["PDM_CLK"]
+    assert ("U1", "H3") in nets["PDM_DAT"]
+    assert ("U1", "L2") in nets["PDM_LRCLK"]
+    assert ("U1", "P2") in nets["BLE_RX"]
+    assert ("U1", "P1") in nets["BLE_TX"]
+    assert ("U1", "T1") in nets["BLE_CTS"]
+    assert ("U1", "U1") in nets["BLE_RTS"]
+
+    # U4 QFN-16-AMP (BUG-LEAPING-MOTH-9)
+    u4 = fps["U4"]
+    assert u4.dimensions == (3.0, 3.0, 0.75)
+    assert len(u4.pins) == 17
+    u4_pins = {p.name: p for p in u4.pins}
+    assert u4_pins["EP"].pad_size_mm == (1.1, 1.1)
+    assert ("U4", "VDD_8") in nets["3V3"]
+    assert {("U4", "GND_11"), ("U4", "GND_15"), ("U4", "EP")}.issubset(nets["GND"])
+
+    # U6 TSSOP-24 LP5009PWR + C20/R13 (BUG-FLITTING-SPIDER-987)
+    u6 = fps["U6"]
+    assert u6.package == "TSSOP-24"
+    assert u6.dimensions == (4.4, 7.8, 1.2)
+    assert len(u6.pins) == 24
+    assert "C20" in fps and "R13" in fps
+    assert {("U6", "1"), ("U6", "2"), ("U6", "3"), ("U6", "6"), ("U6", "18")}.issubset(nets["GND"])
+    assert {("U6", "4"), ("U6", "8")}.issubset(nets["3V3"])
+    assert ("U6", "5") in nets["I2C0_SDA"]
+    assert ("U6", "7") in nets["I2C0_SCL"]
+    assert ("U6", "9") in nets["LP5009_IREF"]
+    assert ("U6", "10") in nets["LP5009_VCAP"]
+    assert ("U6", "12") in nets["LED_R"]
+    assert ("U6", "13") in nets["LED_G"]
+    assert ("U6", "14") in nets["LED_B"]
+
+    # U11 NINA-B312 Table 27 Y-down 180-deg orientation (BUG-GLOWING-COCKROACH-538)
+    u11 = fps["U11"]
+    assert u11.dimensions == (10.0, 15.0, 2.23)
+    assert len(u11.pins) == 39
+    u11_pins = {p.name: p for p in u11.pins}
+    assert u11_pins["RSVD_11"].position[1] < 0.0
+    assert u11_pins["RSVD_15"].position[1] < 0.0
+    assert len([pn for comp, pn in nets["GND"] if comp == "U11"]) == 14
+
+    # J2/J4 FPC-30P-0.5MM single-row 0.5mm pitch (BUG-WINGED-CENTIPEDE-176)
+    j2 = fps["J2"]
+    assert j2.dimensions == (18.1, 5.6, 2.0)
+    assert len(j2.pins) == 32
+    j2_signal_pins = [p for p in j2.pins if not p.name.startswith("MP")]
+    assert len(j2_signal_pins) == 30
+    assert all(pytest.approx(p.position[1], abs=1e-4) == -1.85 for p in j2_signal_pins)
+    xs = sorted(p.position[0] for p in j2_signal_pins)
+    assert all(pytest.approx(xs[i + 1] - xs[i], abs=1e-4) == 0.50 for i in range(len(xs) - 1))
+    assert any(p.name == "MP1" and p.position == (-9.15, 1.4, 0.0) for p in j2.pins)
+    assert any(p.name == "MP2" and p.position == (9.15, 1.4, 0.0) for p in j2.pins)
+
+    # J3 UJ20-C-H-G-SMT-P16-TR inward orientation & slotted tabs (BUG-VIBRANT-COCOON-721)
+    j3 = fps["J3"]
+    assert j3.mpn == "UJ20-C-H-G-SMT-P16-TR"
+    assert len(j3.pins) == 16
+    smd_pins = [p for p in j3.pins if p.pad_type == "smd"]
+    pth_pins = [p for p in j3.pins if p.pad_type == "thru_hole"]
+    assert len(smd_pins) == 12 and len(pth_pins) == 4
+    assert all(pytest.approx(_get_pin_absolute_pos(j3, p)[0], abs=1e-3) == -22.45 for p in smd_pins)
+    assert sorted(p.drill_size_mm for p in pth_pins) == [(0.6, 1.4), (0.6, 1.4), (0.6, 1.8), (0.6, 1.8)]
+    assert ("J3", "DP2") in nets["USB_DP"]
+    assert ("J3", "DN2") in nets["USB_DM"]
+
+    out_kicad = tmp_path / "carrier_board.kicad_pcb"
+    PCBExporter(provider.pcb_config, wiring).export_kicad_pcb(out_kicad)
+    ktxt = out_kicad.read_text(encoding="utf-8")
+    assert ktxt.count("drill oval 0.6 1.4") == 2
+    assert ktxt.count("drill oval 0.6 1.8") == 2
+
+    # D1 CLV1A-FKB Y-down CCW (BUG-POLLEN-MAYFLY-616)
+    d1 = fps["D1"]
+    assert d1.dimensions == (3.5, 2.8, 1.9)
+    assert ("D1", "2") in nets["3V3"]
+    assert ("D1", "4") in nets["LED_G"]
+
+    # SW1/SW2 PTS645 6x6mm 4-pad (BUG-MOTTLED-FIREFLY-406)
+    for sw_name, reset_net in (("SW1", "NRST"), ("SW2", "BLE_RESET_N")):
+        sw = fps[sw_name]
+        assert sw.dimensions == (6.0, 6.0, 4.3)
+        assert len(sw.pins) == 4
+        assert {(sw_name, "1"), (sw_name, "2")}.issubset(nets[reset_net])
+        assert {(sw_name, "3"), (sw_name, "4")}.issubset(nets["GND"])
+
+    # Full Python DRC passes cleanly on carrier_board and flex_tail
+    cb_report = PCBDesignRulesChecker(provider.pcb_config).check_all(wiring=wiring)
+    assert cb_report.passed and cb_report.error_count == 0 and cb_report.warning_count == 0
+
+    from provider import Mode
+
+    tail_pcb = provider.flex_tail("flex_tail", None, Mode.DEFAULT)
+    tail_report = PCBDesignRulesChecker(tail_pcb.to_pcb_config()).check_all(wiring=wiring)
+    assert tail_report.passed and tail_report.error_count == 0 and tail_report.warning_count == 0

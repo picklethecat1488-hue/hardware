@@ -7,19 +7,29 @@ from model.wiring import PinSide
 from provider.pcb.footprint import BuildFootprint, Pad, PadShape, PadType, footprint
 
 
-@footprint("SW_PUSH_SMD", dimensions=(3.0, 2.5, 1.5))
+@footprint("SW_PUSH_SMD", dimensions=(6.0, 6.0, 4.3))
 def fp_sw_push_smd() -> BuildFootprint:
-    """SMD tactile momentary push button switch."""
-    with BuildFootprint("SW_PUSH_SMD", dimensions=(3.0, 2.5, 1.5)) as fp:
-        with Locations([(-1.4, 0.0), (1.4, 0.0)]):
+    """C&K PTS645SL43SMTR92LFS 6x6mm 4-lead SMD tactile momentary push button switch."""
+    with BuildFootprint("SW_PUSH_SMD", dimensions=(6.0, 6.0, 4.3)) as fp:
+        with Locations([(-3.98, 2.25), (3.98, 2.25)]):
             Pad(
                 name=["1", "2"],
-                size=(0.8, 1.2),
+                number=["1", "2"],
+                size=(1.55, 1.3),
                 shape=PadShape.ROUNDRECT,
                 pad_type=PadType.SMD,
                 side=[PinSide.LEFT, PinSide.RIGHT],
             )
-        Box(3.0, 2.5, 1.5)
+        with Locations([(-3.98, -2.25), (3.98, -2.25)]):
+            Pad(
+                name=["3", "4"],
+                number=["3", "4"],
+                size=(1.55, 1.3),
+                shape=PadShape.ROUNDRECT,
+                pad_type=PadType.SMD,
+                side=[PinSide.LEFT, PinSide.RIGHT],
+            )
+        Box(6.0, 6.0, 4.3)
     return fp
 
 
@@ -73,39 +83,51 @@ def fp_1206() -> BuildFootprint:
 
 @footprint("SOT-23", dimensions=(2.9, 1.3, 1.0))
 def fp_sot23() -> BuildFootprint:
-    """SOT-23 3-lead transistor or voltage regulator."""
+    """SOT-23 3-lead package per KiCad SOT-23.kicad_mod (CCW Y-down)."""
     with BuildFootprint("SOT-23", dimensions=(2.9, 1.3, 1.0)) as fp:
-        with Locations([(-0.95, -1.0)]):
-            Pad(name="1", size=(0.6, 0.8), shape=PadShape.ROUNDRECT, pad_type=PadType.SMD, side=PinSide.LEFT)
-        with Locations([(0.95, -1.0)]):
-            Pad(name="2", size=(0.6, 0.8), shape=PadShape.ROUNDRECT, pad_type=PadType.SMD, side=PinSide.RIGHT)
-        with Locations([(0.0, 1.0)]):
-            Pad(name="3", size=(0.6, 0.8), shape=PadShape.ROUNDRECT, pad_type=PadType.SMD, side=PinSide.TOP)
+        with Locations([(-0.9375, -0.95), (-0.9375, 0.95)]):
+            Pad(
+                name=["1", "2"],
+                number=["1", "2"],
+                size=(1.475, 0.6),
+                shape=PadShape.ROUNDRECT,
+                pad_type=PadType.SMD,
+                side=PinSide.LEFT,
+            )
+        with Locations([(0.9375, 0.0)]):
+            Pad(
+                name="3",
+                number="3",
+                size=(1.475, 0.6),
+                shape=PadShape.ROUNDRECT,
+                pad_type=PadType.SMD,
+                side=PinSide.RIGHT,
+            )
         Box(2.9, 1.3, 1.0)
     return fp
 
 
 @footprint("SOT-23-5", dimensions=(2.9, 1.6, 1.1))
 def fp_sot23_5() -> BuildFootprint:
-    """SOT-23-5 5-lead IC package (LDO regulators, logic)."""
+    """SOT-23-5 5-lead IC package per KiCad SOT-23-5.kicad_mod (CCW Y-down)."""
     with BuildFootprint("SOT-23-5", dimensions=(2.9, 1.6, 1.1)) as fp:
-        with Locations([(-0.95, -1.3), (0.0, -1.3), (0.95, -1.3)]):
+        with Locations([(-1.1375, -0.95), (-1.1375, 0.0), (-1.1375, 0.95)]):
             Pad(
                 name=["1", "2", "3"],
-                label=["VIN", "GND", "EN"],
-                size=(0.55, 0.85),
+                number=["1", "2", "3"],
+                size=(1.325, 0.6),
                 shape=PadShape.ROUNDRECT,
                 pad_type=PadType.SMD,
-                side=PinSide.BOTTOM,
+                side=PinSide.LEFT,
             )
-        with Locations([(0.95, 1.3), (-0.95, 1.3)]):
+        with Locations([(1.1375, 0.95), (1.1375, -0.95)]):
             Pad(
                 name=["4", "5"],
-                label=["BYP", "VOUT"],
-                size=(0.55, 0.85),
+                number=["4", "5"],
+                size=(1.325, 0.6),
                 shape=PadShape.ROUNDRECT,
                 pad_type=PadType.SMD,
-                side=PinSide.TOP,
+                side=PinSide.RIGHT,
             )
         Box(2.9, 1.6, 1.1)
     return fp
@@ -113,23 +135,25 @@ def fp_sot23_5() -> BuildFootprint:
 
 @footprint("SOT-23-6", dimensions=(2.9, 1.6, 1.1))
 def fp_sot23_6() -> BuildFootprint:
-    """SOT-23-6 6-lead IC package."""
+    """SOT-23-6 6-lead IC package per KiCad SOT-23-6.kicad_mod (CCW Y-down)."""
     with BuildFootprint("SOT-23-6", dimensions=(2.9, 1.6, 1.1)) as fp:
-        with Locations([(-0.95, -1.3), (0.0, -1.3), (0.95, -1.3)]):
+        with Locations([(-1.1375, -0.95), (-1.1375, 0.0), (-1.1375, 0.95)]):
             Pad(
                 name=["1", "2", "3"],
-                size=(0.55, 0.85),
+                number=["1", "2", "3"],
+                size=(1.325, 0.6),
                 shape=PadShape.ROUNDRECT,
                 pad_type=PadType.SMD,
-                side=PinSide.BOTTOM,
+                side=PinSide.LEFT,
             )
-        with Locations([(0.95, 1.3), (0.0, 1.3), (-0.95, 1.3)]):
+        with Locations([(1.1375, 0.95), (1.1375, 0.0), (1.1375, -0.95)]):
             Pad(
                 name=["4", "5", "6"],
-                size=(0.55, 0.85),
+                number=["4", "5", "6"],
+                size=(1.325, 0.6),
                 shape=PadShape.ROUNDRECT,
                 pad_type=PadType.SMD,
-                side=PinSide.TOP,
+                side=PinSide.RIGHT,
             )
         Box(2.9, 1.6, 1.1)
     return fp
@@ -163,13 +187,14 @@ def fp_sod123() -> BuildFootprint:
 
 @footprint("XTAL-3225-4P", dimensions=(3.2, 2.5, 0.8))
 def fp_xtal_3225_4p() -> BuildFootprint:
-    """4-pad 3.2x2.5mm miniature crystal oscillator."""
+    """4-pad 3.2x2.5mm crystal per KiCad Crystal_SMD_3225-4Pin_3.2x2.5mm (CCW Y-down)."""
     with BuildFootprint("XTAL-3225-4P", dimensions=(3.2, 2.5, 0.8)) as fp:
-        with Locations([(-1.1, -0.8), (1.1, -0.8), (1.1, 0.8), (-1.1, 0.8)]):
+        with Locations([(-1.1, 0.85), (1.1, 0.85), (1.1, -0.85), (-1.1, -0.85)]):
             Pad(
                 name=["1", "2", "3", "4"],
+                number=["1", "2", "3", "4"],
                 label=["OSC_IN", "GND", "OSC_OUT", "GND"],
-                size=(1.2, 0.9),
+                size=(1.4, 1.2),
                 shape=PadShape.ROUNDRECT,
                 pad_type=PadType.SMD,
                 side=[PinSide.LEFT, PinSide.RIGHT, PinSide.RIGHT, PinSide.LEFT],
@@ -178,20 +203,56 @@ def fp_xtal_3225_4p() -> BuildFootprint:
     return fp
 
 
-@footprint("LED_RGB_4P", dimensions=(2.1, 2.1, 1.0))
-def fp_led_rgb_4p() -> BuildFootprint:
-    """4-lead RGB surface mount LED."""
-    with BuildFootprint("LED_RGB_4P", dimensions=(2.1, 2.1, 1.0)) as fp:
-        with Locations([(-0.8, -0.8), (0.8, -0.8), (0.8, 0.8), (-0.8, 0.8)]):
+@footprint("SPK-CDS-13138-SMT", dimensions=(13.0, 13.0, 4.0))
+def fp_spk_cds_13138_smt() -> BuildFootprint:
+    """Build footprint for Same Sky CDS-13138-SMT-TR 13x13x4mm 8-ohm 700mW SMT dynamic micro-speaker.
+
+    Note: Verify exact pad span against Same Sky CDS-13138-SMT-TR PDF prior to stencil release.
+    """
+    with BuildFootprint("SPK-CDS-13138-SMT", dimensions=(13.0, 13.0, 4.0)) as fp:
+        with Locations([(-5.0, 0.0)]):
             Pad(
-                name=["1", "2", "3", "4"],
-                label=["A", "R", "G", "B"],
-                size=(0.7, 0.7),
+                name="1",
+                number="1",
+                label="SPK+",
+                size=(1.8, 4.0),
                 shape=PadShape.ROUNDRECT,
                 pad_type=PadType.SMD,
-                side=[PinSide.LEFT, PinSide.RIGHT, PinSide.RIGHT, PinSide.LEFT],
+                side=PinSide.LEFT,
             )
-        Box(2.1, 2.1, 1.0)
+        with Locations([(5.0, 0.0)]):
+            Pad(
+                name="2",
+                number="2",
+                label="SPK-",
+                size=(1.8, 4.0),
+                shape=PadShape.ROUNDRECT,
+                pad_type=PadType.SMD,
+                side=PinSide.RIGHT,
+            )
+        Box(13.0, 13.0, 4.0)
+    return fp
+
+
+@footprint("LED_RGB_4P", dimensions=(3.5, 2.8, 1.9))
+def fp_led_rgb_4p() -> BuildFootprint:
+    """Cree CLV1A-FKB SMD3528 (3.2x2.8mm body, 3.5mm lead span) 4-PLCC RGB LED.
+
+    Pin assignment per Cree CLV1A-FKB datasheet (KiCad Y-down top view, CCW from pin 1 bevel):
+      1 = Red cathode, 2 = Common Anode, 3 = Blue cathode, 4 = Green cathode.
+    """
+    with BuildFootprint("LED_RGB_4P", dimensions=(3.5, 2.8, 1.9)) as fp:
+        with Locations([(-1.25, -0.7), (-1.25, 0.7), (1.25, 0.7), (1.25, -0.7)]):
+            Pad(
+                name=["1", "2", "3", "4"],
+                number=["1", "2", "3", "4"],
+                label=["R", "A", "B", "G"],
+                size=(1.0, 0.8),
+                shape=PadShape.ROUNDRECT,
+                pad_type=PadType.SMD,
+                side=[PinSide.LEFT, PinSide.LEFT, PinSide.RIGHT, PinSide.RIGHT],
+            )
+        Box(3.2, 2.8, 1.9)
     return fp
 
 
@@ -229,4 +290,5 @@ SMD_FOOTPRINTS: Dict[str, BuildFootprint] = {
     "XTAL-3225-4P": fp_xtal_3225_4p(),
     "LED_RGB_4P": fp_led_rgb_4p(),
     "FPC-15P-0.5MM": fp_fpc_15p_05mm(),
+    "SPK-CDS-13138-SMT": fp_spk_cds_13138_smt(),
 }

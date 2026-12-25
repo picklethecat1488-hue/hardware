@@ -16,6 +16,7 @@ from model.pcb import (
     SchematicLayoutModel,
 )
 from provider.geometry_utils import point_in_polygon
+from provider.pcb.footprint import is_footprint_bottom, transform_footprint_pin
 from provider.schematic import GROUND_NET_NAMES, POWER_NET_NAMES
 
 _point_in_polygon = point_in_polygon
@@ -116,15 +117,10 @@ def _dist_segment_to_polygon(
 
 
 def _get_pin_absolute_pos(fp: Any, pin: Any) -> Tuple[float, float]:
-    """Compute absolute (x, y) coordinates for a footprint pin taking rotation into account."""
+    """Compute absolute (x, y) coordinates for a footprint pin with B.Cu mirroring and KiCad Y-down rotation."""
     rot_deg = fp.rotation[2] if hasattr(fp, "rotation") and len(fp.rotation) >= 3 else 0.0
-    if abs(rot_deg) > 1e-4:
-        rad = math.radians(rot_deg)
-        cos_r, sin_r = math.cos(rad), math.sin(rad)
-        rx = pin.position[0] * cos_r + pin.position[1] * sin_r
-        ry = -pin.position[0] * sin_r + pin.position[1] * cos_r
-        return (fp.position[0] + rx, fp.position[1] + ry)
-    return (fp.position[0] + pin.position[0], fp.position[1] + pin.position[1])
+    rx, ry = transform_footprint_pin(pin.position[0], pin.position[1], rot_deg, is_bottom=is_footprint_bottom(fp))
+    return (fp.position[0] + rx, fp.position[1] + ry)
 
 
 class DRCSeverity(StrEnum):
@@ -1420,11 +1416,20 @@ class PCBDesignRulesChecker:
                 p2 = (round(tr.end_mm[0], 2), round(tr.end_mm[1], 2), tr.layer)
                 uf.union(p1, p2)
 
-            # 2. Add via connections across layers
+            # 2. Add via connections across all spanned copper layers (through-hole F.Cu..B.Cu bridges inner layers)
+            cu_layers = [
+                lay.name
+                for lay in (self.config.stackup.layers if self.config.stackup and self.config.stackup.layers else [])
+                if lay.name.endswith(".Cu")
+            ] or ["F.Cu", "B.Cu"]
             for v in net_v:
-                p_f = (round(v.position_mm[0], 2), round(v.position_mm[1], 2), "F.Cu")
-                p_b = (round(v.position_mm[0], 2), round(v.position_mm[1], 2), "B.Cu")
-                uf.union(p_f, p_b)
+                vx_r, vy_r = round(v.position_mm[0], 2), round(v.position_mm[1], 2)
+                p_start = (vx_r, vy_r, v.layer_start)
+                p_end = (vx_r, vy_r, v.layer_end)
+                uf.union(p_start, p_end)
+                if v.layer_start == "F.Cu" and v.layer_end == "B.Cu":
+                    for lay_name in cu_layers:
+                        uf.union(p_start, (vx_r, vy_r, lay_name))
 
             # 3. Connect co-located trace vertices, vias, and T-junctions
             all_nodes = list(uf.parent.keys())
@@ -2167,10 +2172,12 @@ class PCBDesignRulesChecker:
             s_layer = getattr(s, "layer", "F.Cu")
             term_r = max(sl / 2.0, 1.0)
             if s.shape == "interdigital":
+                tx_x = (scx + sw / 2.0) if getattr(s, "mirror_x", False) else (scx - sw / 2.0)
+                rx_x = (scx - sw / 2.0) if getattr(s, "mirror_x", False) else (scx + sw / 2.0)
                 if s.tx_pin:
-                    pin_targets.setdefault(s.tx_pin, []).append((scx - sw / 2.0, scy, s_layer, term_r))
+                    pin_targets.setdefault(s.tx_pin, []).append((tx_x, scy, s_layer, term_r))
                 if s.rx_pin:
-                    pin_targets.setdefault(s.rx_pin, []).append((scx + sw / 2.0, scy, s_layer, term_r))
+                    pin_targets.setdefault(s.rx_pin, []).append((rx_x, scy, s_layer, term_r))
             elif s.shape in ("loop", "perimeter_loop"):
                 loop_r = max(sw, sl, 1.0)
                 if s.tx_pin:
@@ -2202,13 +2209,15 @@ class PCBDesignRulesChecker:
                 if connected_to_trace:
                     continue
 
-                # Check connection to a via of the same net
+                # Check connection to a via of the same net (through-hole F.Cu..B.Cu spans inner layers)
                 connected_to_via = False
                 for vx, vy, l_start, l_end, v_r in via_targets.get(tr.net, []):
-                    if tr.layer in (l_start, l_end) or l_start == "all":
-                        if math.hypot(pt_x - vx, pt_y - vy) <= v_r + 0.10:
-                            connected_to_via = True
-                            break
+                    spans_layer = (
+                        tr.layer in (l_start, l_end) or l_start == "all" or (l_start == "F.Cu" and l_end == "B.Cu")
+                    )
+                    if spans_layer and math.hypot(pt_x - vx, pt_y - vy) <= v_r + 0.10:
+                        connected_to_via = True
+                        break
                 if connected_to_via:
                     continue
 

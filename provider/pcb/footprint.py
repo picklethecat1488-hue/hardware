@@ -2,11 +2,47 @@
 
 from contextvars import ContextVar, Token
 from enum import Enum
+import math
 from typing import Any, Callable, Dict, List, Optional, Sequence, Tuple, TypeVar, Union
 
 from build123d import BuildPart, LocationList
 
 from model.wiring import PinModel, PinSide
+
+BOTTOM_LAYER_NAME: str = "B.Cu"
+ROTATION_EPSILON_DEG: float = 1e-4
+
+
+def is_footprint_bottom(fp: Any) -> bool:
+    """Return True if a footprint resides on the bottom (B.Cu) copper layer."""
+    layer = getattr(fp, "layer", None)
+    if layer == BOTTOM_LAYER_NAME:
+        return True
+    if layer:
+        return False
+    pos = getattr(fp, "position", None)
+    return bool(pos and len(pos) >= 3 and pos[2] < 0.0)
+
+
+def transform_footprint_pin(
+    px: float,
+    py: float,
+    rot_deg: float,
+    is_bottom: bool = False,
+) -> Tuple[float, float]:
+    """Transform footprint-local (px, py) into board KiCad Y-down offsets.
+
+    Applies horizontal X-mirroring for bottom-side (B.Cu) components before rotating
+    by KiCad's Y-down angle convention (positive rot_deg rotates CCW on screen).
+    """
+    mx = -px if is_bottom else px
+    my = py
+    if abs(rot_deg) > ROTATION_EPSILON_DEG:
+        rad = math.radians(rot_deg)
+        cos_r, sin_r = math.cos(rad), math.sin(rad)
+        return (mx * cos_r + my * sin_r, -mx * sin_r + my * cos_r)
+    return (mx, my)
+
 
 _current_build_footprint: ContextVar[Optional["BuildFootprint"]] = ContextVar("_current_build_footprint", default=None)
 
@@ -103,6 +139,8 @@ class BuildFootprint(BuildPart):
                 p_dict["signal_name"] = p.signal_name
             if p.drill_dia_mm is not None:
                 p_dict["drill_dia_mm"] = p.drill_dia_mm
+            if p.drill_size_mm is not None:
+                p_dict["drill_size_mm"] = list(p.drill_size_mm)
             if getattr(p, "_explicit_label", False) and p.label is not None:
                 p_dict["label"] = p.label
             pins_data.append(p_dict)
@@ -135,6 +173,7 @@ class Pad:
         pad_type: Union[PadType, str] = PadType.SMD,
         side: Union[PinSide, str, Sequence[Union[PinSide, str]]] = PinSide.LEFT,
         drill_dia_mm: Optional[float] = None,
+        drill_size_mm: Optional[Tuple[float, float]] = None,
         pin_name: Optional[Union[str, Sequence[str]]] = None,
         signal_name: Optional[Union[str, Sequence[str]]] = None,
         label: Optional[Union[str, Sequence[str]]] = None,
@@ -230,6 +269,7 @@ class Pad:
                     pad_shape=resolved_shape,
                     pad_size_mm=size,
                     drill_dia_mm=drill_dia_mm,
+                    drill_size_mm=drill_size_mm,
                 )
                 pin_model._explicit_label = p_lbl is not None
                 ctx.pins.append(pin_model)
@@ -252,6 +292,7 @@ class Pad:
                 pad_shape=resolved_shape,
                 pad_size_mm=size,
                 drill_dia_mm=drill_dia_mm,
+                drill_size_mm=drill_size_mm,
             )
             pin_model._explicit_label = p_lbl is not None
             ctx.pins.append(pin_model)

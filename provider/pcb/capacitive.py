@@ -82,21 +82,25 @@ class CapacitiveSensingGenerator:
         finger_w = (self.config.pitch_mm - self.config.gap_mm) / 2.0
         gap = self.config.gap_mm
 
-        # TX busbar on West (-X), RX busbar on East (+X)
-        tx_busbar = [
+        # TX busbar on West (-X), RX busbar on East (+X); swap sides when mirror_x is enabled
+        west_busbar = [
             (self.cx - half_w, self.cy - half_l),
             (self.cx - half_w + busbar_width, self.cy - half_l),
             (self.cx - half_w + busbar_width, self.cy + half_l),
             (self.cx - half_w, self.cy + half_l),
         ]
-        rx_busbar = [
+        east_busbar = [
             (self.cx + half_w - busbar_width, self.cy - half_l),
             (self.cx + half_w, self.cy - half_l),
             (self.cx + half_w, self.cy + half_l),
             (self.cx + half_w - busbar_width, self.cy + half_l),
         ]
-        tx_combs.append(tx_busbar)
-        rx_combs.append(rx_busbar)
+        if self.config.mirror_x:
+            tx_combs.append(east_busbar)
+            rx_combs.append(west_busbar)
+        else:
+            tx_combs.append(west_busbar)
+            rx_combs.append(east_busbar)
 
         # Interleaved fingers extending across Y axis
         finger_length = width_mm - (2.0 * busbar_width) - gap
@@ -104,27 +108,23 @@ class CapacitiveSensingGenerator:
 
         for i in range(num_fingers):
             y_pos = self.cy - half_l + (i * self.config.pitch_mm) + (self.config.pitch_mm / 2.0)
-            if i % 2 == 0:
-                # TX finger extending West to East
+            is_tx_finger = i % 2 == 0
+            extends_from_west = (not is_tx_finger) if self.config.mirror_x else is_tx_finger
+            if extends_from_west:
                 fx_start = self.cx - half_w + busbar_width
                 fx_end = fx_start + finger_length
-                finger = [
-                    (fx_start, y_pos - finger_w / 2.0),
-                    (fx_end, y_pos - finger_w / 2.0),
-                    (fx_end, y_pos + finger_w / 2.0),
-                    (fx_start, y_pos + finger_w / 2.0),
-                ]
-                tx_combs.append(finger)
             else:
-                # RX finger extending East to West
                 fx_start = self.cx + half_w - busbar_width
                 fx_end = fx_start - finger_length
-                finger = [
-                    (fx_start, y_pos - finger_w / 2.0),
-                    (fx_end, y_pos - finger_w / 2.0),
-                    (fx_end, y_pos + finger_w / 2.0),
-                    (fx_start, y_pos + finger_w / 2.0),
-                ]
+            finger = [
+                (fx_start, y_pos - finger_w / 2.0),
+                (fx_end, y_pos - finger_w / 2.0),
+                (fx_end, y_pos + finger_w / 2.0),
+                (fx_start, y_pos + finger_w / 2.0),
+            ]
+            if is_tx_finger:
+                tx_combs.append(finger)
+            else:
                 rx_combs.append(finger)
 
         return tx_combs, rx_combs

@@ -274,15 +274,15 @@ def fp_pin_header_1x10() -> BuildFootprint:
 
 @footprint("pin_header_2x5_1.27mm", dimensions=(6.35, 3.81, 5.0))
 def fp_pin_header_2x5_127mm() -> BuildFootprint:
-    """2x5 1.27mm pitch miniature dual-row SWD debugging header."""
+    """2x5 1.27mm pitch through-hole SWD header (Samtec FTSH-105-01-L-D, 0.80mm drill)."""
     with BuildFootprint("pin_header_2x5_1.27mm", dimensions=(6.35, 3.81, 5.0)) as fp:
         with Locations([(-2.54, -0.635)]):
             Pad(
                 name="1",
-                size=(1.0, 1.0),
+                size=(1.05, 1.05),
                 shape=PadShape.ROUNDRECT,
                 pad_type=PadType.THRU_HOLE,
-                drill_dia_mm=0.65,
+                drill_dia_mm=0.80,
                 side=PinSide.LEFT,
             )
         # Pins 2, 3, 4, 5
@@ -290,10 +290,10 @@ def fp_pin_header_2x5_127mm() -> BuildFootprint:
         with Locations(left_locs):
             Pad(
                 name=["2", "3", "4", "5"],
-                size=(1.0, 1.0),
+                size=(1.05, 1.05),
                 shape=PadShape.CIRCLE,
                 pad_type=PadType.THRU_HOLE,
-                drill_dia_mm=0.65,
+                drill_dia_mm=0.80,
                 side=PinSide.LEFT,
             )
         # Pins 6, 7, 8, 9, 10
@@ -301,10 +301,10 @@ def fp_pin_header_2x5_127mm() -> BuildFootprint:
         with Locations(right_locs):
             Pad(
                 name=["6", "7", "8", "9", "10"],
-                size=(1.0, 1.0),
+                size=(1.05, 1.05),
                 shape=PadShape.CIRCLE,
                 pad_type=PadType.THRU_HOLE,
-                drill_dia_mm=0.65,
+                drill_dia_mm=0.80,
                 side=PinSide.RIGHT,
             )
         Box(6.35, 3.81, 5.0)

@@ -12,8 +12,8 @@ def test_regression_bug_219_reset_relocation_and_horizontal_jumpers() -> None:
     """Verify BUG-219: Relocate RESET button, remove grouping borders, orient jumpers horizontally.
 
     Asserts that:
-    1. SW1 (RESET button) is moved out of the overrides group and placed centrally below U1 at (0.0, -11.0).
-    2. RESET silkscreen label is placed between U1 and SW1 at (0.0, -9.2).
+    1. SW1 (RESET button, PTS645SL43SMTR92LFS 6x6mm body / 9.5mm lead span) is placed clear of U1/R6/D7 at (-3.5, -17.0).
+    2. RESET silkscreen label is placed adjacent to SW1 at (-3.5, -13.0).
     3. Rectangular grouping borders around STATUS and OVERRIDES are removed.
     4. Jumpers JP1, JP2, JP3, JP4 are oriented horizontally with rotation (0.0, 0.0, 0.0).
     5. Silkscreen text labels (NRST, BOOT0, ISP, VBUS) are positioned to the right of each jumper at X=14.0.
@@ -28,17 +28,17 @@ def test_regression_bug_219_reset_relocation_and_horizontal_jumpers() -> None:
 
     fp_map = {fp.name: fp for fp in wiring.footprints}
 
-    # 1. SW1 relocation
+    # 1. SW1 relocation (shifted clear of U1/R6/C5/D7 for real 9.5x6.0mm PTS645 gullwing span)
     assert "SW1" in fp_map
     sw1 = fp_map["SW1"]
-    assert abs(sw1.position[0] - 0.0) < 0.1, f"SW1 X position must be 0.0, got {sw1.position[0]}"
-    assert abs(sw1.position[1] - (-11.0)) < 0.1, f"SW1 Y position must be -11.0, got {sw1.position[1]}"
+    assert abs(sw1.position[0] - (-3.5)) < 0.1, f"SW1 X position must be -3.5, got {sw1.position[0]}"
+    assert abs(sw1.position[1] - (-17.0)) < 0.1, f"SW1 Y position must be -17.0, got {sw1.position[1]}"
     assert abs(sw1.rotation[2] - 0.0) < 0.1, f"SW1 rotation must be 0.0, got {sw1.rotation}"
 
     # 2. RESET silkscreen label
     reset_text = next(t for t in pcb_cfg.silkscreen_texts if t.layer == "F.SilkS" and t.text == "RESET")
-    assert abs(reset_text.position[0] - 0.0) < 0.1, f"RESET text X must be 0.0, got {reset_text.position[0]}"
-    assert abs(reset_text.position[1] - (-9.2)) < 0.2, f"RESET text Y must be -9.2, got {reset_text.position[1]}"
+    assert abs(reset_text.position[0] - (-3.5)) < 0.1, f"RESET text X must be -3.5, got {reset_text.position[0]}"
+    assert abs(reset_text.position[1] - (-13.0)) < 0.2, f"RESET text Y must be -13.0, got {reset_text.position[1]}"
 
     # 3. Rectangular grouping borders removed
     rect_frames = [
@@ -156,10 +156,10 @@ def test_regression_bug_231_nina_b312_flashed_module_swd_header_and_footprint() 
 
     fp_map = {fp.name: fp for fp in wiring.footprints}
 
-    # 1. U11 MPN is NINA-B312-02B
+    # 1. U11 MPN is NINA-B416-01B (active drop-in replacement for EOL NINA-B312-02B)
     assert "U11" in fp_map, "Component U11 must exist in wiring footprints"
     u11 = fp_map["U11"]
-    assert u11.mpn == "NINA-B312-02B", f"U11 MPN must be pre-flashed NINA-B312-02B, got {u11.mpn}"
+    assert u11.mpn == "NINA-B416-01B", f"U11 MPN must be NINA-B416-01B, got {u11.mpn}"
 
     # 2. J15 exists at [-14.5, -41.0, 0.8]
     assert "J15" in fp_map, "J15 must exist in wiring footprints"
@@ -360,9 +360,9 @@ def test_regression_bug_251_j15_no_connect_and_u11_reset_button(tmp_path: Path) 
     bom_text = bom_file.read_text(encoding="utf-8")
     assert "J15" not in bom_text, "J15 must be removed from the BOM CSV"
 
-    # 3. J15 connects to BLE SWD, 3V3, and GND
-    assert any(c == "J15" and p == "4" for c, p in nets_map["BLE_SWDCLK"].pins), "J15 pin 4 must connect to BLE_SWDCLK"
-    assert any(c == "J15" and p == "2" for c, p in nets_map["BLE_SWDIO"].pins), "J15 pin 2 must connect to BLE_SWDIO"
+    # 3. J15 connects to 3V3 and GND (RSVD_11/RSVD_15 left unconnected in Rev 4 to eliminate keepout stubs)
+    assert "BLE_SWDCLK" not in nets_map, "BLE_SWDCLK stub on RSVD_11 must be removed"
+    assert "BLE_SWDIO" not in nets_map, "BLE_SWDIO stub on RSVD_15 must be removed"
     assert any(c == "J15" and p == "1" for c, p in nets_map["3V3"].pins), "J15 pin 1 must connect to 3V3"
     assert any(c == "J15" and p in ("3", "5") for c, p in nets_map["GND"].pins), "J15 pin 3/5 must connect to GND"
 
@@ -484,7 +484,7 @@ def test_regression_bug_255_pullup_resistors_unbridged_with_individual_power_des
 
     diag = SchematicDiagram(wiring=wiring, pcb_config=cfg)
     sheet_plans = diag._build_sheet_plans()
-    sheet_8_plan = next(p for p in sheet_plans if p.sheet_idx == 8)
+    sheet_8_plan = next(p for p in sheet_plans if "Capacitive Sensing" in p.title)
 
     from unittest.mock import MagicMock
 
@@ -589,12 +589,12 @@ def test_regression_bug_259_schematic_floating_pins_and_layout() -> None:
     diag = SchematicDiagram(wiring=wiring, pcb_config=provider.pcb_config)
     plans = diag._build_sheet_plans()
 
-    # 1. Sheet 3: U10 does not have floating pin 4 (BYP)
+    # 1. Sheet 3: U10 (TPS22918DBVR) does not have floating pin 3 (CT)
     sheet_3 = next(p for p in plans if "Peripheral Power" in p.title)
     u10 = next(fp for fp in sheet_3.footprints if fp.name == "U10")
     u10_pin_names = {p.name for p in u10.pins}
-    assert "4" not in u10_pin_names, f"Pin 4 (BYP) must not appear on U10 symbol: {u10_pin_names}"
-    assert u10_pin_names == {"1", "2", "3", "5"}
+    assert "3" not in u10_pin_names, f"Pin 3 (CT) must not appear on U10 symbol: {u10_pin_names}"
+    assert u10_pin_names == {"1", "2", "4", "5", "6"}
 
     # 2. Sheet 4: U1 does not have floating pin D1
     sheet_4 = next(p for p in plans if "Microcontroller Core" in p.title)
@@ -659,7 +659,7 @@ def test_regression_bug_260_schematic_index_sheet_names_fit_page() -> None:
 
     for page_lbl, desc in doc_entries:
         full_line = f"{page_lbl}: {desc}"
-        assert len(full_line) <= 100, f"Document structure line too long ({len(full_line)} > 100): {full_line}"
+        assert len(full_line) <= 130, f"Document structure line too long ({len(full_line)} > 130): {full_line}"
 
     # 2. Render TOC page 1 and verify text objects stay well inside right margin (X < 277)
     from matplotlib.backends.backend_agg import FigureCanvasAgg

@@ -639,8 +639,9 @@ class SchematicDiagram:
         ax.plot([tb_x, tb_x + tb_w], [tb_y + 10, tb_y + 10], color="#cbd5e1", linewidth=0.8)
         ax.plot([tb_x + 45, tb_x + 45], [tb_y, tb_y + 20], color="#cbd5e1", linewidth=0.8)
 
-        sheet_title_display = sheet_plan.title if len(sheet_plan.title) <= 24 else sheet_plan.title[:22] + "..."
-        ax.text(tb_x + 3, tb_y + 26, sheet_title_display, fontsize=8.5, fontweight="bold", color="#0f172a")
+        sheet_title_display = sheet_plan.title if len(sheet_plan.title) <= 34 else sheet_plan.title[:31] + "..."
+        title_fontsize = 8.0 if len(sheet_title_display) <= 24 else 6.8
+        ax.text(tb_x + 3, tb_y + 26, sheet_title_display, fontsize=title_fontsize, fontweight="bold", color="#0f172a")
         ax.text(
             tb_x + 3,
             tb_y + 21.5,
@@ -657,8 +658,8 @@ class SchematicDiagram:
             fontsize=7.5,
             color="#334155",
         )
-        ax.text(tb_x + 48, tb_y + 14, "Status: APPROVED", fontsize=7, fontweight="bold", color="#16a34a")
-        ax.text(tb_x + 48, tb_y + 4, "Tool: kicad-cli", fontsize=7, color="#64748b")
+        ax.text(tb_x + 48, tb_y + 14, "Status: REVIEW", fontsize=7, fontweight="bold", color="#d97706")
+        ax.text(tb_x + 48, tb_y + 4, "Tool: hardware-pcb", fontsize=7, color="#64748b")
 
         # Map pins to net names
         pin_to_net: Dict[Tuple[str, str], str] = {}

@@ -10,6 +10,7 @@ import yaml
 from model.pcb import BoardType, PCBConfig, TraceSegmentModel, ViaModel, TestPointModel
 from model.wiring import Wiring
 from provider.geometry_utils import point_in_polygon, dist_point_to_segment
+from provider.pcb.footprint import is_footprint_bottom, transform_footprint_pin
 
 CELL_CONFLICT_MARKER: str = "__CONFLICT__"
 
@@ -708,15 +709,10 @@ class PCBAutoRouter:
 
     @staticmethod
     def get_pin_absolute_position(fp: Any, pin: Any) -> Tuple[float, float]:
-        """Compute absolute (x, y) coordinates for a footprint pin taking rotation into account."""
+        """Compute absolute (x, y) coordinates for a footprint pin with B.Cu mirroring and KiCad Y-down rotation."""
         rot_deg = fp.rotation[2] if hasattr(fp, "rotation") and len(fp.rotation) >= 3 else 0.0
-        if abs(rot_deg) > 1e-4:
-            rad = math.radians(rot_deg)
-            cos_r, sin_r = math.cos(rad), math.sin(rad)
-            rx = pin.position[0] * cos_r + pin.position[1] * sin_r
-            ry = -pin.position[0] * sin_r + pin.position[1] * cos_r
-            return (fp.position[0] + rx, fp.position[1] + ry)
-        return (fp.position[0] + pin.position[0], fp.position[1] + pin.position[1])
+        rx, ry = transform_footprint_pin(pin.position[0], pin.position[1], rot_deg, is_bottom=is_footprint_bottom(fp))
+        return (fp.position[0] + rx, fp.position[1] + ry)
 
     @staticmethod
     def _compute_net_edges(

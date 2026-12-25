@@ -260,8 +260,10 @@ def build_cat_fountain_wiring(parent_part: Optional[Any] = None) -> Wiring:
                 led.pin("GND"),
                 sensor_north.pin("GND"),
                 sensor_west.pin("GND"),
+                pico.pin("GND_L"),
                 pico.pin("GND_R"),
                 speed_sensor.pin("GND"),
+                swd_adapter.pin("GND"),
             ],
             color="black",
         )
@@ -273,16 +275,19 @@ def build_cat_fountain_wiring(parent_part: Optional[Any] = None) -> Wiring:
                 sensor_north.pin("VCC"),
                 led.pin("VCC"),
                 sensor_east.pin("VCC"),
-                fuel_gauge.pin("VIN"),
+                current_monitor.pin("VCC"),
                 motor_driver.pin("VIO"),
                 speed_sensor.pin("VCC"),
             ],
             color="red",
         )
-        Net(name="vcc_bat", pins=[battery.pin("+"), charger.pin("BAT+"), fuel_gauge.pin("BAT")], color="red")
+        Net(
+            name="vcc_bat",
+            pins=[battery.pin("+"), charger.pin("BAT+"), fuel_gauge.pin("BAT"), fuel_gauge.pin("VIN")],
+            color="red",
+        )
         Net(name="vcc_sys_pico", pins=[charger.pin("SYS"), pico.pin("VSYS")], color="red")
         Net(name="vcc_sys_cm", pins=[charger.pin("SYS"), current_monitor.pin("VIN+")], color="red")
-        Net(name="cm_jumper", pins=[current_monitor.pin("VCC"), current_monitor.pin("VIN+")], color="red")
         Net(name="vcc_sys_md", pins=[current_monitor.pin("VIN-"), motor_driver.pin("VCC")], color="red")
         Net(
             name="sda",

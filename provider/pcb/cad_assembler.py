@@ -8,6 +8,7 @@ from build123d import Box, Compound, Cylinder, Location, Part, Polygon, Shape, S
 from model.pcb import BoardType, PCBConfig, StackupModel
 from model.wiring import Wiring
 from provider.footprints import FOOTPRINT_REGISTRY
+from provider.pcb.footprint import is_footprint_bottom, transform_footprint_pin
 
 
 class PCB3DAssembler:
@@ -300,10 +301,7 @@ class PCB3DAssembler:
         for c in footprints:
             cx, cy, cz = c.position
             yaw = c.rotation[2]
-            rad = math.radians(yaw)
-            cos_a = math.cos(rad)
-            sin_a = math.sin(rad)
-            is_bottom = (getattr(c, "layer", "F.Cu") == "B.Cu") or (cz < 0.0)
+            is_bottom = is_footprint_bottom(c)
 
             pad_z = (
                 (self.z_top + self.cu_thickness / 2.0 + self.Z_PAD_OFFSET)
@@ -324,18 +322,19 @@ class PCB3DAssembler:
                     )
                     if is_bottom:
                         comp_z = z_mount + body_bb.min.Z
-                        loc = Location((cx, cy, comp_z), (180.0, 0.0, -yaw))
+                        loc = Location((cx, cy, comp_z), (0.0, 180.0, yaw))
                     else:
                         comp_z = z_mount - body_bb.min.Z
-                        loc = Location((cx, cy, comp_z), (0.0, 0.0, yaw))
+                        loc = Location((cx, cy, comp_z), (0.0, 0.0, -yaw))
                     body.locate(loc)
                     body.label = f"comp_{c.name}"
                     comp_solids.append(body)
 
                 for p in fp_inst.pins:
                     px, py = p.position[0], p.position[1]
-                    wx = cx + px * cos_a - py * sin_a
-                    wy = cy + px * sin_a + py * cos_a
+                    dx, dy = transform_footprint_pin(px, py, yaw, is_bottom=is_bottom)
+                    wx = cx + dx
+                    wy = cy + dy
                     pw, ph = p.pad_size_mm
                     pad_shape_str = str(getattr(p, "pad_shape", "rect")).lower()
 
@@ -344,7 +343,7 @@ class PCB3DAssembler:
                         pad.locate(Location((wx, wy, pad_z)))
                     else:
                         pad = Box(pw, ph, self.cu_thickness)
-                        pad.locate(Location((wx, wy, pad_z), (0.0, 0.0, yaw)))
+                        pad.locate(Location((wx, wy, pad_z), (0.0, 0.0, -yaw)))
                     pad.label = f"pad_{c.name}_{p.name}"
                     pad_solids.append(pad)
             elif include_components:
@@ -357,7 +356,7 @@ class PCB3DAssembler:
                 )
                 box_z = (z_mount + dz / 2.0) if not is_bottom else (z_mount - dz / 2.0)
                 body = Box(dx, dy, dz)
-                body.locate(Location((cx, cy, box_z), (0.0, 0.0, yaw)))
+                body.locate(Location((cx, cy, box_z), (0.0, 0.0, -yaw)))
                 body.label = f"comp_{c.name}"
                 comp_solids.append(body)
 

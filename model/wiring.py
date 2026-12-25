@@ -62,6 +62,9 @@ class PinModel(BaseModel):
     pad_shape: str = Field(default="circle", description="Pad shape: circle, rect, oval, roundrect")
     pad_size_mm: Tuple[float, float] = Field(default=(0.5, 0.5), description="Pad dimensions (width, height)")
     drill_dia_mm: Optional[float] = Field(default=None, description="Drill hole diameter in mm for thru_hole pads")
+    drill_size_mm: Optional[Tuple[float, float]] = Field(
+        default=None, description="Optional (width, height) oval/slotted drill dimensions in mm for thru_hole pads"
+    )
 
     @model_validator(mode="after")
     def _default_label(self) -> "PinModel":
@@ -88,6 +91,7 @@ class Pin(PinModel):
         pad_shape: Optional[str] = None,
         pad_size_mm: Optional[Tuple[float, float]] = None,
         drill_dia_mm: Optional[float] = None,
+        drill_size_mm: Optional[Tuple[float, float]] = None,
         **kwargs: Any,
     ) -> None:
         """Initialize declarative pin specification with smart defaults."""
@@ -118,6 +122,8 @@ class Pin(PinModel):
             init_kwargs["pad_size_mm"] = pad_size_mm
         if drill_dia_mm is not None:
             init_kwargs["drill_dia_mm"] = drill_dia_mm
+        if drill_size_mm is not None:
+            init_kwargs["drill_size_mm"] = drill_size_mm
         init_kwargs.update(kwargs)
         super().__init__(**init_kwargs)
 
