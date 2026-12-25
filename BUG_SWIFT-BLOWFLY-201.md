@@ -2,11 +2,12 @@
 
 - **UUID**: `809bb685-0682-4a56-b761-d25210c014b3`
 - **ID**: `BUG-SWIFT-BLOWFLY-201`
-- **Status**: `RESOLVED`
+- **Status**: `CLOSED`
 - **Severity**: `HIGH`
 - **Category**: `INFRASTRUCTURE`
 - **Component**: `tools/smoke.py`
 - **Resolved**: `2026-12-25 04:15:16 UTC`
+- **Accepted**: `2026-12-25 04:15:39 UTC`
 
 #### Description
 
