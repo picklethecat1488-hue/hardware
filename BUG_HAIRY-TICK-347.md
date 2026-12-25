@@ -12,6 +12,10 @@
 
 NINA-B312-02B-00 is End of Life (LTB 2026-09-01, last ship 2026-12-01) and uses metal PIFA rather than PCB trace antenna. Migrate to active u-blox NINA-B416-01B (u-connectXpress, nested pin-compatible, PCB trace antenna), add local 3V3 decoupling caps, and remove unused RSVD pin 11/15 routing stubs through ble_antenna_keepout.
 
+#### Attached Commits
+
+- `740fd307`
+
 #### Review Tasks & Functional Checklist
 
 - [ ] <!-- task:af1c04a3 --> Review High-Speed BTLE UART sheet in schematic PDF | `open build/schematics/carrier_board/carrier_board_schematic.pdf`
