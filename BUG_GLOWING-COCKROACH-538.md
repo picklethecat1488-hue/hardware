@@ -2,11 +2,12 @@
 
 - **UUID**: `6a5019ae-320a-4a30-b97d-4765d8b83923`
 - **ID**: `BUG-GLOWING-COCKROACH-538`
-- **Status**: `RESOLVED`
+- **Status**: `CLOSED`
 - **Severity**: `CRITICAL`
 - **Category**: `PCB`
 - **Component**: `carrier_board`
 - **Resolved**: `2026-12-25 04:13:51 UTC`
+- **Accepted**: `2026-12-25 04:14:07 UTC`
 
 #### Description
 
