@@ -6,7 +6,7 @@
 - **Severity**: `HIGH`
 - **Category**: `PCB`
 - **Component**: `carrier_board`
-- **Resolved**: `2026-12-10 21:19:02 UTC`
+- **Resolved**: `2026-12-25 04:17:43 UTC`
 
 #### Description
 
