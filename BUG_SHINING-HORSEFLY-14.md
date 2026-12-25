@@ -36,6 +36,10 @@ Scope & Requirements:
 Context:
 - Surfaced during Carrier Board Rev 4 schematic/footprint audit and PCBWay SMT EQ remediation (e.g. mirrored CW footprints, wrong pad/drill dims, FT232RNQ/SSOP-28 mismatch, U1/U6/U11/J2/J3/SW1/D1 land-pattern fixes).
 
+#### Review Tasks & Functional Checklist
+
+- [ ] <!-- task:99d2e89c --> Inspect KiCad-imported QFN-20 footprint in scope | `python tools/scope.py footprints/QFN-20`
+
 #### Resolution Notes
 
 Implemented library-first KiCad/Ultra Librarian import API (model/footprint_library.py, provider/footprints/importer.py), vendored 20 exact KiCad 10.0.6 .kicad_mod snapshots offline with SHA-256 verification, tagged all 24 fallback footprints with explicit datasheet provenance in ic.py/smd.py/thru_hole.py and manifest.yaml (23 signed off, SPK-CDS-13138-SMT marked FALLBACK_PROVISIONAL), added provider/pcb/footprint_drc.py integrated into PCBDesignRulesChecker.check_all (and tools/build.py CI gate), fixed real J2.NC3 -> J2.CAP_CT8 finding surfaced by NC_RSVD_PIN_CONNECTED, and added Ultra Librarian fixtures + tests/test_footprint_library.py. Full ./tools/verify.py passed 7/7 (85 SHUB calls) and KiCad 10 DRC remained 0/0 on carrier_board.
