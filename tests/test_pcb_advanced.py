@@ -1083,11 +1083,13 @@ def test_carrier_board_test_points_and_zero_drc_errors():
     cfg = provider.pcb_config
     assert cfg is not None
 
-    # Check test points
+    # Check test points (TP11-TP14 RESERVED removed; TP1-TP10 cover power, BLE UART, and I2C)
     tps = {tp.name: tp for tp in cfg.test_points}
+    assert len(tps) == 10
     assert "TP1" in tps
     assert tps["TP1"].net == "GND"
     assert tps["TP1"].position_mm == (-18.0, -22.0)
+    assert not any(tp.net == "RESERVED" for tp in cfg.test_points)
 
     # All test points must use KiCad Keystone 5000-5004 mini-grabber loop plated through-holes
     for tp in cfg.test_points:
@@ -1103,7 +1105,6 @@ def test_carrier_board_test_points_and_zero_drc_errors():
         return math.hypot(p1[0] - p2[0], p1[1] - p2[1])
 
     assert abs(point_dist("TP6", "TP5") - 4.0) < 1e-3
-    assert abs(point_dist("TP11", "TP12") - 4.0) < 1e-3
     assert abs(point_dist("TP9", "TP10") - 4.0) < 1e-3
 
     # DRC check: 0 errors on carrier_board

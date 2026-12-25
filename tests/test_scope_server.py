@@ -771,7 +771,7 @@ def test_regression_bug_creeping_scorpion_866_pcb_test_points_metadata(scope_ser
     meta = data["pcb_metadata"]
 
     assert "test_points" in meta
-    assert len(meta["test_points"]) == 14
+    assert len(meta["test_points"]) == 10
     tp0 = meta["test_points"][0]
     assert tp0.get("name") == "TP1"
     assert tp0.get("net") == "GND"

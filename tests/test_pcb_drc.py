@@ -498,6 +498,79 @@ def test_drc_test_point_trace_collision(base_pcb_config: PCBConfig):
     )
 
 
+def test_drc_test_point_pad_collision_and_clearance(base_pcb_config: PCBConfig):
+    """Verify DRC catches test point pad overlaps, clearances, rotated B.Cu pads, and exempts same-net pads."""
+    from model.wiring import FootprintModel, NetModel, PinModel, Wiring
+
+    def _make_cap(name: str, x: float, y: float, layer: str = "F.Cu", yaw: float = 0.0) -> FootprintModel:
+        return FootprintModel(
+            name=name,
+            package="0603",
+            position=(x, y, 0.0),
+            rotation=(0.0, 0.0, yaw),
+            dimensions=(1.6, 0.8, 0.8),
+            layer=layer,
+            pins=[
+                PinModel(
+                    name="1",
+                    number="1",
+                    position=(-0.82, 0.0, 0.0),
+                    pad_type="smd",
+                    pad_shape="rect",
+                    pad_size_mm=(0.8, 0.95),
+                ),
+                PinModel(
+                    name="2",
+                    number="2",
+                    position=(0.82, 0.0, 0.0),
+                    pad_type="smd",
+                    pad_shape="rect",
+                    pad_size_mm=(0.8, 0.95),
+                ),
+            ],
+        )
+
+    c_overlap = _make_cap("C21", -16.0, 21.0)  # pad 2 at (-15.18, 21.0), edge at x=-14.78, y=21.475
+    c_clear = _make_cap("C22", 10.0, 10.0)  # pad 2 at (10.82, 10.0), edge at x=11.22
+    c_same = _make_cap("C23", 0.0, 0.0)  # pad 2 at (0.82, 0.0), same net as TP_SAME
+    c_rot = _make_cap("C24", -5.0, -5.0, layer="B.Cu", yaw=90.0)  # pad 2 rotated to (-5.0, -4.18)
+
+    wiring = Wiring.from_models(
+        footprints=[c_overlap, c_clear, c_same, c_rot],
+        nets=[
+            NetModel(name="GND", color="black", pins=[("C21", "2"), ("C22", "2"), ("C23", "2"), ("C24", "2")]),
+        ],
+    )
+    base_pcb_config.test_points = [
+        # TP11-style copper overlap against C21.2 (dist = 0.936mm < 1.000mm)
+        PcbTestPointModel(
+            name="TP_OVL", net="RESERVED", position_mm=(-14.0, 22.0), pad_diameter_mm=2.0, drill_diameter_mm=1.0
+        ),
+        # Clearance violation against C22.2 (edge gap = 0.03mm < default 0.10mm)
+        PcbTestPointModel(
+            name="TP_CLR", net="SIG_A", position_mm=(12.25, 10.0), pad_diameter_mm=2.0, drill_diameter_mm=1.0
+        ),
+        # Same-net pad exemption against C23.2 (GND)
+        PcbTestPointModel(
+            name="TP_SAME", net="GND", position_mm=(1.8, 0.0), pad_diameter_mm=2.0, drill_diameter_mm=1.0
+        ),
+        # Plated TP collides with rotated B.Cu pad C24.2 at (-5.0, -4.18) (x-span=0.95, y-span=0.8)
+        PcbTestPointModel(
+            name="TP_ROT", net="SIG_B", position_mm=(-5.0, -2.8), pad_diameter_mm=2.0, drill_diameter_mm=1.0
+        ),
+    ]
+
+    violations = PCBDesignRulesChecker(base_pcb_config).check_clearances_and_overlaps(wiring=wiring)
+    assert any(
+        v.rule_name == DRCRuleName.TEST_POINT_PAD_COLLISION and v.net_or_zone == "TP_OVL<->C21.2" for v in violations
+    )
+    assert any(v.rule_name == DRCRuleName.CLEARANCE_VIOLATION and v.net_or_zone == "TP_CLR<->C22.2" for v in violations)
+    assert any(
+        v.rule_name == DRCRuleName.TEST_POINT_PAD_COLLISION and v.net_or_zone == "TP_ROT<->C24.2" for v in violations
+    )
+    assert not any("TP_SAME" in v.net_or_zone for v in violations)
+
+
 def test_drc_severity_coverage_info_warning_error(base_pcb_config: PCBConfig):
     """Verify DRCReport properly classifies and tabulates ERROR, WARNING, and INFO severities."""
     # 1. INFO: Compliant flex zone bend radius

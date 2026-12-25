@@ -172,6 +172,7 @@ class DRCRuleName(StrEnum):
     CLEARANCE_VIOLATION = "CLEARANCE_VIOLATION"
     VIA_TRACE_COLLISION = "VIA_TRACE_COLLISION"
     TEST_POINT_TRACE_COLLISION = "TEST_POINT_TRACE_COLLISION"
+    TEST_POINT_PAD_COLLISION = "TEST_POINT_PAD_COLLISION"
     SILKSCREEN_PAD_OVERLAP = "SILKSCREEN_PAD_OVERLAP"
     ANTENNA_TRACE_DETECTED = "ANTENNA_TRACE_DETECTED"
     SCHEMATIC_SYMBOL_OVERLAP = "SCHEMATIC_SYMBOL_OVERLAP"
@@ -1920,6 +1921,69 @@ class PCBDesignRulesChecker:
                                     actual_value=dist,
                                     expected_range=(min_copper + pad_clearance, 100.0),
                                     location=(px, py, 0.0),
+                                )
+                            )
+
+            # 6b. Check test point to component pad collisions and clearance violations
+            for tp in self.config.test_points:
+                tx, ty = tp.position_mm
+                tp_r = tp.pad_diameter_mm / 2.0
+                for fp in board_fps:
+                    fp_layer = getattr(fp, "layer", "F.Cu")
+                    rot_deg = fp.rotation[2] if hasattr(fp, "rotation") and len(fp.rotation) >= 3 else 0.0
+                    is_bottom = is_footprint_bottom(fp)
+                    ux, uy = transform_footprint_pin(1.0, 0.0, rot_deg, is_bottom=is_bottom)
+                    vx, vy = transform_footprint_pin(0.0, 1.0, rot_deg, is_bottom=is_bottom)
+                    for p in getattr(fp, "pins", []):
+                        p_net = pin_to_net.get((fp.name, p.name))
+                        if p_net and tp.net == p_net:
+                            continue
+                        pad_type = getattr(p, "pad_type", "smd")
+                        if not tp.plated and pad_type != "thru_hole" and fp_layer != tp.layer:
+                            continue
+                        px, py = _get_pin_absolute_pos(fp, p)
+                        dx, dy = tx - px, ty - py
+                        lx = dx * ux + dy * uy
+                        ly = dx * vx + dy * vy
+                        pw, ph = getattr(p, "pad_size_mm", (0.5, 0.5))
+                        if getattr(p, "pad_shape", "rect") == "circle":
+                            pad_edge_dist = max(math.hypot(lx, ly) - (pw / 2.0), 0.0)
+                        else:
+                            cx = max(abs(lx) - (pw / 2.0), 0.0)
+                            cy = max(abs(ly) - (ph / 2.0), 0.0)
+                            pad_edge_dist = math.hypot(cx, cy)
+
+                        if pad_edge_dist < tp_r - 1e-4:
+                            violations.append(
+                                DRCViolation(
+                                    rule_name=DRCRuleName.TEST_POINT_PAD_COLLISION,
+                                    severity=DRCSeverity.ERROR,
+                                    net_or_zone=f"{tp.name}<->{fp.name}.{p.name}",
+                                    description=(
+                                        f"Test point '{tp.name}' on net '{tp.net}' at ({tx:.2f}, {ty:.2f}) collides with "
+                                        f"pad '{p.name}' of component '{fp.name}' (net: '{p_net or '<no net>'}') on "
+                                        f"layer '{fp_layer}' (dist: {pad_edge_dist:.3f}mm < {tp_r:.3f}mm)"
+                                    ),
+                                    actual_value=pad_edge_dist,
+                                    expected_range=(tp_r, 100.0),
+                                    location=(tx, ty, 0.0),
+                                )
+                            )
+                        elif pad_edge_dist < tp_r + clearance_default - 1e-4:
+                            violations.append(
+                                DRCViolation(
+                                    rule_name=DRCRuleName.CLEARANCE_VIOLATION,
+                                    severity=DRCSeverity.ERROR,
+                                    net_or_zone=f"{tp.name}<->{fp.name}.{p.name}",
+                                    description=(
+                                        f"Clearance violation between test point '{tp.name}' on net '{tp.net}' at "
+                                        f"({tx:.2f}, {ty:.2f}) and pad '{p.name}' of component '{fp.name}' "
+                                        f"(net: '{p_net or '<no net>'}') on layer '{fp_layer}' "
+                                        f"(dist: {pad_edge_dist:.3f}mm < required {tp_r + clearance_default:.3f}mm)"
+                                    ),
+                                    actual_value=pad_edge_dist,
+                                    expected_range=(tp_r + clearance_default, 100.0),
+                                    location=(tx, ty, 0.0),
                                 )
                             )
 
