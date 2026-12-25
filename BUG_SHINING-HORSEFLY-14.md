@@ -39,6 +39,7 @@ Context:
 #### Review Tasks & Functional Checklist
 
 - [ ] <!-- task:99d2e89c --> Inspect KiCad-imported QFN-20 footprint in scope | `python tools/scope.py footprints/QFN-20`
+- [ ] <!-- task:bc511ace --> Rebuild carrier_board with library-first DRC gate | `python tools/build.py carrier_board`
 
 #### Resolution Notes
 
