@@ -111,3 +111,104 @@ def test_scope_footprints_cli_refuses_removing_kicad_stdlib(
     rc = run_footprints_cli(["--manifest", str(manifest), "remove", "SOT-23"])
     assert rc == 1
     assert "Refusing to remove" in capsys.readouterr().out
+
+
+def test_scope_footprints_cli_import_kicad_stdlib(
+    tmp_path: Path,
+    capsys: pytest.CaptureFixture[str],
+) -> None:
+    """Verify --kicad imports, verifies, and lists KiCad stdlib footprints offline and rejects bad args."""
+    kicad_root = tmp_path / "kicad_fp"
+    lib_dir = kicad_root / "TestPoint.pretty"
+    lib_dir.mkdir(parents=True)
+    src_mod = lib_dir / "Demo_TP.kicad_mod"
+    src_mod.write_text(ULTRA_MOD_FIXTURE.read_text(encoding="utf-8"), encoding="utf-8")
+
+    vendor_ultra = tmp_path / "vendor" / "ultra_librarian"
+    vendor_kicad = tmp_path / "vendor" / "kicad_stdlib"
+    manifest = tmp_path / "manifest.yaml"
+    common = [
+        "--vendor-ultra-dir",
+        str(vendor_ultra),
+        "--vendor-kicad-dir",
+        str(vendor_kicad),
+        "--manifest",
+        str(manifest),
+    ]
+
+    # 1. Import KiCad stdlib footprint from explicit --kicad-root with --mirror-y and --emit-python
+    rc = run_footprints_cli(
+        [
+            *common,
+            "import",
+            "DEMO_TP",
+            "--kicad",
+            "TestPoint.pretty/Demo_TP.kicad_mod",
+            "--kicad-root",
+            str(kicad_root),
+            "--kicad-version",
+            "10.0.6",
+            "--datasheet-ref",
+            "Demo TP / KiCad TestPoint.pretty",
+            "--mirror-y",
+            "--emit-python",
+        ]
+    )
+    assert rc == 0
+    out = capsys.readouterr().out
+    assert "Imported 'DEMO_TP' [kicad_stdlib]" in out
+    assert "5 pads" in out
+    assert '@footprint("DEMO_TP"' in out
+    assert (vendor_kicad / "TestPoint.pretty" / "Demo_TP.kicad_mod").is_file()
+
+    # 2. List confirms kicad_stdlib provenance, offline=ok, and mirror_y persisted
+    rc = run_footprints_cli([*common, "list", "--source", "kicad_stdlib", "--json"])
+    assert rc == 0
+    rows = json.loads(capsys.readouterr().out)
+    assert len(rows) == 1
+    assert rows[0]["package"] == "DEMO_TP"
+    assert rows[0]["source_kind"] == "kicad_stdlib"
+    assert rows[0]["offline"] == "ok"
+    assert rows[0]["mirror_y"] is True
+
+    # 3. Verify passes offline for the imported package
+    rc = run_footprints_cli([*common, "verify", "--package", "DEMO_TP", "--json"])
+    assert rc == 0
+    result = json.loads(capsys.readouterr().out)
+    assert result["checked"] == 1
+    assert result["failures"] == []
+
+    # 4. Reject --sym with --kicad, path traversal, and missing files cleanly
+    rc = run_footprints_cli(
+        [
+            *common,
+            "import",
+            "BAD_SYM",
+            "--kicad",
+            "TestPoint.pretty/Demo_TP.kicad_mod",
+            "--kicad-root",
+            str(kicad_root),
+            "--sym",
+            str(ULTRA_SYM_FIXTURE),
+        ]
+    )
+    assert rc == 1
+    assert "--sym is only supported" in capsys.readouterr().out
+
+    rc = run_footprints_cli([*common, "import", "BAD_PATH", "--kicad", "../escape.kicad_mod"])
+    assert rc == 1
+    assert "must be a relative" in capsys.readouterr().out
+
+    rc = run_footprints_cli(
+        [
+            *common,
+            "import",
+            "MISSING_TP",
+            "--kicad",
+            "TestPoint.pretty/Nope.kicad_mod",
+            "--kicad-root",
+            str(kicad_root),
+        ]
+    )
+    assert rc == 1
+    assert "ERROR:" in capsys.readouterr().out

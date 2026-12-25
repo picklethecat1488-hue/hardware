@@ -2620,3 +2620,56 @@ def test_regression_bug_creeping_waterstrider_835_working_cr_committed(tmp_path:
     finally:
         server.shutdown()
         server.server_close()
+
+
+def test_save_bug_only_rewrites_dirty_feedback_file(tmp_path: Path) -> None:
+    """Verify POST /api/bugs passes dirty_bug_ids=[bug.id] so untouched BUG_*.md files are not rewritten."""
+    import os
+
+    repo_dir, _ = create_isolated_git_repo(tmp_path)
+    server = DashboardServer(
+        host="127.0.0.1",
+        port=0,
+        repo_root=repo_dir,
+        bind_and_activate=True,
+    )
+    thread = threading.Thread(target=server.serve_forever, daemon=True)
+    thread.start()
+    time.sleep(0.1)
+
+    try:
+        base_url = server.get_url()
+
+        def _post(path: str, payload: dict) -> dict:
+            req = urllib.request.Request(
+                f"{base_url}{path}",
+                data=json.dumps(payload).encode("utf-8"),
+                headers={"Content-Type": "application/json"},
+                method="POST",
+            )
+            with urllib.request.urlopen(req) as resp:
+                assert resp.status == 200
+                return json.loads(resp.read().decode("utf-8"))
+
+        _post("/api/bugs", {"id": "BUG-ALPHA-1", "title": "Alpha", "status": "OPEN", "severity": "LOW"})
+        _post("/api/bugs", {"id": "BUG-BETA-2", "title": "Beta", "status": "OPEN", "severity": "LOW"})
+
+        alpha_md = repo_dir / "feedback" / "BUG_ALPHA-1.md"
+        beta_md = repo_dir / "feedback" / "BUG_BETA-2.md"
+        assert alpha_md.exists() and beta_md.exists()
+
+        # Mutate alpha only in memory and backdate alpha_md: a full save_and_sync() would rewrite it,
+        # whereas dirty_bug_ids=["BUG-BETA-2"] must leave alpha_md completely untouched.
+        alpha_bug = server.bug_server.database.get_bug("BUG-ALPHA-1")
+        assert alpha_bug is not None
+        alpha_bug.title = "Alpha unsaved"
+        old_mtime = time.time() - 60.0
+        os.utime(alpha_md, (old_mtime, old_mtime))
+
+        _post("/api/bugs", {"id": "BUG-BETA-2", "title": "Beta updated", "status": "RESOLVED", "severity": "LOW"})
+        assert abs(alpha_md.stat().st_mtime - old_mtime) < 1e-2
+        assert "Alpha unsaved" not in alpha_md.read_text(encoding="utf-8")
+        assert "Beta updated" in beta_md.read_text(encoding="utf-8")
+    finally:
+        server.shutdown()
+        server.server_close()

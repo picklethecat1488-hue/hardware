@@ -341,4 +341,108 @@ describe("Shared Tracker Modules (Filtering, Markdown, Base64 Upload, Review Tas
       app.destroy();
     }
   });
+
+  it("handles rapid concurrent accept/delete actions without stale activeId, poll clobber, or overlay lock", async () => {
+    const acceptCalls = [];
+    const deferredAccepts = {};
+    let dbFetches = 0;
+
+    const ctx = createMockRuntimeContext({
+      bootConfig: {
+        entityKind: "bug",
+        entityLabel: "BUG",
+        entityTitle: "Bug",
+        collectionKey: "bugs",
+        fieldPrefix: "bug",
+        apiBase: "/api/bugs",
+        databaseEndpoint: "/api/database",
+        versionEndpoint: "/api/version",
+        pollIntervalMs: 0,
+        initialDatabase: {
+          bugs: [
+            { id: "BUG-1", title: "First", status: "RESOLVED", severity: "HIGH", category: "PCB", component: "a" },
+            { id: "BUG-2", title: "Second", status: "RESOLVED", severity: "HIGH", category: "PCB", component: "b" },
+          ],
+        },
+      },
+      fetchRoutes: {
+        "GET /api/version": { version: 2 },
+        "GET /api/database": () => {
+          dbFetches += 1;
+          return { bugs: [{ id: "BUG-1", title: "Stale", status: "OPEN", severity: "HIGH", category: "PCB" }] };
+        },
+        "POST /api/bugs": (_url, opts) => JSON.parse(opts.body),
+        "POST /api/bugs/accept": (_url, opts) => {
+          const body = JSON.parse(opts.body);
+          acceptCalls.push(body.id);
+          return new Promise((resolve) => {
+            deferredAccepts[body.id] = () =>
+              resolve({ status: "ok", bug: { id: body.id, status: "CLOSED", accepted_at: "2026-12-25 13:00:00 UTC" } });
+          });
+        },
+        "POST /api/bugs/delete": (_url, opts) => ({ status: "deleted", id: JSON.parse(opts.body).id }),
+      },
+    });
+
+    populateTrackerDom(ctx, "bug");
+    const doc = ctx.getDocument();
+    const overlay = createEl(ctx, "div", { id: "actionProgressModalOverlay", style: { display: "none" } });
+    const bar = createEl(ctx, "div", { id: "actionProgressBar" });
+    const pct = createEl(ctx, "span", { id: "actionProgressPercent" });
+    const status = createEl(ctx, "div", { id: "actionProgressStatus" });
+    doc.body.appendChild(overlay);
+    doc.body.appendChild(bar);
+    doc.body.appendChild(pct);
+    doc.body.appendChild(status);
+
+    const app = initTrackerApp(ctx);
+    app.setStatusFilter("resolved");
+    app.selectIssue("BUG-1");
+
+    // Trigger rapid accept on BUG-1 (double-invoke must deduplicate), switch to BUG-2, accept BUG-2
+    const p1a = app.acceptActiveIssue();
+    const p1b = app.acceptActiveIssue();
+    app.selectIssue("BUG-2");
+    const p2 = app.acceptActiveIssue();
+
+    // Let save POSTs settle so both accept POSTs are in flight and progress modal opens
+    for (let i = 0; i < 8; i += 1) {
+      await Promise.resolve();
+    }
+    ctx.advanceTime(1100);
+    assert.equal(overlay.style.display, "flex");
+
+    // Polling during in-flight mutations must not fetch or clobber local state
+    await app.pollForExternalUpdates();
+    assert.equal(dbFetches, 0);
+
+    // Resolve BUG-1 first; overlay stays visible until BUG-2 finishes
+    deferredAccepts["BUG-1"]();
+    await Promise.all([p1a, p1b]);
+    ctx.advanceTime(400);
+    assert.equal(overlay.style.display, "flex");
+
+    deferredAccepts["BUG-2"]();
+    await p2;
+    ctx.advanceTime(400);
+    assert.equal(overlay.style.display, "none");
+
+    assert.deepEqual(acceptCalls, ["BUG-1", "BUG-2"]);
+    assert.equal(app.getItems().find((it) => it.id === "BUG-1").status, "CLOSED");
+    assert.equal(app.getItems().find((it) => it.id === "BUG-2").status, "CLOSED");
+
+    // Deleting the remaining issues clears the form cleanly
+    const confirmDelete = async () => {
+      const pDel = app.deleteActiveIssue();
+      const modal = doc.getElementById("forge-dynamic-confirm-modal");
+      const btns = modal.querySelectorAll("button");
+      btns[1].click();
+      await pDel;
+    };
+    await confirmDelete();
+    await confirmDelete();
+    assert.equal(app.getActiveId(), null);
+    assert.equal(doc.getElementById("bug-title").value, "");
+    app.destroy();
+  });
 });

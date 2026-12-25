@@ -271,8 +271,34 @@ export function resolveActionStageMessage(title, pct, options = {}) {
   return "Finalizing updates...";
 }
 
+const overlayStateMap = new WeakMap();
+
+/**
+ * Retrieve or initialize shared progress modal coordination state for an overlay element.
+ *
+ * @param {Element} overlay - Progress modal overlay element.
+ * @returns {object} Mutable coordination state.
+ */
+function getOverlayState(overlay) {
+  let state = overlayStateMap.get(overlay);
+  if (!state) {
+    state = {
+      activeCount: 0,
+      modalDelayTimer: null,
+      hideTimer: null,
+      activeTracker: null,
+      isModalVisible: false,
+    };
+    overlayStateMap.set(overlay, state);
+  }
+  return state;
+}
+
 /**
  * Execute an async `actionFn`, displaying `#actionProgressModalOverlay` if it exceeds `delayMs`.
+ *
+ * Reference-counts overlapping and nested calls against the same overlay so concurrent actions
+ * never leak intervals, hide the modal prematurely, or leave the overlay stuck open.
  *
  * @param {object} ctx - Explicit `RuntimeContext`.
  * @param {function(): Promise<any>} actionFn - Asynchronous task to execute.
@@ -286,6 +312,10 @@ export async function performActionWithProgress(ctx, actionFn, options = {}) {
   }
 
   const overlay = doc.getElementById("actionProgressModalOverlay");
+  if (!overlay) {
+    return actionFn();
+  }
+
   const titleEl = doc.getElementById("actionProgressTitle");
   const descEl = doc.getElementById("actionProgressDescription");
   const statusEl = doc.getElementById("actionProgressStatus");
@@ -296,57 +326,112 @@ export async function performActionWithProgress(ctx, actionFn, options = {}) {
 
   const thresholdMs = options.delayMs !== undefined ? options.delayMs : DEFAULT_MODAL_DELAY_MS;
   const title = options.title || "PROCESSING ACTION";
-  let isModalVisible = false;
+  const state = getOverlayState(overlay);
 
-  const tracker = new AsymptoticProgressBar(ctx, {
-    barEl,
-    percentEl,
-    statusEl,
-    elapsedEl,
-    initialProgress: 14,
-    maxProgress: DEFAULT_MAX_PROGRESS,
-    getStageMessage: (pct) => resolveActionStageMessage(title, pct, options),
-  });
-
-  const modalDelayTimer = ctx.setTimeout(() => {
-    if (!overlay) {
-      return;
-    }
-    isModalVisible = true;
+  const applyHeaderCopy = () => {
     if (titleEl) titleEl.textContent = title;
     if (descEl) {
       descEl.textContent =
         options.description || "Please wait while the operation completes...";
     }
     if (iconEl && options.icon) iconEl.textContent = options.icon;
-    overlay.style.display = "flex";
-    tracker.start();
-  }, thresholdMs);
+  };
+
+  if (state.hideTimer !== null) {
+    ctx.clearTimeout(state.hideTimer);
+    state.hideTimer = null;
+  }
+
+  state.activeCount += 1;
+  if (state.activeCount === 1) {
+    if (state.activeTracker) {
+      state.activeTracker.stop();
+    }
+    state.activeTracker = new AsymptoticProgressBar(ctx, {
+      barEl,
+      percentEl,
+      statusEl,
+      elapsedEl,
+      initialProgress: 14,
+      maxProgress: DEFAULT_MAX_PROGRESS,
+      getStageMessage: (pct) => resolveActionStageMessage(title, pct, options),
+    });
+
+    if (state.isModalVisible) {
+      applyHeaderCopy();
+      state.activeTracker.start();
+    } else {
+      state.modalDelayTimer = ctx.setTimeout(() => {
+        state.modalDelayTimer = null;
+        if (state.activeCount <= 0) {
+          return;
+        }
+        state.isModalVisible = true;
+        applyHeaderCopy();
+        overlay.style.display = "flex";
+        if (state.activeTracker) {
+          state.activeTracker.start();
+        }
+      }, thresholdMs);
+    }
+  } else if (state.isModalVisible) {
+    applyHeaderCopy();
+  }
+
+  const finalize = (failed, err) => {
+    state.activeCount = Math.max(0, state.activeCount - 1);
+    if (state.activeCount > 0) {
+      return;
+    }
+
+    if (state.modalDelayTimer !== null) {
+      ctx.clearTimeout(state.modalDelayTimer);
+      state.modalDelayTimer = null;
+    }
+
+    const tracker = state.activeTracker;
+    state.activeTracker = null;
+    if (!state.isModalVisible) {
+      if (tracker) {
+        tracker.stop();
+      }
+      overlay.style.display = "none";
+      return;
+    }
+
+    const holdMs = failed ? 600 : 250;
+    const hideOverlay = () => {
+      state.hideTimer = null;
+      if (state.activeCount > 0) {
+        return;
+      }
+      state.isModalVisible = false;
+      overlay.style.display = "none";
+    };
+
+    if (tracker) {
+      tracker.stop();
+      if (failed) {
+        if (statusEl) {
+          statusEl.textContent = `Error: ${(err && err.message) || "Operation failed"}`;
+        }
+      } else {
+        if (barEl) barEl.style.width = "100%";
+        if (percentEl) percentEl.textContent = "100%";
+        if (statusEl) {
+          statusEl.textContent = options.successText || "✓ Operation completed successfully.";
+        }
+      }
+    }
+    state.hideTimer = ctx.setTimeout(hideOverlay, holdMs);
+  };
 
   try {
     const result = await actionFn();
-    ctx.clearTimeout(modalDelayTimer);
-    if (isModalVisible) {
-      tracker.finish(
-        options.successText || "✓ Operation completed successfully.",
-        () => {
-          if (overlay) overlay.style.display = "none";
-        },
-        250,
-      );
-    }
+    finalize(false, null);
     return result;
   } catch (err) {
-    ctx.clearTimeout(modalDelayTimer);
-    if (isModalVisible) {
-      tracker.fail(
-        `Error: ${(err && err.message) || "Operation failed"}`,
-        () => {
-          if (overlay) overlay.style.display = "none";
-        },
-        600,
-      );
-    }
+    finalize(true, err);
     throw err;
   }
 }

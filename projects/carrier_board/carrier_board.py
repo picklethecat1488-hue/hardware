@@ -832,12 +832,6 @@ class CarrierBoardPCBListing:
             # I2C test points (through-hole, accessible from both sides, routed on B.Cu)
             TestPoint("TP9", net="I2C_SDA", at=(14.0, -4.0), layer="B.Cu")
             TestPoint("TP10", net="I2C_SCL", at=(18.0, -4.0), layer="B.Cu")
-
-            # Reserved test points (spaced with 4mm pitch on left half of board) (BUG-146)
-            TestPoint("TP11", net="RESERVED", at=(-14.0, 22.0))
-            TestPoint("TP12", net="RESERVED", at=(-10.0, 22.0))
-            TestPoint("TP13", net="RESERVED", at=(-6.0, 22.0))
-            TestPoint("TP14", net="RESERVED", at=(-2.0, 22.0))
         return tp
 
     @cached_property

@@ -1065,7 +1065,7 @@ class DashboardRequestHandler(BaseHTTPRequestHandler):
                 bug.attachments = [BugAttachmentModel(**a) for a in data["attachments"]]
             bug.updated_at = now_str
 
-        self.server.bug_server.save_and_sync()
+        self.server.bug_server.save_and_sync(dirty_bug_ids=[bug.id])
         self._send_json(bug.model_dump(mode="json"))
 
     def _handle_delete_bug(self, data: Dict[str, Any]) -> None:

@@ -63,6 +63,14 @@ python tools/scope.py 'exhaust_manifolds/*:part/print'
 # Inspect a multi-layer PCB with layer visibility, net highlighting, mm ruler, and Open in KiCad
 python tools/scope.py carrier_board/carrier_board:pcb
 
+# Import, list, verify, or remove offline vendored KiCad stdlib & Ultra Librarian footprints
+python tools/scope.py footprints import TP_KEYSTONE_5000 \
+  --kicad TestPoint.pretty/TestPoint_Keystone_5000-5004_Miniature.kicad_mod
+python tools/scope.py footprints import QFN-16-TI-XYZ --mod path/to/part.kicad_mod --sym path/to/part.kicad_sym
+python tools/scope.py footprints list --source all
+python tools/scope.py footprints verify
+python tools/scope.py footprints/TP_KEYSTONE_5000
+
 # Inspect 2D wiring or 3D isometric exploded diagrams
 python tools/scope.py cat_fountain/wiring --mode diagram
 python tools/scope.py cat_fountain/product --mode diagram
