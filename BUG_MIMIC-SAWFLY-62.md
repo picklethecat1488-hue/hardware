@@ -14,3 +14,4 @@ PR #873 (run 51749470077, job 159978783879) failed in TestSmoke.test_scope_works
 #### Review Tasks & Functional Checklist
 
 - [ ] <!-- task:ffca7931 --> Inspect Scope cold-load CAD/PCB/SIMULATE endpoints end-to-end | `python tools/smoke.py --fast`
+- [ ] <!-- task:01609999 --> Launch Scope workstation on cat_fountain/bowl and verify 3D CAD rendering | `python tools/scope.py cat_fountain/bowl`
