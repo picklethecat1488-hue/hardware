@@ -9,6 +9,7 @@ Guards against:
 
 from pathlib import Path
 import os
+import re
 import signal
 import subprocess
 import sys
@@ -45,20 +46,31 @@ def test_ci_gate_workflow_concurrency_and_triggers() -> None:
     assert "reopened" in types
     assert "merge_group" in (on_dict or {}), "ci-gate.yml must trigger on merge_group"
 
-    # 3. Dedicated daemon teardown step and offline SHUB bot review gate
-    validate_job = data.get("jobs", {}).get("validate", {})
+    # 3. Dedicated parallel CI jobs, daemon teardown, and offline SHUB bot review gate
+    jobs = data.get("jobs", {})
+    expected_jobs = ("lint", "test-pcb-advanced", "test-pcb", "test-cad-sim", "test-core-ui", "shub-review", "smoke")
+    for job_name in expected_jobs:
+        assert job_name in jobs, f"ci-gate.yml must define parallel job '{job_name}'"
+        assert jobs[job_name].get("timeout-minutes", 0) > 0, f"ci-gate.yml {job_name} must define timeout-minutes"
+
+    validate_job = jobs.get("validate", {})
     assert validate_job.get("timeout-minutes", 0) > 0, "ci-gate.yml validate must define timeout-minutes"
-    steps = validate_job.get("steps", [])
-    daemon_stop_step = next((s for s in steps if "python tools/daemon.py stop" in s.get("run", "")), None)
-    assert daemon_stop_step is not None, "Workflow must include a step that runs 'python tools/daemon.py stop'"
+    assert set(expected_jobs).issubset(set(validate_job.get("needs", []))), (
+        "validate aggregator job must depend on all parallel CI gate jobs"
+    )
+
+    smoke_steps = jobs["smoke"].get("steps", [])
+    daemon_stop_step = next((s for s in smoke_steps if "python tools/daemon.py stop" in s.get("run", "")), None)
+    assert daemon_stop_step is not None, "smoke job must include a step that runs 'python tools/daemon.py stop'"
     assert daemon_stop_step.get("if") == "always()", "Daemon stop step must run unconditionally (if: always())"
 
-    bot_step = next((s for s in steps if "tools/bot_review.py --ci" in s.get("run", "")), None)
-    assert bot_step is not None, "ci-gate.yml must run 'python tools/bot_review.py --ci'"
+    shub_steps = jobs["shub-review"].get("steps", [])
+    bot_step = next((s for s in shub_steps if "tools/bot_review.py --ci" in s.get("run", "")), None)
+    assert bot_step is not None, "shub-review job must run 'python tools/bot_review.py --ci'"
     model_restore_step = next(
         (
             s
-            for s in steps
+            for s in shub_steps
             if s.get("uses", "").startswith("actions/cache/restore")
             and "forge_bot_review" in str(s.get("with", {}).get("path", ""))
         ),
@@ -67,26 +79,27 @@ def test_ci_gate_workflow_concurrency_and_triggers() -> None:
     model_save_step = next(
         (
             s
-            for s in steps
+            for s in shub_steps
             if s.get("uses", "").startswith("actions/cache/save")
             and "forge_bot_review" in str(s.get("with", {}).get("path", ""))
         ),
         None,
     )
     assert model_restore_step is not None and model_save_step is not None, (
-        "ci-gate.yml must use split actions/cache/restore@v4 + actions/cache/save@v4 for GGUF weights"
+        "shub-review job must use split actions/cache/restore@v4 + actions/cache/save@v4 for GGUF weights"
     )
     assert "always()" in str(model_save_step.get("if", "")), (
         "GGUF model cache/save step must use always() so failed reviews still persist downloaded weights"
     )
-    assert all("save-always" not in s.get("with", {}) for s in steps), (
+    all_steps = [s for j in jobs.values() for s in j.get("steps", [])]
+    assert all("save-always" not in s.get("with", {}) for s in all_steps), (
         "ci-gate.yml must not use deprecated actions/cache save-always input"
     )
 
     hunk_restore_step = next(
         (
             s
-            for s in steps
+            for s in shub_steps
             if s.get("uses", "").startswith("actions/cache/restore")
             and "bot_review_cache.sqlite" in str(s.get("with", {}).get("path", ""))
         ),
@@ -95,17 +108,32 @@ def test_ci_gate_workflow_concurrency_and_triggers() -> None:
     hunk_save_step = next(
         (
             s
-            for s in steps
+            for s in shub_steps
             if s.get("uses", "").startswith("actions/cache/save")
             and "bot_review_cache.sqlite" in str(s.get("with", {}).get("path", ""))
         ),
         None,
     )
     assert hunk_restore_step is not None and hunk_save_step is not None, (
-        "ci-gate.yml must use split actions/cache/restore@v4 + actions/cache/save@v4 for build/bot_review_cache.sqlite"
+        "shub-review job must use split actions/cache/restore@v4 + actions/cache/save@v4 for build/bot_review_cache.sqlite"
     )
     assert "always()" in str(hunk_save_step.get("if", "")), (
         "Hunk evaluation cache/save step must use always() so partial/failed runs persist evaluated hunks"
+    )
+
+    # 4. Verify fast test shards partition tests/ with zero missed or duplicated explicit files
+    explicit_files: list[str] = []
+    for shard_job in ("test-pcb-advanced", "test-pcb", "test-cad-sim"):
+        run_cmd = "\n".join(s.get("run", "") for s in jobs[shard_job].get("steps", []))
+        explicit_files.extend(re.findall(r"tests/test_[a-zA-Z0-9_]+\.py", run_cmd))
+    assert len(explicit_files) == len(set(explicit_files)), f"Duplicate test file across shards: {explicit_files}"
+    for rel in explicit_files:
+        assert (WORKSPACE_ROOT / rel).is_file(), f"Shard references missing test file: {rel}"
+
+    core_run = "\n".join(s.get("run", "") for s in jobs["test-core-ui"].get("steps", []))
+    ignored_files = re.findall(r"--ignore=(tests/test_[a-zA-Z0-9_]+\.py)", core_run)
+    assert set(ignored_files) == set(explicit_files), (
+        "test-core-ui --ignore list must exactly match dedicated shard files so no test is skipped or duplicated"
     )
 
     nightly_path = WORKSPACE_ROOT / ".github" / "workflows" / "nightly.yml"
@@ -267,7 +295,7 @@ def test_regression_bug_swift_blowfly_201_ci_gate_fast_smoke_excludes_slow_sph_t
     ci_gate_data = yaml.safe_load(
         (WORKSPACE_ROOT / ".github" / "workflows" / "ci-gate.yml").read_text(encoding="utf-8")
     )
-    ci_steps = ci_gate_data.get("jobs", {}).get("validate", {}).get("steps", [])
+    ci_steps = ci_gate_data.get("jobs", {}).get("smoke", {}).get("steps", [])
     ci_smoke_step = next((s for s in ci_steps if "tools/smoke.py" in s.get("run", "")), None)
     assert ci_smoke_step is not None, "ci-gate.yml must run tools/smoke.py"
     assert "--fast" in ci_smoke_step.get("run", ""), "ci-gate.yml must pass --fast to tools/smoke.py"
