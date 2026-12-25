@@ -36,6 +36,10 @@ Scope & Requirements:
 Context:
 - Surfaced during Carrier Board Rev 4 schematic/footprint audit and PCBWay SMT EQ remediation (e.g. mirrored CW footprints, wrong pad/drill dims, FT232RNQ/SSOP-28 mismatch, U1/U6/U11/J2/J3/SW1/D1 land-pattern fixes).
 
+#### Attached Commits
+
+- `a664a7b4`
+
 #### Review Tasks & Functional Checklist
 
 - [ ] <!-- task:99d2e89c --> Inspect KiCad-imported QFN-20 footprint in scope | `python tools/scope.py footprints/QFN-20`
