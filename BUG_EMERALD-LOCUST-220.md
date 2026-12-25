@@ -15,6 +15,7 @@ schematic_diagram.py hardcodes 'Status: APPROVED' and 'Tool: kicad-cli'; toc.py 
 #### Review Tasks & Functional Checklist
 
 - [ ] <!-- task:3abcf3b5 --> Open regenerated 23-sheet carrier_board schematic PDF | `open build/schematics/carrier_board/carrier_board_schematic.pdf`
+- [ ] <!-- task:b5c38657 --> Review updated consignment sourcing guide | `head -n 60 projects/carrier_board/docs/consignment_sourcing_and_shipping_guide.md`
 
 #### Resolution Notes
 
