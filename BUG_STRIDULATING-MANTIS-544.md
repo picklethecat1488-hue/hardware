@@ -2,12 +2,12 @@
 
 - **UUID**: `d2ac07fb-9d5e-46bc-8f40-ac87a0498bcd`
 - **ID**: `BUG-STRIDULATING-MANTIS-544`
-- **Status**: `RESOLVED`
+- **Status**: `CLOSED`
 - **Severity**: `HIGH`
 - **Category**: `PCB`
 - **Component**: `carrier_board`
 - **Resolved**: `2026-12-25 04:12:12 UTC`
-- **Accepted**: `2026-12-09 08:28:32 UTC`
+- **Accepted**: `2026-12-25 04:12:30 UTC`
 
 #### Description
 
