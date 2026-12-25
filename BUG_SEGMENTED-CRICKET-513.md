@@ -1,12 +1,13 @@
-# 🔴 `[BUG-SEGMENTED-CRICKET-513]` [scope] Spout laminar lip splash at 3400 RPM
+# 🟢 `[BUG-SEGMENTED-CRICKET-513]` [scope] Spout laminar lip splash at 3400 RPM
 
 - **UUID**: `797abb27-14b1-470d-8c58-75df42d844a6`
 - **ID**: `BUG-SEGMENTED-CRICKET-513`
-- **Status**: `OPEN`
+- **Status**: `RESOLVED`
 - **Severity**: `MEDIUM`
 - **Category**: `SIMULATION`
 - **Component**: `cat_fountain`
 - **Created**: `2026-11-16 03:04:18 UTC`
+- **Resolved**: `2026-12-25 05:51:07 UTC`
 
 #### Description
 
@@ -527,3 +528,7 @@ Observed minor droplet shear along outer spout fillet during nominal SPH pumping
 | :--- | :--- | :--- |
 | `image/png` | [snapshot.png](attachments/BUG-SEGMENTED-CRICKET-513/snapshot.png) | 3D CAD/PCB annotated WebGL viewport snapshot |
 | `text/plain` | [scope.log](attachments/BUG-SEGMENTED-CRICKET-513/scope.log) | Scope workstation execution logs |
+
+#### Resolution Notes
+
+Closed as duplicate synthetic scope UI test bug of BUG-MANDIBLED-DARNER-600 (identical boilerplate text filed 40 min apart on 2026-11-16 with unannotated screenshot).
