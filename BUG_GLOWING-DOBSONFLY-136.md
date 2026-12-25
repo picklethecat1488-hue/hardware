@@ -15,6 +15,7 @@ In KiCad Y-down, QFN-32, SOT-23-5, WSON-8, TDFN-8 (used on carrier_board) and un
 #### Review Tasks & Functional Checklist
 
 - [ ] <!-- task:13e693d6 --> Inspect WSON-10-DLH footprint pads and body | `python tools/scope.py footprints/WSON-10-DLH`
+- [ ] <!-- task:b6e95275 --> Inspect FPC-30P-0.5MM-TAB footprint pads | `python tools/scope.py footprints/FPC-30P-0.5MM-TAB`
 
 #### Resolution Notes
 
