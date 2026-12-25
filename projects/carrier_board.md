@@ -163,7 +163,7 @@ graph TD
    * RF keepout zone is preserved on all copper layers directly below the antenna structure to ensure omnidirectional radiation and maximum RF link budget.
 9. **Capacitive Touch Sensing & Auxiliary Channel Routing**:
    * Azoteq IQS7222A ProxFusion controller drives the 5-button slider and proximity sensing electrodes via `J2` / `J4` (`CR0`..`CR7`).
-   * The 9th sensing channel (`CT8`) is routed from `U2` pin 12 to `J2` pin `NC3` to support optional future revisions to the flex ribbon without modifying the baseline flex connector.
+   * The 9th sensing channel (`CT8`) is routed from `U2` pin 12 to `J2` pin 9 (`CAP_CT8`) to support optional future revisions to the flex ribbon without modifying the baseline flex connector.
 
 ## Assembly & SMT Manufacturing Guidelines
 

@@ -2531,7 +2531,7 @@ def build_carrier_board_wiring(
         Net(name="CAP_RX2", pins=[u2.pin("CR2"), j2.pin("CAP_RX2"), j4.pin("CAP_RX2")], color="#38bdf8", priority=30)
         Net(name="CAP_RX1", pins=[u2.pin("CR1"), j2.pin("CAP_RX1"), j4.pin("CAP_RX1")], color="#0369a1", priority=31)
         Net(name="CAP_RX0", pins=[u2.pin("CR0"), j2.pin("CAP_RX0"), j4.pin("CAP_RX0")], color="#0891b2", priority=32)
-        Net(name="CAP_CT8", pins=[u2.pin("CT8"), j2.pin("NC3")], color="#0284c7", priority=33)
+        Net(name="CAP_CT8", pins=[u2.pin("CT8"), j2.pin("CAP_CT8")], color="#0284c7", priority=33)
         Net(name="PDM_CLK", pins=[mcu.pin("K2"), u4.pin("BCLK")], color="#a855f7", priority=13)
         Net(name="PDM_DAT", pins=[mcu.pin("H3"), u4.pin("DIN")], color="#9333ea", priority=14)
         Net(name="PDM_LRCLK", pins=[mcu.pin("L2"), u4.pin("LRCLK")], color="#c084fc", priority=15)

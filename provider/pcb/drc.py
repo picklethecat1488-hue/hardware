@@ -186,6 +186,13 @@ class DRCRuleName(StrEnum):
     SCHEMATIC_UNCONNECTED_COMPONENT = "SCHEMATIC_UNCONNECTED_COMPONENT"
     SCHEMATIC_WIRE_COLLINEAR_OVERLAP = "SCHEMATIC_WIRE_COLLINEAR_OVERLAP"
     SCHEMATIC_DISCONNECTED_PASSIVE = "SCHEMATIC_DISCONNECTED_PASSIVE"
+    FOOTPRINT_PROVENANCE_MISSING = "FOOTPRINT_PROVENANCE_MISSING"
+    FOOTPRINT_UNVERIFIED_FALLBACK = "FOOTPRINT_UNVERIFIED_FALLBACK"
+    FOOTPRINT_LIBRARY_DRIFT = "FOOTPRINT_LIBRARY_DRIFT"
+    FOOTPRINT_PIN_PARITY_MISMATCH = "FOOTPRINT_PIN_PARITY_MISMATCH"
+    FOOTPRINT_GEOMETRY_INVALID = "FOOTPRINT_GEOMETRY_INVALID"
+    SYMBOL_FOOTPRINT_PARITY_MISMATCH = "SYMBOL_FOOTPRINT_PARITY_MISMATCH"
+    NC_RSVD_PIN_CONNECTED = "NC_RSVD_PIN_CONNECTED"
 
 
 @dataclass
@@ -489,8 +496,29 @@ class PCBDesignRulesChecker:
         # 11. Via boundary and multi-layer connectivity checks
         violations.extend(self.check_via_connectivity(wiring))
 
+        # 12. Library-first footprint provenance, geometry, and symbol/pin parity checks
+        if wiring and hasattr(wiring, "footprints") and hasattr(wiring, "nets"):
+            violations.extend(self.check_footprints_and_symbols(wiring))
+
         passed = not any(v.severity == DRCSeverity.ERROR for v in violations)
         return DRCReport(passed=passed, violations=violations)
+
+    def check_footprints_and_symbols(
+        self,
+        wiring: Any,
+        symbols: Optional[Dict[str, Any]] = None,
+    ) -> List[DRCViolation]:
+        """Validate footprint provenance, library SHA-256 freshness, geometry, and symbol parity."""
+        from provider.pcb.footprint_drc import validate_footprints_and_symbols
+
+        return validate_footprints_and_symbols(
+            footprints=self.get_footprints_for_board(wiring),
+            nets=getattr(wiring, "nets", []),
+            rule_names=DRCRuleName,
+            severity_cls=DRCSeverity,
+            violation_cls=DRCViolation,
+            symbols=symbols,
+        )
 
     def check_impedances(self) -> List[DRCViolation]:
         """Verify that differential net classes meet their target characteristic impedances."""
