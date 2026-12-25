@@ -256,7 +256,7 @@ jobs:
           BOT_REVIEW_MODEL_PRESET: ci-cpu
           BOT_REVIEW_THREADS: "2"
           BOT_REVIEW_DISABLE_GRAMMAR: "1"
-          BOT_REVIEW_CONTEXT_TOKENS: "4096"
+          BOT_REVIEW_CONTEXT_TOKENS: "12288"
           BOT_REVIEW_MAX_OUTPUT_TOKENS: "128"
           BOT_REVIEW_MAX_LLM_CALLS: "12"
         run: |
