@@ -10,3 +10,7 @@
 #### Description
 
 PR #873 (run 51749470077, job 159978783879) failed in TestSmoke.test_scope_workstation_endpoints at line 177 (/api/scope/load?project=cat_fountain&target=bowl&mode=CAD) with TimeoutError after HTTP_TIMEOUT_SECONDS=30.0 while ScopeServer logged client reset sending JSON. PR #872 (run 51749455039) similarly timed out at line 183 (/api/scope/load?project=carrier_board&target=carrier_board&mode=PCB). Cold uncached local loads take 13.11s (cat_fountain/bowl CAD), 18.72s (carrier_board PCB), and 4.63s (cat_fountain/product SIMULATE), exceeding 30s on 2-vCPU GitHub Actions runners.
+
+#### Review Tasks & Functional Checklist
+
+- [ ] <!-- task:ffca7931 --> Inspect Scope cold-load CAD/PCB/SIMULATE endpoints end-to-end | `python tools/smoke.py --fast`
