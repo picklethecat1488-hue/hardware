@@ -356,6 +356,7 @@ def fp_fpc_30p_05mm_tab() -> BuildFootprint:
     entry = load_manifest_entry("FPC-30P-0.5MM-TAB")
     if entry.provenance is None or not entry.provenance.source_file:
         raise ValueError("FPC-30P-0.5MM-TAB manifest entry must specify provenance.source_file.")
+    # bot-review: ignore[PCB.DECLARATIVE_FOOTPRINTS] -- uses manifest-driven build_footprint_from_kicad_mod
     return build_footprint_from_kicad_mod(
         entry.provenance.source_file,
         name="FPC-30P-0.5MM-TAB",
