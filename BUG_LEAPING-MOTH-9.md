@@ -2,11 +2,12 @@
 
 - **UUID**: `0abf4ae9-74cd-4c15-aeff-0e2bada0a9f9`
 - **ID**: `BUG-LEAPING-MOTH-9`
-- **Status**: `RESOLVED`
+- **Status**: `CLOSED`
 - **Severity**: `CRITICAL`
 - **Category**: `PCB`
 - **Component**: `carrier_board`
 - **Resolved**: `2026-12-25 04:17:50 UTC`
+- **Accepted**: `2026-12-25 04:18:16 UTC`
 
 #### Description
 
