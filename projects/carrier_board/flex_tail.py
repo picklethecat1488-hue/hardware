@@ -157,12 +157,12 @@ def get_flex_tail_traces() -> List[TraceSegmentModel]:
                 (2.75, -23.0),
                 (7.5, -23.0),
                 (7.5, -19.5),
-                (6.6, -18.6),
-                (6.6, 7.0),
-                (6.6, 18.0),
+                (6.4, -18.4),
+                (6.4, 7.0),
+                (6.4, 18.0),
             )
-            Line((6.6, 7.0), (5.0, 7.0))
-            Line((6.6, 18.0), (4.0, 18.0))
+            Line((6.4, 7.0), (5.0, 7.0))
+            Line((6.4, 18.0), (4.0, 18.0))
             make_trace("CAP_TX2")
 
         # Net CAP_TX1 (X-mirrored intermediate sensing drive line & slider taps; J4 pad 11 at (+2.25, -24.60))
@@ -226,14 +226,14 @@ def get_flex_tail_traces() -> List[TraceSegmentModel]:
                 (-0.25, -23.4),
                 (-6.8, -23.4),
                 (-6.8, -19.5),
-                (-6.6, -19.0),
-                (-6.6, 2.0),
-                (-6.6, 7.0),
-                (-6.6, 18.0),
+                (-6.4, -19.0),
+                (-6.4, 2.0),
+                (-6.4, 7.0),
+                (-6.4, 18.0),
             )
-            Line((-6.6, 2.0), (-5.0, 2.0))
-            Line((-6.6, 7.0), (-5.0, 7.0))
-            Line((-6.6, 18.0), (-4.0, 18.0))
+            Line((-6.4, 2.0), (-5.0, 2.0))
+            Line((-6.4, 7.0), (-5.0, 7.0))
+            Line((-6.4, 18.0), (-4.0, 18.0))
             make_trace("CAP_RX2")
 
         # Net CAP_RX3 (X-mirrored perimeter guard / proximity loop; J4 pad 13 at (+1.25, -24.60))
@@ -477,10 +477,10 @@ class FlexTailPCBListing:
                         thickness=0.08,
                     )
 
-                # Inner Touch Sensing Region Outline (enclosing slider and action button without intersecting traces)
-                SilkscreenLine((-6.85, -15.5), (-6.85, 21.8), layer="F.SilkS", thickness=0.15)
-                SilkscreenLine((6.85, -15.5), (6.85, 21.8), layer="F.SilkS", thickness=0.15)
-                SilkscreenLine((-6.85, 21.8), (6.85, 21.8), layer="F.SilkS", thickness=0.15)
+                # Inner Touch Sensing Region Outline (clears slider combs, feed traces, and prox loop copper)
+                SilkscreenLine((-5.20, -15.5), (-5.20, 21.8), layer="F.SilkS", thickness=0.15)
+                SilkscreenLine((5.20, -15.5), (5.20, 21.8), layer="F.SilkS", thickness=0.15)
+                SilkscreenLine((-5.20, 21.8), (5.20, 21.8), layer="F.SilkS", thickness=0.15)
 
                 # 5-Button Slider Region Labels (BUG-147, BUG-155)
                 with Locations((0.0, 11.5)):
@@ -493,10 +493,10 @@ class FlexTailPCBListing:
                 with Locations((0.0, 18.0)):
                     SilkscreenText("ACTION", layer="F.SilkS", font_size=0.6, thickness=0.09)
 
-                # Perimeter Proximity Sensor Loop Outline & Annotation (BUG-158, open at bottom)
-                SilkscreenLine((-7.35, -16.5), (-7.35, 24.8), layer="F.SilkS", thickness=0.15)
-                SilkscreenLine((7.35, -16.5), (7.35, 24.8), layer="F.SilkS", thickness=0.15)
-                SilkscreenLine((-7.35, 24.8), (7.35, 24.8), layer="F.SilkS", thickness=0.15)
+                # Perimeter Proximity Sensor Loop Outline & Annotation (BUG-158, BUG-WINGED-TICK-559; >=0.20mm from edge)
+                SilkscreenLine((-7.22, -16.5), (-7.22, 24.8), layer="F.SilkS", thickness=0.15)
+                SilkscreenLine((7.22, -16.5), (7.22, 24.8), layer="F.SilkS", thickness=0.15)
+                SilkscreenLine((-7.22, 24.8), (7.22, 24.8), layer="F.SilkS", thickness=0.15)
                 with Locations((0.0, 23.2)):
                     SilkscreenText("PROX LOOP", layer="F.SilkS", font_size=0.6, thickness=0.09)
 

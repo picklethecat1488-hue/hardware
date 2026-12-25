@@ -153,6 +153,31 @@ def test_regression_capsense_proximity_loop_clearance_and_drc() -> None:
     assert not cap_errors, f"Expected 0 capacitive sensor DRC violations on flex_tail, found: {cap_errors}"
     assert report.error_count == 0, f"Expected 0 errors on flex_tail DRC, found: {report.violations}"
 
+    # Verify BUG-WINGED-TICK-559: >=0.25mm feed-trace gap to PROXIMITY_SENSOR and F.SilkS clear of copper & edge
+    from provider.pcb.capacitive import CapacitiveSensingGenerator
+    from provider.pcb.drc import _dist_segment_to_polygon
+
+    prox = next(s for s in flex_config.capacitive_sensors if s.name == "PROXIMITY_SENSOR")
+    prox_geom = CapacitiveSensingGenerator(prox, center=prox.center_mm).generate()
+    for tr in flex_config.traces:
+        if tr.net in ("CAP_TX2", "CAP_RX2"):
+            for poly in prox_geom.rx_fingers:
+                edge_gap = _dist_segment_to_polygon(tr.start_mm, tr.end_mm, poly) - tr.width_mm / 2.0
+                assert edge_gap >= 0.25, f"{tr.net} {tr.start_mm}->{tr.end_mm} too close to prox loop: {edge_gap:.3f}mm"
+
+    for sg in flex_config.silkscreen_graphics:
+        if sg.layer != "F.SilkS" or not sg.points:
+            continue
+        xs = [p[0] for p in sg.points]
+        half_th = sg.thickness / 2.0
+        max_abs_x = max(abs(x) for x in xs)
+        if xs[0] == xs[1]:  # vertical outline line
+            assert (7.5 - (max_abs_x + half_th)) >= 0.20, f"F.SilkS line too close to board edge: x={max_abs_x}"
+            # Must not overlap PROXIMITY_SENSOR copper legs at [+-6.80, +-7.10]
+            assert (max_abs_x + half_th) < 6.80 or (max_abs_x - half_th) > 7.10, (
+                f"F.SilkS line overlaps PROXIMITY_SENSOR copper: x={max_abs_x}"
+            )
+
 
 def test_regression_bug_161_board_texture_transparency_mask() -> None:
     """Verify BUG-161: KiCad texture rendering applies geometric transparency mask to corners and mounting holes."""
