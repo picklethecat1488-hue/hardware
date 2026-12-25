@@ -2,11 +2,12 @@
 
 - **UUID**: `b71727ac-d763-497e-9c3e-5c5f2da66936`
 - **ID**: `BUG-FAST-GRASSHOPPER-724`
-- **Status**: `RESOLVED`
+- **Status**: `CLOSED`
 - **Severity**: `HIGH`
 - **Category**: `PCB`
 - **Component**: `carrier_board`
 - **Resolved**: `2026-12-25 04:09:44 UTC`
+- **Accepted**: `2026-12-25 04:10:03 UTC`
 
 #### Description
 
