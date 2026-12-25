@@ -15,6 +15,7 @@ Tighten unrealistically loose DRC rules (0.03mm hole-to-hole/hole-clearance -> 0
 #### Review Tasks & Functional Checklist
 
 - [ ] <!-- task:11f60210 --> Check carrier_board-drc.rpt reports 0 violations | `cat build/rpt/carrier_board-drc.rpt`
+- [ ] <!-- task:60c171ff --> Inspect generated carrier_board Gerbers and fiducials | `ls -lh build/board/carrier_board/gerbers.zip build/board/carrier_board/bom_templates.zip`
 
 #### Resolution Notes
 
