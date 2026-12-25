@@ -40,11 +40,6 @@ _BGA196_PROV = _manual_ic_prov(
     "Generic 14x14 0.80mm pitch BGA (12x12mm body)",
     notes="Kept for legacy reference tests.",
 )
-_M2_PROV = _manual_ic_prov(
-    "M.2-KEY-M",
-    "Legacy 10-pin M.2 Key-M test fixture (BUG-156)",
-    notes="Retained as test fixture footprint.",
-)
 _VFBGA184_PROV = _manual_ic_prov(
     "VFBGA-184-SOT2172-1",
     "NXP SOT2172-1 / MCXN947VDFT (9x9x0.86mm, 0.5mm pitch, 0.25mm lands)",
@@ -335,41 +330,6 @@ def fp_bga196() -> BuildFootprint:
     return fp
 
 
-@footprint("M.2-KEY-M", dimensions=(22.0, 6.0, 3.2), provenance=_M2_PROV)
-def fp_m2_key_m() -> BuildFootprint:
-    """M.2 Key-M legacy connector fixture footprint (retains 10 thru-hole pins for BUG-156)."""
-    with BuildFootprint("M.2-KEY-M", dimensions=(22.0, 6.0, 3.2), provenance=_M2_PROV) as fp:
-        with Locations([(-10.0, 0.0), (-8.0, 0.0)]):
-            Pad(
-                name=["GND", "3V3"],
-                size=(1.2, 1.2),
-                shape=PadShape.CIRCLE,
-                pad_type=PadType.THRU_HOLE,
-                side=PinSide.RIGHT,
-                drill_dia_mm=0.7,
-            )
-        with Locations([(-6.0, 0.0), (-4.0, 0.0), (-2.0, 0.0), (0.0, 0.0)]):
-            Pad(
-                name=["NC0", "NC1", "NC2", "NC3"],
-                size=(1.2, 1.2),
-                shape=PadShape.CIRCLE,
-                pad_type=PadType.THRU_HOLE,
-                side=PinSide.LEFT,
-                drill_dia_mm=0.7,
-            )
-        with Locations([(2.0, 0.0), (4.0, 0.0), (6.0, 0.0), (8.0, 0.0)]):
-            Pad(
-                name=["PETp0", "PETn0", "PERp0", "PERn0"],
-                size=(1.2, 1.2),
-                shape=PadShape.CIRCLE,
-                pad_type=PadType.THRU_HOLE,
-                side=PinSide.RIGHT,
-                drill_dia_mm=0.7,
-            )
-        Box(22.0, 6.0, 3.2)
-    return fp
-
-
 @footprint("FPC-30P-0.5MM", dimensions=(18.1, 5.6, 2.0))
 def fp_fpc_30p_05mm() -> BuildFootprint:
     """Hirose FH12-30S-0.5SH(55) imported from vendored KiCad 10 snapshot."""
@@ -509,19 +469,6 @@ def fp_tssop24() -> BuildFootprint:
         package_code="TSSOP-24",
         datasheet_ref="JEDEC MO-153 AD / TI PW0024A / KiCad TSSOP-24_4.4x7.8mm_P0.65mm",
         pin_side_overrides={str(i): PinSide.LEFT if i <= 12 else PinSide.RIGHT for i in range(1, 25)},
-    )
-
-
-@footprint("TSSOP-16", dimensions=(4.4, 5.0, 1.1))
-def fp_tssop16() -> BuildFootprint:
-    """TSSOP-16 (4.4x5.0mm, 0.65mm pitch) imported from vendored KiCad 10."""
-    return build_footprint_from_kicad_mod(
-        "Package_SO.pretty/TSSOP-16_4.4x5mm_P0.65mm.kicad_mod",
-        name="TSSOP-16",
-        dimensions=(4.4, 5.0, 1.1),
-        package_code="TSSOP-16",
-        datasheet_ref="JEDEC MO-153 AB / KiCad TSSOP-16_4.4x5mm_P0.65mm",
-        pin_side_overrides={str(i): PinSide.LEFT if i <= 8 else PinSide.RIGHT for i in range(1, 17)},
     )
 
 

@@ -97,19 +97,6 @@ def fp_0805() -> BuildFootprint:
     )
 
 
-@footprint("1206", dimensions=(3.2, 1.6, 0.8))
-def fp_1206() -> BuildFootprint:
-    """EIA 1206 / metric 3216 chip passive imported from vendored KiCad 10."""
-    return build_footprint_from_kicad_mod(
-        "Resistor_SMD.pretty/R_1206_3216Metric.kicad_mod",
-        name="1206",
-        dimensions=(3.2, 1.6, 0.8),
-        package_code="R_1206_3216Metric",
-        datasheet_ref="IPC-7351B / KiCad Resistor_SMD/R_1206_3216Metric",
-        pin_side_overrides={"1": PinSide.LEFT, "2": PinSide.RIGHT},
-    )
-
-
 @footprint("SOT-23", dimensions=(2.9, 1.3, 1.0))
 def fp_sot23() -> BuildFootprint:
     """SOT-23 3-lead package imported from vendored KiCad 10 SOT-23.kicad_mod."""
@@ -159,20 +146,6 @@ def fp_sot23_6() -> BuildFootprint:
             "5": PinSide.RIGHT,
             "6": PinSide.RIGHT,
         },
-    )
-
-
-@footprint("SOD-123", dimensions=(2.7, 1.6, 1.2))
-def fp_sod123() -> BuildFootprint:
-    """SOD-123 surface mount diode imported from vendored KiCad 10."""
-    return build_footprint_from_kicad_mod(
-        "Diode_SMD.pretty/D_SOD-123.kicad_mod",
-        name="SOD-123",
-        dimensions=(2.7, 1.6, 1.2),
-        package_code="SOD-123",
-        datasheet_ref="JEDEC SOD-123 / KiCad Diode_SMD/D_SOD-123",
-        pin_label_map={"1": "K", "2": "A"},
-        pin_side_overrides={"1": PinSide.LEFT, "2": PinSide.RIGHT},
     )
 
 
@@ -235,36 +208,15 @@ def fp_led_rgb_4p() -> BuildFootprint:
     )
 
 
-@footprint("FPC-15P-0.5MM", dimensions=(10.6, 5.6, 2.0))
-def fp_fpc_15p_05mm() -> BuildFootprint:
-    """Hirose FH12-15S-0.5SH 15-position 0.5mm pitch FPC connector imported from vendored KiCad 10."""
-    return build_footprint_from_kicad_mod(
-        "Connector_FFC-FPC.pretty/Hirose_FH12-15S-0.5SH_1x15-1MP_P0.50mm_Horizontal.kicad_mod",
-        name="FPC-15P-0.5MM",
-        dimensions=(10.6, 5.6, 2.0),
-        package_code="FH12-15S-0.5SH",
-        datasheet_ref="Hirose FH12-15S-0.5SH / KiCad Connector_FFC-FPC",
-        duplicate_pad_name_map={"MP": ["MP1", "MP2"]},
-        pin_side_overrides={
-            **{str(i + 1): PinSide.BOTTOM for i in range(15)},
-            "MP1": PinSide.LEFT,
-            "MP2": PinSide.RIGHT,
-        },
-    )
-
-
 SMD_FOOTPRINTS: Dict[str, BuildFootprint] = {
     "SW_PUSH_SMD": fp_sw_push_smd(),
     "0402": fp_0402(),
     "0603": fp_0603(),
     "0805": fp_0805(),
-    "1206": fp_1206(),
     "SOT-23": fp_sot23(),
     "SOT-23-5": fp_sot23_5(),
     "SOT-23-6": fp_sot23_6(),
-    "SOD-123": fp_sod123(),
     "XTAL-3225-4P": fp_xtal_3225_4p(),
     "LED_RGB_4P": fp_led_rgb_4p(),
-    "FPC-15P-0.5MM": fp_fpc_15p_05mm(),
     "SPK-CDS-13138-SMT": fp_spk_cds_13138_smt(),
 }

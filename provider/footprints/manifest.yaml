@@ -55,25 +55,6 @@
     verification_status: verified
     sha256: f050b6a50cc7e6f86291fb7aa8f87b0d02255e21cfbddf291cdccc87e5889794
     datasheet_ref: IPC-7351B / KiCad Resistor_SMD/R_0805_2012Metric
-'1206':
-  part:
-    modes:
-    - default
-  view:
-    modes:
-    - default
-  color:
-  - 0.2
-  - 0.2
-  - 0.2
-  - 1.0
-  provenance:
-    source_kind: kicad_stdlib
-    source_library: Resistor_SMD.pretty
-    source_file: Resistor_SMD.pretty/R_1206_3216Metric.kicad_mod
-    verification_status: verified
-    sha256: c7320668dc81bbb954cb4f15e4e7a766c120059343d43551468c8f7ccc8fde37
-    datasheet_ref: IPC-7351B / KiCad Resistor_SMD/R_1206_3216Metric
 BGA-196:
   part:
     modes:
@@ -92,25 +73,6 @@ BGA-196:
     source_file: null
     verification_status: fallback_signed_off
     datasheet_ref: Generic 14x14 0.80mm pitch BGA (12x12mm body)
-FPC-15P-0.5MM:
-  part:
-    modes:
-    - default
-  view:
-    modes:
-    - default
-  color:
-  - 0.2
-  - 0.2
-  - 0.2
-  - 1.0
-  provenance:
-    source_kind: kicad_stdlib
-    source_library: Connector_FFC-FPC.pretty
-    source_file: Connector_FFC-FPC.pretty/Hirose_FH12-15S-0.5SH_1x15-1MP_P0.50mm_Horizontal.kicad_mod
-    verification_status: verified
-    sha256: 9edb39e19703f6c57af043bc816c35ad373ac1c0747a5ed9e139d84bd6f9f02a
-    datasheet_ref: Hirose FH12-15S-0.5SH / KiCad Connector_FFC-FPC
 FPC-30P-0.5MM:
   part:
     modes:
@@ -150,7 +112,8 @@ FPC-30P-0.5MM-TAB:
     source_file: Connector_FFC-FPC.pretty/Hirose_FH12-30S-0.5SH_1x30-1MP_P0.50mm_Horizontal.kicad_mod
     verification_status: verified
     sha256: baa644f6ca36da5ddabb5d6c43aaf235da8452b75f7a5ff381d81f13e4ac7a72
-    datasheet_ref: Hirose FH12-30S-0.5SH(55) / KiCad Connector_FFC-FPC (mirrored via manifest.yaml)
+    datasheet_ref: Hirose FH12-30S-0.5SH(55) / KiCad Connector_FFC-FPC (mirrored via
+      manifest.yaml)
 JST-PH-2P:
   part:
     modes:
@@ -227,24 +190,6 @@ LED_RGB_4P:
     verification_status: verified
     sha256: fd6a053ed4d0020d38a99edb5f919f1b1ad58813b01424ec27885742b59f28e0
     datasheet_ref: 'Cree CLV1A-FKB Datasheet (CCW Y-down: 1=R, 2=A, 3=B, 4=G)'
-M.2-KEY-M:
-  part:
-    modes:
-    - default
-  view:
-    modes:
-    - default
-  color:
-  - 0.2
-  - 0.2
-  - 0.2
-  - 1.0
-  provenance:
-    source_kind: manual_fallback
-    source_library: hand_authored
-    source_file: null
-    verification_status: fallback_signed_off
-    datasheet_ref: Legacy 10-pin M.2 Key-M test fixture (BUG-156)
 MOD-BLE-PCB-ANT:
   part:
     modes:
@@ -339,25 +284,6 @@ QFN-32:
     verification_status: verified
     sha256: 00f84cfad8ff7eef33b5390104475ad27f97b51ce0993a1e33ef3c32b68d07ed
     datasheet_ref: FTDI FT232RNQ / KiCad QFN-32-1EP_5x5mm_P0.5mm_EP3.1x3.1mm
-SOD-123:
-  part:
-    modes:
-    - default
-  view:
-    modes:
-    - default
-  color:
-  - 0.2
-  - 0.2
-  - 0.2
-  - 1.0
-  provenance:
-    source_kind: kicad_stdlib
-    source_library: Diode_SMD.pretty
-    source_file: Diode_SMD.pretty/D_SOD-123.kicad_mod
-    verification_status: verified
-    sha256: fd16785935b01254e1076f490e12f0f096da73cf087adefce51225585c62557a
-    datasheet_ref: JEDEC SOD-123 / KiCad Diode_SMD/D_SOD-123
 SPK-CDS-13138-SMT:
   part:
     modes:
@@ -490,25 +416,6 @@ TDFN-8:
     verification_status: verified
     sha256: 1df55bdbaa533f39413d288a371cf589bfb16a04e2edd01bb3574af9f3e9dfcc
     datasheet_ref: KiCad DFN-8-1EP_2x2mm_P0.5mm_EP0.8x1.6mm
-TSSOP-16:
-  part:
-    modes:
-    - default
-  view:
-    modes:
-    - default
-  color:
-  - 0.2
-  - 0.2
-  - 0.2
-  - 1.0
-  provenance:
-    source_kind: kicad_stdlib
-    source_library: Package_SO.pretty
-    source_file: Package_SO.pretty/TSSOP-16_4.4x5mm_P0.65mm.kicad_mod
-    verification_status: verified
-    sha256: fbac79fc5f310754726589d67071a422c429216f843ecd6013bbe2e6a49e7064
-    datasheet_ref: JEDEC MO-153 AB / KiCad TSSOP-16_4.4x5mm_P0.65mm
 TSSOP-24:
   part:
     modes:
@@ -621,62 +528,6 @@ XTAL-3225-4P:
     verification_status: verified
     sha256: 7648bca15399a8bd7856b5da6a1d2bc3a87049dc63958f8e8a3ab7409941a8e4
     datasheet_ref: ECS-240-8-33B2-CKM-TR3 / KiCad Crystal_SMD_3225-4Pin_3.2x2.5mm
-axial_resistor:
-  part:
-    modes:
-    - default
-  view:
-    modes:
-    - default
-  color:
-  - 0.2
-  - 0.2
-  - 0.2
-  - 1.0
-  provenance:
-    source_kind: kicad_stdlib
-    source_library: Resistor_THT.pretty
-    source_file: Resistor_THT.pretty/R_Axial_DIN0207_L6.3mm_D2.5mm_P7.62mm_Horizontal.kicad_mod
-    verification_status: verified
-    sha256: 58b4bad35c78cb7f33c76c99b8d8f08bb836b0ba742bcbbaffb6f7f73e5ffbe6
-    datasheet_ref: KiCad Resistor_THT/R_Axial_DIN0207_L6.3mm_D2.5mm_P7.62mm_Horizontal
-mounting_hole_plated:
-  part:
-    modes:
-    - default
-  view:
-    modes:
-    - default
-  color:
-  - 0.2
-  - 0.2
-  - 0.2
-  - 1.0
-  provenance:
-    source_kind: kicad_stdlib
-    source_library: MountingHole.pretty
-    source_file: MountingHole.pretty/MountingHole_2.2mm_M2_Pad.kicad_mod
-    verification_status: verified
-    sha256: 8151349225b5b0f8d5e6639d032b0b418a068c1881128a4e055820f69ab4f853
-    datasheet_ref: KiCad MountingHole/MountingHole_2.2mm_M2_Pad
-piezo_speaker_12mm:
-  part:
-    modes:
-    - default
-  view:
-    modes:
-    - default
-  color:
-  - 0.2
-  - 0.2
-  - 0.2
-  - 1.0
-  provenance:
-    source_kind: manual_fallback
-    source_library: hand_authored
-    source_file: null
-    verification_status: fallback_signed_off
-    datasheet_ref: 12mm circular through-hole piezo transducer (5.0mm pitch)
 pin_header_1x10:
   part:
     modes:
@@ -715,63 +566,6 @@ pin_header_1x2:
     verification_status: verified
     sha256: 5301303268f72ba9cc94b7fdbac355951933e6854272ce8d300b679b86b5d45d
     datasheet_ref: KiCad Connector_PinHeader_2.54mm/PinHeader_1x02_P2.54mm_Vertical
-pin_header_1x3:
-  part:
-    modes:
-    - default
-  view:
-    modes:
-    - default
-  color:
-  - 0.2
-  - 0.2
-  - 0.2
-  - 1.0
-  provenance:
-    source_kind: kicad_stdlib
-    source_library: Connector_PinHeader_2.54mm.pretty
-    source_file: Connector_PinHeader_2.54mm.pretty/PinHeader_1x03_P2.54mm_Vertical.kicad_mod
-    verification_status: verified
-    sha256: e5f24b6fea852f86171042806da48490229c9c8025b6d266b8cad6485b26e79f
-    datasheet_ref: KiCad Connector_PinHeader_2.54mm/PinHeader_1x03_P2.54mm_Vertical
-pin_header_1x4:
-  part:
-    modes:
-    - default
-  view:
-    modes:
-    - default
-  color:
-  - 0.2
-  - 0.2
-  - 0.2
-  - 1.0
-  provenance:
-    source_kind: kicad_stdlib
-    source_library: Connector_PinHeader_2.54mm.pretty
-    source_file: Connector_PinHeader_2.54mm.pretty/PinHeader_1x04_P2.54mm_Vertical.kicad_mod
-    verification_status: verified
-    sha256: 571d2d16b49795f8f9a91f96cc83fd2adf49890cd66c377189c44204ebd03c29
-    datasheet_ref: KiCad Connector_PinHeader_2.54mm/PinHeader_1x04_P2.54mm_Vertical
-pin_header_1x6:
-  part:
-    modes:
-    - default
-  view:
-    modes:
-    - default
-  color:
-  - 0.2
-  - 0.2
-  - 0.2
-  - 1.0
-  provenance:
-    source_kind: kicad_stdlib
-    source_library: Connector_PinHeader_2.54mm.pretty
-    source_file: Connector_PinHeader_2.54mm.pretty/PinHeader_1x06_P2.54mm_Vertical.kicad_mod
-    verification_status: verified
-    sha256: 5f2993c50dbd5024384bf6fa972fcd10d40d0837039e1e371b326a27d9f5b8b7
-    datasheet_ref: KiCad Connector_PinHeader_2.54mm/PinHeader_1x06_P2.54mm_Vertical
 pin_header_2x5_1.27mm:
   part:
     modes:
@@ -792,26 +586,8 @@ pin_header_2x5_1.27mm:
     source_file: Connector_PinHeader_1.27mm.pretty/PinHeader_2x05_P1.27mm_Vertical.kicad_mod
     verification_status: verified
     sha256: d6a5a2be5abdc7704d0ed6c1217bb1e3cfe69fd380b42dc36f437eb9a76bcbb2
-    datasheet_ref: Samtec FTSH-105-01-L-D / KiCad Connector_PinHeader_1.27mm (mirrored via manifest.yaml)
-radial_capacitor:
-  part:
-    modes:
-    - default
-  view:
-    modes:
-    - default
-  color:
-  - 0.2
-  - 0.2
-  - 0.2
-  - 1.0
-  provenance:
-    source_kind: kicad_stdlib
-    source_library: Capacitor_THT.pretty
-    source_file: Capacitor_THT.pretty/CP_Radial_D5.0mm_P2.50mm.kicad_mod
-    verification_status: verified
-    sha256: c7d51ff61af36a9f3bcb7778175c2b5c8976e048f991b8ba29203fbfaefb8c49
-    datasheet_ref: KiCad Capacitor_THT/CP_Radial_D5.0mm_P2.50mm
+    datasheet_ref: Samtec FTSH-105-01-L-D / KiCad Connector_PinHeader_1.27mm (mirrored
+      via manifest.yaml)
 WSON-10-DLH:
   part:
     modes:

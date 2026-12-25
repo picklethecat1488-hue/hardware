@@ -256,7 +256,7 @@ def test_all_registered_footprints_have_valid_provenance_and_manifest_sync() -> 
             stdlib_count += 1
         comps.append(SimpleNamespace(name=f"REF_{name}", package=name, pins=fp.pins, layer="F.Cu", mpn=None))
 
-    assert stdlib_count >= 37
+    assert stdlib_count >= 27
     hdr_entry = load_manifest_entry("pin_header_2x5_1.27mm")
     assert hdr_entry.mirror_y is True
     assert hdr_entry.provenance is not None and hdr_entry.provenance.source_kind == FootprintSourceKind.KICAD_STDLIB
