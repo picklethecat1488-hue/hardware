@@ -15,6 +15,7 @@ U10 (TLV62568DBVR buck) is wired as a load switch (PERIPH_EN->SW, VIN floating, 
 #### Review Tasks & Functional Checklist
 
 - [ ] <!-- task:a52c8622 --> Inspect Peripheral Power Regulation sheet in schematic PDF | `open build/schematics/carrier_board/carrier_board_schematic.pdf`
+- [ ] <!-- task:ced094ba --> Inspect U10 SOT-23-6 placement on carrier_board in scope | `python tools/scope.py projects/carrier_board`
 
 #### Resolution Notes
 
