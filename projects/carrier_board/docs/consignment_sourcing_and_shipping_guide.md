@@ -17,7 +17,7 @@ The consigned components comprise 6 customer-supplied parts:
 2. **`U2`**: Azoteq **`IQS7222C101QNR`** (ProxFusion Touch Controller, QFN-20; substitute for `IQS7222A001QNR`)
 3. **`D1`**: Cree LED **`CLV1A-FKB-CK1VW1DE1BB7C3C3`** (Tri-Color RGB 4-PLCC SMD LED)
 4. **`J3`**: Same Sky (formerly CUI Devices) **`UJ20-C-H-G-SMT-P16-TR`** (USB Type-C 16-Pin Receptacle SMD RA, slotted shield tabs)
-5. **`U5`**: CUI Devices / Same Sky **`CPT-1207-5LTH-T`** (12.5mm Piezoelectric Sounder Buzzer, Through-Hole)
+5. **`U5`**: Same Sky (formerly CUI Devices) **`CDS-13138-SMT-TR`** (13×13×4 mm 8 Ω Dynamic SMD Speaker; verify exact pad span against Same Sky PDF prior to stencil release)
 6. **`Y1`**: ECS Inc **`ECS-240-8-33B2-CKM-TR3`** (24.000 MHz Crystal Resonator, XTAL-3225-4P)
 
 Per customer instructions, all shipment quantities, carton dimensions, and package weights are formatted with blank fillable fields (`[     ]`) for manual completion prior to final dispatch. An editable spreadsheet workbook is also provided at `attachments/BUG-FAST-KATYDID-792/commercial_invoice_and_packing_list.xlsx`.
@@ -52,7 +52,7 @@ Per customer instructions, all shipment quantities, carton dimensions, and packa
 | 2 | `U2` | Azoteq | `IQS7222C101QNR` | Integrated Circuit: ProxFusion Touch Controller, QFN-20 (sub for `IQS7222A001QNR`) | Taiwan, China | `8542.39.0000` | [     ] | $0.84 | [     ] |
 | 3 | `D1` | Cree LED | `CLV1A-FKB-CK1VW1DE1BB7C3C3` | Light Emitting Diode: Tri-Color RGB LED, 4-PLCC SMD | China | `8541.41.0000` | [     ] | $0.255 | [     ] |
 | 4 | `J3` | Same Sky | `UJ20-C-H-G-SMT-P16-TR` | Electrical Connector: 16-Pin USB Type-C Receptacle SMD | China | `8536.69.0000` | [     ] | $0.19 | [     ] |
-| 5 | `U5` | CUI Devices | `CPT-1207-5LTH-T` | Acoustic Sounder: 12.5mm Piezoelectric Buzzer, Through-Hole | China | `8531.80.0000` | [     ] | $0.78 | [     ] |
+| 5 | `U5` | Same Sky | `CDS-13138-SMT-TR` | Acoustic Speaker: 13×13×4 mm 8 Ω Dynamic Speaker, SMT | China | `8518.21.0000` | [     ] | $1.15 | [     ] |
 | 6 | `Y1` | ECS Inc | `ECS-240-8-33B2-CKM-TR3` | Piezoelectric Crystal: 24.000 MHz Resonator, 3225-4P SMD | Taiwan, China | `8541.60.0000` | [     ] | $0.98 | [     ] |
 | **TOTAL** | | | | **Total Consigned Parts** | | | **[     ] PCS** | | **$[     ] USD** |
 
@@ -80,7 +80,7 @@ I declare that the information above is true and correct, and that the declared 
 | Carton 1 | Antistatic Bag | 2 | `U2` | `IQS7222C101QNR` | Azoteq ProxFusion Touch Controller (QFN-20) | [     ] | ESD Static Shielding Bag |
 | Carton 1 | Antistatic Cut Tape | 3 | `D1` | `CLV1A-FKB-CK1VW1DE1BB7C3C3` | Cree Tri-Color RGB LED (PLCC-4) | [     ] | ESD Antistatic Carrier Tape |
 | Carton 1 | Antistatic Tape/Bag | 4 | `J3` | `UJ20-C-H-G-SMT-P16-TR` | Same Sky USB Type-C Receptacle | [     ] | ESD Antistatic Packaging |
-| Carton 1 | Rigid Protective Box | 5 | `U5` | `CPT-1207-5LTH-T` | CUI Devices 12.5mm Piezo Sounder Buzzer | [     ] | Rigid Protective Tube / Box |
+| Carton 1 | Rigid Protective Box | 5 | `U5` | `CDS-13138-SMT-TR` | Same Sky 13×13×4 mm 8 Ω Dynamic SMD Speaker | [     ] | Rigid Protective Tape / Box |
 | Carton 1 | Antistatic Cut Tape | 6 | `Y1` | `ECS-240-8-33B2-CKM-TR3` | ECS 24.000 MHz Crystal Resonator (3225-4P) | [     ] | ESD Antistatic Carrier Tape |
 | **TOTAL** | | | | | **Total Packed Units** | **[     ] PCS** | |
 
@@ -122,7 +122,7 @@ Take one high-resolution photo for each category of consigned parts prior to sea
    - Includes: `D1` (`CLV1A-FKB-CK1VW1DE1BB7C3C3`, PLCC-4 RGB LED).
    - Show tape packaging and component top marking.
 3. **Photo 3: Electromechanical & Connectors**
-   - Includes: `J3` (`UJ20-C-H-G-SMT-P16-TR`, USB-C 16P) and `U5` (`CPT-1207-5LTH-T`, 12.5mm Piezo Sounder).
+   - Includes: `J3` (`UJ20-C-H-G-SMT-P16-TR`, USB-C 16P) and `U5` (`CDS-13138-SMT-TR`, 13×13×4 mm 8 Ω Dynamic SMD Speaker).
 4. **Photo 4: Frequency Control & Crystals**
    - Includes: `Y1` (`ECS-240-8-33B2-CKM-TR3`, 24.000 MHz 3225-4P Crystal).
 
@@ -195,9 +195,9 @@ PCBWAY CONSIGNED COMPONENT
 Order Number:     T-E68W908185A
 Subassembly:      carrier_board
 Reference Des:    U5
-Manufacturer:     CUI Devices / Same Sky
-MPN:              CPT-1207-5LTH-T
-Footprint:        piezo_speaker_12mm
+Manufacturer:     Same Sky
+MPN:              CDS-13138-SMT-TR
+Footprint:        SPK-CDS-13138-SMT
 Country of Origin: China
 Quantity:         [     ] PCS
 Customer Name:    [Customer Name]

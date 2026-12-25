@@ -1098,7 +1098,7 @@ def test_drc_schematic_disconnected_passive() -> None:
 
     def disconnected_wire_compute(sheet_plan, all_nets, config=None):
         h, v, w, taps = orig_method(sheet_plan, all_nets, config)
-        if sheet_plan.sheet_idx == 10:
+        if "High-Speed BTLE" in sheet_plan.title:
             # Filter out segments connecting C19 to net NFC2
             h = [seg for seg in h if seg[3] != "NFC2"]
             v = [seg for seg in v if seg[3] != "NFC2"]
@@ -1138,7 +1138,7 @@ def test_drc_schematic_unconnected_pin() -> None:
 
     def missing_wire_compute(sheet_plan, all_nets, config=None):
         h, v, w, taps = orig_method(sheet_plan, all_nets, config)
-        if sheet_plan.sheet_idx == 10:
+        if "High-Speed BTLE" in sheet_plan.title:
             # Completely remove wire segments for NFC2
             h = [seg for seg in h if seg[3] != "NFC2"]
             v = [seg for seg in v if seg[3] != "NFC2"]

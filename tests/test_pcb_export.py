@@ -876,3 +876,58 @@ def test_export_kicad_pcb_orthogonal_silkscreen_and_slotted_drill(tmp_path: Path
         assert abs(x1 - x2) < 1e-4 or abs(y1 - y2) < 1e-4, f"Unexpected diagonal corner tick: {(x1, y1, x2, y2)}"
     # Silkscreen corner X span must clear local pad edge at |x| = 4.32 + 0.50 = 4.82 mm
     assert max(max(abs(x1), abs(x2)) for x1, _, x2, _ in lines) >= 4.82 + 0.25 - 1e-3
+
+
+def test_regression_rotation_sign_and_bottom_layer_mirroring(tmp_path: Path, mock_pcb_config: PCBConfig) -> None:
+    """Verify BUG-SPOTTED-BUMBLEBEE-79: KiCad Y-down rotation sign and B.Cu X-mirroring across exporter/drc/router."""
+    import re
+    from provider.pcb.drc import _get_pin_absolute_pos
+    from provider.pcb.footprint import transform_footprint_pin
+    from provider.pcb.router import PCBAutoRouter
+
+    top_fp = FootprintModel(
+        name="J_TOP",
+        package="USB-C-16P",
+        position=(-20.0, 0.0, 0.8),
+        rotation=(0.0, 0.0, -90.0),
+        dimensions=(8.94, 6.5, 3.16),
+        layer="F.Cu",
+        pins=[PinModel(name="P1", position=(0.0, -2.55, 0.0), pad_size_mm=(0.3, 1.2), side=PinSide.BOTTOM)],
+    )
+    bot_fp = FootprintModel(
+        name="U_BOT",
+        package="QFN-20",
+        position=(10.0, 0.0, -0.8),
+        rotation=(0.0, 0.0, 90.0),
+        dimensions=(3.0, 3.0, 0.6),
+        layer="B.Cu",
+        pins=[
+            PinModel(
+                name="1",
+                position=(-1.45, -0.8, 0.0),
+                pad_shape="roundrect",
+                pad_size_mm=(0.85, 0.2),
+                side=PinSide.LEFT,
+            )
+        ],
+    )
+    wiring = Wiring.from_models(footprints=[top_fp, bot_fp], nets=[])
+
+    # Top: (0, -2.55) rotated -90 deg in KiCad Y-down -> (+2.55, 0.0)
+    assert _get_pin_absolute_pos(top_fp, top_fp.pins[0]) == pytest.approx((-17.45, 0.0), abs=1e-4)
+    assert PCBAutoRouter.get_pin_absolute_position(top_fp, top_fp.pins[0]) == pytest.approx((-17.45, 0.0), abs=1e-4)
+
+    # Bottom: (-1.45, -0.8) X-mirrored -> (+1.45, -0.8), rotated +90 deg in Y-down -> (-0.8, -1.45)
+    expected_bot_off = transform_footprint_pin(-1.45, -0.8, 90.0, is_bottom=True)
+    assert expected_bot_off == pytest.approx((-0.8, -1.45), abs=1e-4)
+    assert _get_pin_absolute_pos(bot_fp, bot_fp.pins[0]) == pytest.approx((9.2, -1.45), abs=1e-4)
+    assert PCBAutoRouter.get_pin_absolute_position(bot_fp, bot_fp.pins[0]) == pytest.approx((9.2, -1.45), abs=1e-4)
+
+    out = tmp_path / "mirror_rot.kicad_pcb"
+    PCBExporter(mock_pcb_config, wiring).export_kicad_pcb(out)
+    text = out.read_text(encoding="utf-8")
+    # Exported B.Cu pad 1 local coordinate must be X-mirrored (+1.45, -0.8) and pin-1 dot on +X side
+    assert re.search(r'\(pad "1" smd roundrect \(at 1\.45 -0\.8 90(?:\.0)?\)', text) is not None
+    bot_block = text.split('(footprint "QFN-20"')[1].split("\n  )\n")[0]
+    dot = re.search(r"\(fp_circle \(center ([\-\d.]+) ([\-\d.]+)\)", bot_block)
+    assert dot is not None and float(dot.group(1)) > 0.0

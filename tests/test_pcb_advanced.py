@@ -1284,25 +1284,17 @@ def test_regression_j_usb_edge_facing_and_drc_exemption() -> None:
 
 
 def test_regression_piezo_speaker_circular_silkscreen_and_placement() -> None:
-    """Verify U5 piezo speaker has circular footprint and is positioned near MH2."""
+    """Verify U5 dynamic SMT speaker uses SPK-CDS-13138-SMT footprint and is positioned near MH2."""
     from projects.carrier_board.provider import CarrierBoardProvider
-    from model.wiring import Wiring
     import math
-    import yaml
 
     provider = CarrierBoardProvider()
     wiring = provider.wiring
     u5 = next(fp for fp in wiring.footprints if fp.name == "U5")
 
-    assert u5.package == "piezo_speaker_12mm"
-
-    # Verify footprint definition in provider.footprints has circular geometry
-    from provider.footprints import get_shared_footprints
-
-    shared_fps = get_shared_footprints()
-    piezo = shared_fps["piezo_speaker_12mm"]
-    assert piezo["shape"] == "circle"
-    assert piezo["radius_mm"] == 6.0
+    assert u5.package == "SPK-CDS-13138-SMT"
+    assert u5.mpn == "CDS-13138-SMT-TR"
+    assert len(u5.pins) == 2
 
     # MH2 position: (-26.0, 36.0). U5 at (-18.0, 31.0) -> distance < 12mm
     dist_to_mh2 = math.hypot(u5.position[0] - (-26.0), u5.position[1] - 36.0)
@@ -2015,7 +2007,9 @@ def test_regression_battery_connector_j13(tmp_path: Path) -> None:
     vbat_pins = set(vbat_net.pins)
     assert ("J13", "1") in vbat_pins
     assert ("C13", "1") in vbat_pins
-    assert ("U3", "4") in vbat_pins
+    assert ("U12", "2") in vbat_pins
+    assert ("U7", "2") in vbat_pins and ("U7", "3") in vbat_pins
+    assert ("U3", "4") not in vbat_pins
 
     gnd_net = next((n for n in wiring.nets if n.name == "GND"), None)
     assert gnd_net is not None, "GND net must be defined"
@@ -2196,16 +2190,16 @@ def test_regression_bug_084_carrier_board_and_schematic_revision_2_0(tmp_path: P
     wiring = provider.wiring
     pcb_cfg = provider.pcb_config
 
-    # 1. Config revision must be 2.0
-    assert pcb_cfg.revision == "2.0", f"Expected revision '2.0', got '{pcb_cfg.revision}'"
+    # 1. Config revision must be 4.0
+    assert pcb_cfg.revision == "4.0", f"Expected revision '4.0', got '{pcb_cfg.revision}'"
 
-    # 2. Silkscreen text on carrier board must reflect REV 2.0
+    # 2. Silkscreen text on carrier board must reflect REV 4.0
     carrier_texts = [st.text for st in pcb_cfg.silkscreen_texts]
-    assert "TEST BOARD CARRIER REV 2.0" in carrier_texts, (
-        f"Silkscreen texts must contain 'TEST BOARD CARRIER REV 2.0', got: {carrier_texts}"
+    assert "TEST BOARD CARRIER REV 4.0" in carrier_texts, (
+        f"Silkscreen texts must contain 'TEST BOARD CARRIER REV 4.0', got: {carrier_texts}"
     )
 
-    # 3. Export KiCad PCB and schematic and verify revision 2.0 in output files
+    # 3. Export KiCad PCB and schematic and verify revision 4.0 in output files
     exporter = PCBExporter(pcb_cfg, wiring, subassembly=None)
     pcb_file = tmp_path / "carrier_board.kicad_pcb"
     sch_file = tmp_path / "carrier_board.kicad_sch"
@@ -2214,9 +2208,9 @@ def test_regression_bug_084_carrier_board_and_schematic_revision_2_0(tmp_path: P
 
     pcb_text = pcb_file.read_text(encoding="utf-8")
     sch_text = sch_file.read_text(encoding="utf-8")
-    assert '(rev "2.0")' in pcb_text, 'KiCad PCB must specify (rev "2.0")'
-    assert '(rev "2.0")' in sch_text, 'KiCad schematic must specify (rev "2.0")'
-    assert "MCXN947VDF" in sch_text, "KiCad schematic must specify MCXN947VDF"
+    assert '(rev "4.0")' in pcb_text, 'KiCad PCB must specify (rev "4.0")'
+    assert '(rev "4.0")' in sch_text, 'KiCad schematic must specify (rev "4.0")'
+    assert "MCXN947VDFT" in sch_text, "KiCad schematic must specify MCXN947VDFT"
     assert "STM32" not in sch_text, "KiCad schematic must not contain obsolete STM32 references"
 
 
@@ -2339,7 +2333,7 @@ def test_regression_bug_086_azoteq_capacitive_sensing() -> None:
     pcb_cfg = provider.pcb_config
     sheet7 = next((s for s in pcb_cfg.schematic_sheets if "IQS7222A" in s.title or "Capacitive" in s.title), None)
     assert sheet7 is not None, "Schematic Sheet 7 for capacitive sensing must exist"
-    assert "IQS7222A" in sheet7.title
+    assert "IQS7222C" in sheet7.title
     assert "C14" in sheet7.components and "C12" in sheet7.components and "U2" in sheet7.components
 
     # 7. Verify Schematic and Boundary DRC pass
@@ -2754,20 +2748,21 @@ def test_regression_bug_105_bug_106_audio_en_and_sensor_power_architecture() -> 
     periph_v33_net = next((net for net in wiring.nets if net.name == "PERIPH_3V3"), None)
     assert periph_v33_net is not None, "PERIPH_3V3 net must exist in wiring.yaml"
     periph_v33_pins = set(periph_v33_net.pins)
-    assert ("U10", "5") in periph_v33_pins, "U10 pin 5 (VOUT) must drive PERIPH_3V3"
+    assert ("U10", "1") in periph_v33_pins, "U10 pin 1 (VOUT) must drive PERIPH_3V3"
+    assert ("U10", "2") in periph_v33_pins, "U10 pin 2 (QOD) must tie to PERIPH_3V3"
     for j_comp in ["J6", "J7", "J8"]:
         assert (j_comp, "1") in periph_v33_pins, f"{j_comp}.1 must be powered by PERIPH_3V3"
     assert ("J9", "6") in periph_v33_pins, "J9.6 must be powered by PERIPH_3V3"
 
-    # 6. Verify U10 is sourced from 3V3 with PERIPH_EN from U1 L5
+    # 6. Verify U10 (TPS22918DBVR load switch) is sourced from 3V3 with PERIPH_EN from U1 L5
     v33_net = next((net for net in wiring.nets if net.name == "3V3"), None)
     assert v33_net is not None
-    assert ("U10", "1") in set(v33_net.pins), "U10 pin 1 (VIN) must be powered by 3V3"
+    assert ("U10", "6") in set(v33_net.pins), "U10 pin 6 (VIN) must be powered by 3V3"
 
     periph_en_net = next((net for net in wiring.nets if net.name == "PERIPH_EN"), None)
     assert periph_en_net is not None, "PERIPH_EN net must exist in wiring.yaml"
     assert ("U1", "L5") in set(periph_en_net.pins)
-    assert ("U10", "3") in set(periph_en_net.pins)
+    assert ("U10", "4") in set(periph_en_net.pins), "U10 pin 4 (ON) must be driven by PERIPH_EN"
 
 
 def test_regression_schematic_router_invariants_bug_098_through_104() -> None:
@@ -2845,13 +2840,13 @@ def test_regression_bugs_115_through_127() -> None:
     expected_j2_order = ["CAP_RX0", "CAP_RX1", "CAP_RX2", "CAP_RX3", "CAP_TX0", "CAP_TX1", "CAP_TX2", "CAP_SHIELD"]
     assert sheet_cap.pin_breakouts.get("J2") == expected_j2_order, "BUG-119: J2 order must match U2"
 
-    # BUG-120: C8 moved to 3.3V Power Regulation & Distribution sheet
+    # Rev 4: C7 stays on 3.3V Power Regulation & Distribution; C8/C34 decouple U4 on Audio Subsystem
     sheet_pwr33 = next((s for s in pcb_cfg.schematic_sheets if "3.3V Power Regulation" in s.title), None)
     assert sheet_pwr33 is not None
-    assert "C8" in sheet_pwr33.components, "BUG-120: C8 must be in 3.3V Power Regulation sheet"
+    assert "C7" in sheet_pwr33.components, "C7 must be in 3.3V Power Regulation sheet"
     sheet_audio = next((s for s in pcb_cfg.schematic_sheets if "Audio Subsystem" in s.title), None)
     assert sheet_audio is not None
-    assert "C8" not in sheet_audio.components, "BUG-120: C8 must not be in Audio Subsystem sheet"
+    assert "C8" in sheet_audio.components and "C34" in sheet_audio.components
 
     # BUG-121 & BUG-146: J2 removed from High-Speed sheet; all MIPI nets removed
     sheet_mipi = next((s for s in pcb_cfg.schematic_sheets if "High-Speed" in s.title), None)
@@ -3021,7 +3016,12 @@ def test_regression_bug_184_power_and_gnd_symbols_pulled_to_sheet_edges(tmp_path
                 pwr_texts = [
                     t for t in ax.texts if t.get_color() == "#dc2626" and t.get_text().strip() in actual_power_nets
                 ]
-                gnd_texts = [t for t in ax.texts if t.get_color() == "#475569" and t.get_text().strip() == "GND"]
+                # Exclude inline pulldown resistor 3-bar GND symbols (fontsize 5.5 from passives._draw_gnd_3bar)
+                gnd_texts = [
+                    t
+                    for t in ax.texts
+                    if t.get_color() == "#475569" and t.get_text().strip() == "GND" and t.get_fontsize() != 5.5
+                ]
 
                 # Assert that all off-sheet power symbols for top components are pulled toward sheet top
                 top_pwr = [t for t in pwr_texts if t.get_position()[1] >= 165.0]
@@ -3075,7 +3075,7 @@ def test_regression_bug_206_off_sheet_schematic_feedback(tmp_path: Path) -> None
     sheet_20 = status_sheets[3]
 
     assert set(sheet_17.components) == {"SW1", "JP1", "JP2"}
-    assert set(sheet_18.components) == {"JP3", "JP4"}
+    assert set(sheet_18.components) == {"JP3", "JP4", "R20"}
     assert set(sheet_19.components) == {"D2", "D3", "D4", "R7", "R8", "R9"}
     assert set(sheet_20.components) == {"D5", "D6", "D7", "R10", "R11", "R12"}
 

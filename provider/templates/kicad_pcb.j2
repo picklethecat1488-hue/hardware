@@ -85,6 +85,11 @@
 {% for pin in fp.pins %}
 {% if pin.pad_type == "thru_hole" %}
     (pad "{{ pin.name }}" thru_hole {{ pin.pad_shape }} (at {{ pin.x_mm }} {{ pin.y_mm }}{% if fp.rotation and fp.rotation[2] %} {{ fp.rotation[2] }}{% endif %}) (size {{ pin.pad_size_x }} {{ pin.pad_size_y }}) ({% if pin.drill_size_x and pin.drill_size_y %}drill oval {{ pin.drill_size_x }} {{ pin.drill_size_y }}{% else %}drill {{ pin.drill_dia_mm or 0.7 }}{% endif %}) (layers "*.Cu" "*.Mask") (net {{ pin.net_idx }} "{{ pin.net_name }}"))
+{% elif pin.paste_apertures %}
+    (pad "{{ pin.name }}" smd {{ pin.pad_shape }} (at {{ pin.x_mm }} {{ pin.y_mm }}{% if fp.rotation and fp.rotation[2] %} {{ fp.rotation[2] }}{% endif %}) (size {{ pin.pad_size_x }} {{ pin.pad_size_y }}) (layers "{{ fp.layer }}" "{{ fp.mask_layer }}") (net {{ pin.net_idx }} "{{ pin.net_name }}"))
+{% for pa in pin.paste_apertures %}
+    (pad "" smd rect (at {{ pa.x_mm }} {{ pa.y_mm }}{% if fp.rotation and fp.rotation[2] %} {{ fp.rotation[2] }}{% endif %}) (size {{ pa.w_mm }} {{ pa.h_mm }}) (layers "{{ fp.paste_layer }}"))
+{% endfor %}
 {% else %}
     (pad "{{ pin.name }}" smd {{ pin.pad_shape }} (at {{ pin.x_mm }} {{ pin.y_mm }}{% if fp.rotation and fp.rotation[2] %} {{ fp.rotation[2] }}{% endif %}) (size {{ pin.pad_size_x }} {{ pin.pad_size_y }}) (layers "{{ fp.layer }}" "{{ fp.paste_layer }}" "{{ fp.mask_layer }}") (net {{ pin.net_idx }} "{{ pin.net_name }}"))
 {% endif %}
@@ -124,6 +129,14 @@
         {% for pt in zone.pts %}(xy {{ pt.x }} {{ pt.y }}) {% endfor %}
       )
     )
+  )
+{% endfor %}
+
+{% for fid in fiducials %}
+  (footprint "Fiducial:Fiducial_{{ fid.pad_mm }}mm_Mask{{ fid.mask_mm }}mm" (layer "{{ fid.layer }}")
+    (at {{ fid.x_mm }} {{ fid.y_mm }})
+    (fp_text reference "{{ fid.name }}" (at 0 -{{ fid.mask_mm }}) (layer "{{ "B.SilkS" if fid.layer == "B.Cu" else "F.SilkS" }}") hide (effects (font (size 0.8 0.8) (thickness 0.12))))
+    (pad "1" smd circle (at 0 0) (size {{ fid.pad_mm }} {{ fid.pad_mm }}) (layers "{{ fid.layer }}" "{{ fid.mask_layer }}") (solder_mask_margin {{ ((fid.mask_mm - fid.pad_mm) / 2.0)|round(4) }}) (net 0 ""))
   )
 {% endfor %}
 

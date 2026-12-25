@@ -6,111 +6,133 @@ from model.wiring import PinSide
 from provider.pcb.footprint import BuildFootprint, Pad, PadShape, PadType, footprint
 
 
-@footprint("SOIC-8", dimensions=(5.0, 4.0, 1.75))
+@footprint("SOIC-8", dimensions=(3.9, 4.9, 1.75))
 def fp_soic8() -> BuildFootprint:
-    """SOIC-8 8-lead small-outline integrated circuit package."""
-    with BuildFootprint("SOIC-8", dimensions=(5.0, 4.0, 1.75)) as fp:
-        with Locations([(-2.6, 1.905), (-2.6, 0.635), (-2.6, -0.635), (-2.6, -1.905)]):
+    """SOIC-8 (3.9x4.9mm, 1.27mm pitch) per KiCad SOIC-8_3.9x4.9mm_P1.27mm (CCW Y-down)."""
+    with BuildFootprint("SOIC-8", dimensions=(3.9, 4.9, 1.75)) as fp:
+        with Locations([(-2.475, -1.905), (-2.475, -0.635), (-2.475, 0.635), (-2.475, 1.905)]):
             Pad(
                 name=["1", "2", "3", "4"],
-                size=(1.5, 0.6),
+                number=["1", "2", "3", "4"],
+                size=(1.95, 0.6),
                 shape=PadShape.ROUNDRECT,
                 pad_type=PadType.SMD,
                 side=PinSide.LEFT,
             )
-        with Locations([(2.6, -1.905), (2.6, -0.635), (2.6, 0.635), (2.6, 1.905)]):
+        with Locations([(2.475, 1.905), (2.475, 0.635), (2.475, -0.635), (2.475, -1.905)]):
             Pad(
                 name=["5", "6", "7", "8"],
-                size=(1.5, 0.6),
+                number=["5", "6", "7", "8"],
+                size=(1.95, 0.6),
                 shape=PadShape.ROUNDRECT,
                 pad_type=PadType.SMD,
                 side=PinSide.RIGHT,
             )
-        Box(5.0, 4.0, 1.75)
+        Box(3.9, 4.9, 1.75)
     return fp
 
 
 @footprint("QFN-20", dimensions=(3.0, 3.0, 0.6))
 def fp_qfn20() -> BuildFootprint:
-    """QFN-20 20-lead quad flat no-lead package with exposed thermal pad."""
+    """QFN-20 (3x3mm, 0.4mm pitch, EP 1.65x1.65mm) per KiCad QFN-20-1EP_3x3mm_P0.4mm (CCW Y-down)."""
     with BuildFootprint("QFN-20", dimensions=(3.0, 3.0, 0.6)) as fp:
-        with Locations([(-1.45, 0.8), (-1.45, 0.4), (-1.45, 0.0), (-1.45, -0.4), (-1.45, -0.8)]):
+        with Locations([(-1.45, -0.8), (-1.45, -0.4), (-1.45, 0.0), (-1.45, 0.4), (-1.45, 0.8)]):
             Pad(
                 name=["VDD", "VREGD", "VSS", "VREGA", "CR0"],
-                size=(0.65, 0.22),
+                number=["1", "2", "3", "4", "5"],
+                size=(0.85, 0.20),
                 shape=PadShape.ROUNDRECT,
                 pad_type=PadType.SMD,
                 side=PinSide.LEFT,
             )
-        with Locations([(-0.8, -1.45), (-0.4, -1.45), (0.0, -1.45), (0.4, -1.45), (0.8, -1.45)]):
+        with Locations([(-0.8, 1.45), (-0.4, 1.45), (0.0, 1.45), (0.4, 1.45), (0.8, 1.45)]):
             Pad(
                 name=["CR1", "CR2", "CR3", "CR4", "CR5"],
-                size=(0.22, 0.65),
+                number=["6", "7", "8", "9", "10"],
+                size=(0.20, 0.85),
                 shape=PadShape.ROUNDRECT,
                 pad_type=PadType.SMD,
                 side=PinSide.BOTTOM,
             )
-        with Locations([(1.45, -0.8), (1.45, -0.4), (1.45, 0.0), (1.45, 0.4), (1.45, 0.8)]):
+        with Locations([(1.45, 0.8), (1.45, 0.4), (1.45, 0.0), (1.45, -0.4), (1.45, -0.8)]):
             Pad(
                 name=["CR6", "CR7", "CT8", "OUTA", "NC1"],
-                size=(0.65, 0.22),
+                number=["11", "12", "13", "14", "15"],
+                size=(0.85, 0.20),
                 shape=PadShape.ROUNDRECT,
                 pad_type=PadType.SMD,
                 side=PinSide.RIGHT,
             )
-        with Locations([(0.8, 1.45), (0.4, 1.45), (0.0, 1.45), (-0.4, 1.45), (-0.8, 1.45)]):
+        with Locations([(0.8, -1.45), (0.4, -1.45), (0.0, -1.45), (-0.4, -1.45), (-0.8, -1.45)]):
             Pad(
                 name=["NC2", "RDY", "SCL", "SDA", "MCLR"],
-                size=(0.22, 0.65),
+                number=["16", "17", "18", "19", "20"],
+                size=(0.20, 0.85),
                 shape=PadShape.ROUNDRECT,
                 pad_type=PadType.SMD,
                 side=PinSide.TOP,
             )
         with Locations([(0.0, 0.0)]):
-            Pad(name="EP", size=(1.65, 1.65), shape=PadShape.ROUNDRECT, pad_type=PadType.SMD, side=PinSide.BOTTOM)
+            Pad(
+                name="EP",
+                number="21",
+                size=(1.65, 1.65),
+                shape=PadShape.ROUNDRECT,
+                pad_type=PadType.SMD,
+                side=PinSide.BOTTOM,
+            )
         Box(3.0, 3.0, 0.6)
     return fp
 
 
 @footprint("QFN-24", dimensions=(4.0, 4.0, 0.85))
 def fp_qfn24() -> BuildFootprint:
-    """QFN-24 24-lead quad flat no-lead capacitive sensor package."""
+    """QFN-24 (4x4mm, 0.5mm pitch, EP 2.7x2.7mm) per KiCad QFN-24-1EP_4x4mm_P0.5mm (CCW Y-down)."""
     with BuildFootprint("QFN-24", dimensions=(4.0, 4.0, 0.85)) as fp:
-        with Locations([(-2.0, 1.5), (-2.0, -1.5), (-2.0, 0.5), (-2.0, -0.5)]):
+        with Locations([(-1.9625, round(-1.25 + i * 0.5, 4)) for i in range(6)]):
             Pad(
-                name=["VDD", "VSS", "SDA", "SCL"],
-                size=(0.8, 0.28),
+                name=[str(i + 1) for i in range(6)],
+                number=[str(i + 1) for i in range(6)],
+                size=(0.825, 0.25),
                 shape=PadShape.ROUNDRECT,
                 pad_type=PadType.SMD,
                 side=PinSide.LEFT,
             )
-        with Locations([(-1.0, -2.0)]):
-            Pad(name="INT", size=(0.28, 0.8), shape=PadShape.ROUNDRECT, pad_type=PadType.SMD, side=PinSide.BOTTOM)
-        with Locations(
-            [
-                (2.0, 1.5),
-                (2.0, 1.0),
-                (2.0, 0.5),
-                (2.0, 0.0),
-                (2.0, -0.5),
-                (2.0, -1.0),
-                (2.0, -1.5),
-            ]
-        ):
+        with Locations([(round(-1.25 + i * 0.5, 4), 1.9625) for i in range(6)]):
             Pad(
-                name=["CS0", "CS1", "CS2", "CS3", "CS4", "CS5", "CS6"],
-                size=(0.8, 0.28),
+                name=[str(i + 7) for i in range(6)],
+                number=[str(i + 7) for i in range(6)],
+                size=(0.25, 0.825),
+                shape=PadShape.ROUNDRECT,
+                pad_type=PadType.SMD,
+                side=PinSide.BOTTOM,
+            )
+        with Locations([(1.9625, round(1.25 - i * 0.5, 4)) for i in range(6)]):
+            Pad(
+                name=[str(i + 13) for i in range(6)],
+                number=[str(i + 13) for i in range(6)],
+                size=(0.825, 0.25),
                 shape=PadShape.ROUNDRECT,
                 pad_type=PadType.SMD,
                 side=PinSide.RIGHT,
             )
-        with Locations([(0.0, 2.0), (1.0, 2.0)]):
+        with Locations([(round(1.25 - i * 0.5, 4), -1.9625) for i in range(6)]):
             Pad(
-                name=["SHIELD", "VREG"],
-                size=(0.28, 0.8),
+                name=[str(i + 19) for i in range(6)],
+                number=[str(i + 19) for i in range(6)],
+                size=(0.25, 0.825),
                 shape=PadShape.ROUNDRECT,
                 pad_type=PadType.SMD,
                 side=PinSide.TOP,
+            )
+        with Locations([(0.0, 0.0)]):
+            Pad(
+                name="EP",
+                number="25",
+                size=(2.7, 2.7),
+                shape=PadShape.RECT,
+                pad_type=PadType.SMD,
+                side=PinSide.BOTTOM,
             )
         Box(4.0, 4.0, 0.85)
     return fp
@@ -275,11 +297,11 @@ def fp_usbc_16p() -> BuildFootprint:
 
 @footprint("BGA-196", dimensions=(12.0, 12.0, 1.4))
 def fp_bga196() -> BuildFootprint:
-    """BGA-196 14x14 ball grid array package with 0.8mm pitch."""
+    """BGA-196 14x14 ball grid array package with 0.8mm pitch (KiCad Y-down, A1 top-left)."""
     rows = ["A", "B", "C", "D", "E", "F", "G", "H", "J", "K", "L", "M", "N", "P"]
     with BuildFootprint("BGA-196", dimensions=(12.0, 12.0, 1.4)) as fp:
         for r_idx, r in enumerate(rows):
-            y = round(5.2 - r_idx * 0.8, 4)
+            y = round(-5.2 + r_idx * 0.8, 4)
             for c_idx in range(14):
                 col = c_idx + 1
                 x = round(-5.2 + c_idx * 0.8, 4)
@@ -300,7 +322,7 @@ def fp_bga196() -> BuildFootprint:
 
 @footprint("M.2-KEY-M", dimensions=(22.0, 6.0, 3.2))
 def fp_m2_key_m() -> BuildFootprint:
-    """M.2 Key-M edge connector footprint."""
+    """M.2 Key-M legacy connector fixture footprint (retains 10 thru-hole pins for BUG-156)."""
     with BuildFootprint("M.2-KEY-M", dimensions=(22.0, 6.0, 3.2)) as fp:
         with Locations([(-10.0, 0.0), (-8.0, 0.0)]):
             Pad(
@@ -313,7 +335,7 @@ def fp_m2_key_m() -> BuildFootprint:
             )
         with Locations([(-6.0, 0.0), (-4.0, 0.0), (-2.0, 0.0), (0.0, 0.0)]):
             Pad(
-                name=["VLOAD_SW", "NC1", "NC2", "NC3"],
+                name=["NC0", "NC1", "NC2", "NC3"],
                 size=(1.2, 1.2),
                 shape=PadShape.CIRCLE,
                 pad_type=PadType.THRU_HOLE,
@@ -401,22 +423,96 @@ def fp_fpc_30p_05mm() -> BuildFootprint:
     return fp
 
 
+@footprint("FPC-30P-0.5MM-TAB", dimensions=(18.1, 5.6, 0.2))
+def fp_fpc_30p_05mm_tab() -> BuildFootprint:
+    """X-mirrored FPC-30P contact fingers for bottom-contact Hirose FH12-30S-0.5SH(55) mating.
+
+    When inserted copper-side (F.Cu) down into J2, X reflects so pin 1 (+7.25) aligns 1:1 with J2 pin 1 (-7.25).
+    """
+    pin_names = [
+        "GND",
+        "3V3",
+        "D0_P",
+        "D0_N",
+        "CLK_P",
+        "CLK_N",
+        "NC1",
+        "NC2",
+        "NC3",
+        "CAP_TX2",
+        "CAP_TX1",
+        "CAP_TX0",
+        "CAP_RX3",
+        "CAP_RX0",
+        "CAP_RX1",
+        "CAP_RX2",
+        "CAP_SHIELD",
+        "NC4",
+        "NC5",
+        "NC6",
+        "NC7",
+        "NC8",
+        "NC9",
+        "NC10",
+        "NC11",
+        "NC12",
+        "NC13",
+        "NC14",
+        "NC15",
+        "NC16",
+    ]
+    with BuildFootprint("FPC-30P-0.5MM-TAB", dimensions=(18.1, 5.6, 0.2)) as fp:
+        signal_locs = [(round(7.25 - i * 0.5, 4), -1.85) for i in range(30)]
+        with Locations(signal_locs):
+            Pad(
+                name=pin_names,
+                number=[str(i + 1) for i in range(30)],
+                label=pin_names,
+                size=(0.30, 1.30),
+                shape=PadShape.RECT,
+                pad_type=PadType.SMD,
+                side=PinSide.BOTTOM,
+            )
+        with Locations([(9.15, 1.40)]):
+            Pad(
+                name="MP1",
+                number="MP",
+                size=(1.80, 2.20),
+                shape=PadShape.RECT,
+                pad_type=PadType.SMD,
+                side=PinSide.RIGHT,
+            )
+        with Locations([(-9.15, 1.40)]):
+            Pad(
+                name="MP2",
+                number="MP",
+                size=(1.80, 2.20),
+                shape=PadShape.RECT,
+                pad_type=PadType.SMD,
+                side=PinSide.LEFT,
+            )
+        Box(18.1, 5.6, 0.2)
+    return fp
+
+
 @footprint("WSON-8", dimensions=(8.0, 6.0, 0.8))
 def fp_wson8() -> BuildFootprint:
-    """WSON-8 8x6mm SPI flash memory package with exposed thermal ground pad."""
+    """WSON-8 8x6mm SPI/NAND flash package with 4.3x3.4mm EP (Winbond W25N01GV, CCW Y-down)."""
     with BuildFootprint("WSON-8", dimensions=(8.0, 6.0, 0.8)) as fp:
-        with Locations([(-3.9, 1.905), (-3.9, 0.635), (-3.9, -0.635), (-3.9, -1.905)]):
+        with Locations([(-3.9, -1.905), (-3.9, -0.635), (-3.9, 0.635), (-3.9, 1.905)]):
             Pad(
                 name=["1", "2", "3", "4"],
+                number=["1", "2", "3", "4"],
                 label=["CS#", "SO/IO1", "WP#/IO2", "GND"],
                 size=(0.8, 0.5),
                 shape=PadShape.ROUNDRECT,
                 pad_type=PadType.SMD,
                 side=PinSide.LEFT,
             )
-        with Locations([(3.9, -1.905), (3.9, -0.635), (3.9, 0.635), (3.9, 1.905)]):
+        with Locations([(3.9, 1.905), (3.9, 0.635), (3.9, -0.635), (3.9, -1.905)]):
             Pad(
                 name=["5", "6", "7", "8"],
+                number=["5", "6", "7", "8"],
                 label=["SI/IO0", "SCK", "HOLD#/IO3", "VCC"],
                 size=(0.8, 0.5),
                 shape=PadShape.ROUNDRECT,
@@ -426,11 +522,12 @@ def fp_wson8() -> BuildFootprint:
         with Locations([(0.0, 0.0)]):
             Pad(
                 name="EP",
+                number="9",
                 label="PAD",
                 size=(4.3, 3.4),
                 shape=PadShape.ROUNDRECT,
                 pad_type=PadType.SMD,
-                side=PinSide.LEFT,
+                side=PinSide.BOTTOM,
             )
         Box(8.0, 6.0, 0.8)
     return fp
@@ -438,27 +535,74 @@ def fp_wson8() -> BuildFootprint:
 
 @footprint("TDFN-8", dimensions=(2.0, 2.0, 0.8))
 def fp_tdfn8() -> BuildFootprint:
-    """TDFN-8 2x2mm micro leadframe package with exposed thermal pad."""
+    """TDFN-8 (2x2mm, 0.5mm pitch, EP 0.8x1.6mm) per KiCad DFN-8-1EP_2x2mm (CCW Y-down)."""
     with BuildFootprint("TDFN-8", dimensions=(2.0, 2.0, 0.8)) as fp:
-        with Locations([(-0.95, 0.75), (-0.95, 0.25), (-0.95, -0.25), (-0.95, -0.75)]):
+        with Locations([(-1.0, -0.75), (-1.0, -0.25), (-1.0, 0.25), (-1.0, 0.75)]):
             Pad(
                 name=["1", "2", "3", "4"],
-                size=(0.6, 0.3),
+                number=["1", "2", "3", "4"],
+                size=(0.7, 0.25),
                 shape=PadShape.ROUNDRECT,
                 pad_type=PadType.SMD,
                 side=PinSide.LEFT,
             )
-        with Locations([(0.95, -0.75), (0.95, -0.25), (0.95, 0.25), (0.95, 0.75)]):
+        with Locations([(1.0, 0.75), (1.0, 0.25), (1.0, -0.25), (1.0, -0.75)]):
             Pad(
                 name=["5", "6", "7", "8"],
-                size=(0.6, 0.3),
+                number=["5", "6", "7", "8"],
+                size=(0.7, 0.25),
                 shape=PadShape.ROUNDRECT,
                 pad_type=PadType.SMD,
                 side=PinSide.RIGHT,
             )
         with Locations([(0.0, 0.0)]):
-            Pad(name="EP", size=(0.7, 1.3), shape=PadShape.ROUNDRECT, pad_type=PadType.SMD, side=PinSide.LEFT)
+            Pad(
+                name="EP",
+                number="9",
+                size=(0.8, 1.6),
+                shape=PadShape.RECT,
+                pad_type=PadType.SMD,
+                side=PinSide.BOTTOM,
+            )
         Box(2.0, 2.0, 0.8)
+    return fp
+
+
+@footprint("WSON-10-DLH", dimensions=(2.2, 2.0, 0.8))
+def fp_wson10_dlh() -> BuildFootprint:
+    """TI WSON-10 DLH0010A (2.2x2.0mm, 0.4mm pitch, EP 0.9x1.5mm) for BQ25185DLHR (CCW Y-down)."""
+    with BuildFootprint("WSON-10-DLH", dimensions=(2.2, 2.0, 0.8)) as fp:
+        with Locations([(-0.975, -0.8), (-0.975, -0.4), (-0.975, 0.0), (-0.975, 0.4), (-0.975, 0.8)]):
+            Pad(
+                name=["1", "2", "3", "4", "5"],
+                number=["1", "2", "3", "4", "5"],
+                label=["SYS", "BAT", "STAT2", "CE#", "GND"],
+                size=(0.55, 0.20),
+                shape=PadShape.ROUNDRECT,
+                pad_type=PadType.SMD,
+                side=PinSide.LEFT,
+            )
+        with Locations([(0.975, 0.8), (0.975, 0.4), (0.975, 0.0), (0.975, -0.4), (0.975, -0.8)]):
+            Pad(
+                name=["6", "7", "8", "9", "10"],
+                number=["6", "7", "8", "9", "10"],
+                label=["TS/MR", "ILIM/VSET", "ISET", "STAT1", "IN"],
+                size=(0.55, 0.20),
+                shape=PadShape.ROUNDRECT,
+                pad_type=PadType.SMD,
+                side=PinSide.RIGHT,
+            )
+        with Locations([(0.0, 0.0)]):
+            Pad(
+                name="EP",
+                number="11",
+                label="GND",
+                size=(0.9, 1.5),
+                shape=PadShape.RECT,
+                pad_type=PadType.SMD,
+                side=PinSide.BOTTOM,
+            )
+        Box(2.2, 2.0, 0.8)
     return fp
 
 
@@ -491,176 +635,134 @@ def fp_tssop24() -> BuildFootprint:
     return fp
 
 
-@footprint("TSSOP-16", dimensions=(5.0, 4.4, 1.1))
+@footprint("TSSOP-16", dimensions=(4.4, 5.0, 1.1))
 def fp_tssop16() -> BuildFootprint:
-    """TSSOP-16 16-lead thin shrink small outline package."""
-    with BuildFootprint("TSSOP-16", dimensions=(5.0, 4.4, 1.1)) as fp:
-        with Locations(
-            [
-                (-2.8, 2.275),
-                (-2.8, 1.625),
-                (-2.8, 0.975),
-                (-2.8, 0.325),
-                (-2.8, -0.325),
-                (-2.8, -0.975),
-                (-2.8, -1.625),
-                (-2.8, -2.275),
-            ]
-        ):
+    """TSSOP-16 (4.4x5.0mm, 0.65mm pitch) per KiCad TSSOP-16_4.4x5mm_P0.65mm (CCW Y-down)."""
+    with BuildFootprint("TSSOP-16", dimensions=(4.4, 5.0, 1.1)) as fp:
+        with Locations([(-2.8625, round(-2.275 + i * 0.65, 4)) for i in range(8)]):
             Pad(
-                name=["1", "2", "3", "4", "5", "6", "7", "8"],
-                size=(1.0, 0.4),
+                name=[str(i + 1) for i in range(8)],
+                number=[str(i + 1) for i in range(8)],
+                size=(1.475, 0.4),
                 shape=PadShape.ROUNDRECT,
                 pad_type=PadType.SMD,
                 side=PinSide.LEFT,
             )
-        with Locations(
-            [
-                (2.8, -2.275),
-                (2.8, -1.625),
-                (2.8, -0.975),
-                (2.8, -0.325),
-                (2.8, 0.325),
-                (2.8, 0.975),
-                (2.8, 1.625),
-                (2.8, 2.275),
-            ]
-        ):
+        with Locations([(2.8625, round(2.275 - i * 0.65, 4)) for i in range(8)]):
             Pad(
-                name=["9", "10", "11", "12", "13", "14", "15", "16"],
-                size=(1.0, 0.4),
+                name=[str(i + 9) for i in range(8)],
+                number=[str(i + 9) for i in range(8)],
+                size=(1.475, 0.4),
                 shape=PadShape.ROUNDRECT,
                 pad_type=PadType.SMD,
                 side=PinSide.RIGHT,
             )
-        Box(5.0, 4.4, 1.1)
+        Box(4.4, 5.0, 1.1)
     return fp
 
 
 @footprint("VQFN-16", dimensions=(3.0, 3.0, 0.9))
 def fp_vqfn16() -> BuildFootprint:
-    """VQFN-16 16-lead quad flat no-lead package with center thermal pad."""
+    """VQFN-16 (3x3mm, 0.5mm pitch, EP 1.6x1.6mm) per KiCad VQFN-16-1EP_3x3mm_P0.5mm (CCW Y-down)."""
     with BuildFootprint("VQFN-16", dimensions=(3.0, 3.0, 0.9)) as fp:
-        with Locations([(-1.45, 0.75), (-1.45, 0.25), (-1.45, -0.25), (-1.45, -0.75)]):
+        with Locations([(-1.4375, -0.75), (-1.4375, -0.25), (-1.4375, 0.25), (-1.4375, 0.75)]):
             Pad(
                 name=["1", "2", "3", "4"],
-                size=(0.6, 0.28),
+                number=["1", "2", "3", "4"],
+                size=(0.875, 0.25),
                 shape=PadShape.ROUNDRECT,
                 pad_type=PadType.SMD,
                 side=PinSide.LEFT,
             )
-        with Locations([(-0.75, -1.45), (-0.25, -1.45), (0.25, -1.45), (0.75, -1.45)]):
+        with Locations([(-0.75, 1.4375), (-0.25, 1.4375), (0.25, 1.4375), (0.75, 1.4375)]):
             Pad(
                 name=["5", "6", "7", "8"],
-                size=(0.28, 0.6),
+                number=["5", "6", "7", "8"],
+                size=(0.25, 0.875),
                 shape=PadShape.ROUNDRECT,
                 pad_type=PadType.SMD,
                 side=PinSide.BOTTOM,
             )
-        with Locations([(1.45, -0.75), (1.45, -0.25), (1.45, 0.25), (1.45, 0.75)]):
+        with Locations([(1.4375, 0.75), (1.4375, 0.25), (1.4375, -0.25), (1.4375, -0.75)]):
             Pad(
                 name=["9", "10", "11", "12"],
-                size=(0.6, 0.28),
+                number=["9", "10", "11", "12"],
+                size=(0.875, 0.25),
                 shape=PadShape.ROUNDRECT,
                 pad_type=PadType.SMD,
                 side=PinSide.RIGHT,
             )
-        with Locations([(0.75, 1.45), (0.25, 1.45), (-0.25, 1.45), (-0.75, 1.45)]):
+        with Locations([(0.75, -1.4375), (0.25, -1.4375), (-0.25, -1.4375), (-0.75, -1.4375)]):
             Pad(
                 name=["13", "14", "15", "16"],
-                size=(0.28, 0.6),
+                number=["13", "14", "15", "16"],
+                size=(0.25, 0.875),
                 shape=PadShape.ROUNDRECT,
                 pad_type=PadType.SMD,
                 side=PinSide.TOP,
             )
         with Locations([(0.0, 0.0)]):
-            Pad(name="EP", size=(1.6, 1.6), shape=PadShape.ROUNDRECT, pad_type=PadType.SMD, side=PinSide.LEFT)
+            Pad(
+                name="EP",
+                number="17",
+                size=(1.6, 1.6),
+                shape=PadShape.RECT,
+                pad_type=PadType.SMD,
+                side=PinSide.BOTTOM,
+            )
         Box(3.0, 3.0, 0.9)
     return fp
 
 
 @footprint("QFN-32", dimensions=(5.0, 5.0, 0.9))
 def fp_qfn32() -> BuildFootprint:
-    """QFN-32 32-lead quad flat no-lead package with center thermal pad."""
+    """QFN-32 (5x5mm, 0.5mm pitch, EP 3.1x3.1mm) per KiCad QFN-32-1EP_5x5mm_P0.5mm (CCW Y-down)."""
     with BuildFootprint("QFN-32", dimensions=(5.0, 5.0, 0.9)) as fp:
-        with Locations(
-            [
-                (-2.45, 1.75),
-                (-2.45, 1.25),
-                (-2.45, 0.75),
-                (-2.45, 0.25),
-                (-2.45, -0.25),
-                (-2.45, -0.75),
-                (-2.45, -1.25),
-                (-2.45, -1.75),
-            ]
-        ):
+        with Locations([(-2.4375, round(-1.75 + i * 0.5, 4)) for i in range(8)]):
             Pad(
-                name=["1", "2", "3", "4", "5", "6", "7", "8"],
-                size=(0.7, 0.28),
+                name=[str(i + 1) for i in range(8)],
+                number=[str(i + 1) for i in range(8)],
+                size=(0.875, 0.25),
                 shape=PadShape.ROUNDRECT,
                 pad_type=PadType.SMD,
                 side=PinSide.LEFT,
             )
-        with Locations(
-            [
-                (-1.75, -2.45),
-                (-1.25, -2.45),
-                (-0.75, -2.45),
-                (-0.25, -2.45),
-                (0.25, -2.45),
-                (0.75, -2.45),
-                (1.25, -2.45),
-                (1.75, -2.45),
-            ]
-        ):
+        with Locations([(round(-1.75 + i * 0.5, 4), 2.4375) for i in range(8)]):
             Pad(
-                name=["9", "10", "11", "12", "13", "14", "15", "16"],
-                size=(0.28, 0.7),
+                name=[str(i + 9) for i in range(8)],
+                number=[str(i + 9) for i in range(8)],
+                size=(0.25, 0.875),
                 shape=PadShape.ROUNDRECT,
                 pad_type=PadType.SMD,
                 side=PinSide.BOTTOM,
             )
-        with Locations(
-            [
-                (2.45, -1.75),
-                (2.45, -1.25),
-                (2.45, -0.75),
-                (2.45, -0.25),
-                (2.45, 0.25),
-                (2.45, 0.75),
-                (2.45, 1.25),
-                (2.45, 1.75),
-            ]
-        ):
+        with Locations([(2.4375, round(1.75 - i * 0.5, 4)) for i in range(8)]):
             Pad(
-                name=["17", "18", "19", "20", "21", "22", "23", "24"],
-                size=(0.7, 0.28),
+                name=[str(i + 17) for i in range(8)],
+                number=[str(i + 17) for i in range(8)],
+                size=(0.875, 0.25),
                 shape=PadShape.ROUNDRECT,
                 pad_type=PadType.SMD,
                 side=PinSide.RIGHT,
             )
-        with Locations(
-            [
-                (1.75, 2.45),
-                (1.25, 2.45),
-                (0.75, 2.45),
-                (0.25, 2.45),
-                (-0.25, 2.45),
-                (-0.75, 2.45),
-                (-1.25, 2.45),
-                (-1.75, 2.45),
-            ]
-        ):
+        with Locations([(round(1.75 - i * 0.5, 4), -2.4375) for i in range(8)]):
             Pad(
-                name=["25", "26", "27", "28", "29", "30", "31", "32"],
-                size=(0.28, 0.7),
+                name=[str(i + 25) for i in range(8)],
+                number=[str(i + 25) for i in range(8)],
+                size=(0.25, 0.875),
                 shape=PadShape.ROUNDRECT,
                 pad_type=PadType.SMD,
                 side=PinSide.TOP,
             )
         with Locations([(0.0, 0.0)]):
-            Pad(name="EP", size=(3.2, 3.2), shape=PadShape.ROUNDRECT, pad_type=PadType.SMD, side=PinSide.LEFT)
+            Pad(
+                name="EP",
+                number="33",
+                size=(3.1, 3.1),
+                shape=PadShape.RECT,
+                pad_type=PadType.SMD,
+                side=PinSide.BOTTOM,
+            )
         Box(5.0, 5.0, 0.9)
     return fp
 
@@ -728,7 +830,7 @@ def fp_vfbga184() -> BuildFootprint:
 
 @footprint("MOD-BLE-PCB-ANT", dimensions=(10.0, 15.0, 2.23))
 def fp_mod_ble_pcb_ant() -> BuildFootprint:
-    """u-blox NINA-B312-02B BLE 5.0 module per UBX-17052099 Table 27 & Figures 5/14 (10x15mm).
+    """u-blox NINA-B416-01B (and nested NINA-B3xx) BLE module per UBX-19052230 (10x15mm, PCB trace antenna).
 
     KiCad Y-down top view rotated 180deg so internal PIFA antenna faces -Y (ble_antenna_keepout)
     with Pin 1 at bottom-right (+4.125, +5.700), preserving CCW pin order:

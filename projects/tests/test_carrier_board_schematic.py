@@ -96,7 +96,7 @@ def test_regression_bug_158_flex_perimeter_proximity_loop() -> None:
 
     prox = next(s for s in flex_config.capacitive_sensors if s.name == "PROXIMITY_SENSOR")
     assert prox.shape in ("loop", "perimeter_loop")
-    assert prox.area_mm[0] >= 14.0
+    assert prox.area_mm[0] >= 13.9  # Inset from 14.0 to clear 0.30mm copper-to-edge rule on 15.0mm tail
     assert prox.area_mm[1] >= 40.0
 
     top_traces = [

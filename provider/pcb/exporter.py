@@ -19,6 +19,7 @@ from build123d import Box, BuildPart, Compound, Part, Solid, export_step
 from model.pcb import BoardType, CapacitiveElectrodeModel, PCBConfig, PCBDesignRulesModel, StackupModel
 from model.wiring import Wiring, FootprintModel, NetModel
 from provider.pcb.capacitive import CapacitiveSensingGenerator
+from provider.pcb.footprint import is_footprint_bottom, transform_footprint_pin
 from provider.pcb.silkscreen import find_empty_space_for_label
 
 
@@ -26,6 +27,39 @@ SCH_PIN_LEN_MM: float = 5.08
 SCH_PIN_SPACING_MM: float = 5.08
 SCH_BOX_MIN_HALF_H_MM: float = 10.16
 SCH_BOX_MIN_HALF_W_MM: float = 15.24
+
+# DFM thermal pad paste mask window-paning (~55% coverage prevents QFN/WSON reflow floating & voids)
+EP_PASTE_MIN_SIDE_MM: float = 0.8
+EP_PASTE_MIN_LONG_MM: float = 1.2
+EP_PASTE_CELL_SCALE: float = 0.74
+EP_PASTE_SPLIT_THRESHOLD_MM: float = 1.5
+EP_PASTE_MIN_WEB_MM: float = 0.2
+
+# Global SMT optical fiducials (1.0mm Cu / 2.0mm mask opening, rigid boards >= 50x50mm)
+FIDUCIAL_MIN_BOARD_MM: float = 50.0
+FIDUCIAL_PAD_MM: float = 1.0
+FIDUCIAL_MASK_MM: float = 2.0
+FIDUCIAL_EDGE_INSET_MM: float = 4.0
+FIDUCIAL_CLEARANCE_MM: float = 2.0
+
+
+def _compute_ep_paste_apertures(cx: float, cy: float, w: float, h: float) -> List[Dict[str, float]]:
+    """Compute segmented stencil paste apertures (~55% coverage) for an exposed thermal pad."""
+    nx = 2 if w >= EP_PASTE_SPLIT_THRESHOLD_MM else 1
+    ny = 2 if h >= EP_PASTE_SPLIT_THRESHOLD_MM else 1
+    cell_w = w / nx
+    cell_h = h / ny
+    aw = min(cell_w * EP_PASTE_CELL_SCALE, cell_w - EP_PASTE_MIN_WEB_MM)
+    ah = min(cell_h * EP_PASTE_CELL_SCALE, cell_h - EP_PASTE_MIN_WEB_MM)
+    if aw < 0.25 or ah < 0.25:
+        return []
+    apertures: List[Dict[str, float]] = []
+    for ix in range(nx):
+        for iy in range(ny):
+            ax = cx + (ix - (nx - 1) / 2.0) * cell_w
+            ay = cy + (iy - (ny - 1) / 2.0) * cell_h
+            apertures.append({"x_mm": round(ax, 4), "y_mm": round(ay, 4), "w_mm": round(aw, 4), "h_mm": round(ah, 4)})
+    return apertures
 
 
 class PCBExporter:
@@ -100,15 +134,19 @@ class PCBExporter:
         placed_component_label_boxes: List[Tuple[float, float, float, float]] = []
         for fp_obs in fps_to_process:
             rot_deg = fp_obs.rotation[2] if hasattr(fp_obs, "rotation") and len(fp_obs.rotation) >= 3 else 0.0
-            rad = math.radians(rot_deg) if abs(rot_deg) > 1e-4 else 0.0
-            cos_r, sin_r = (math.cos(rad), math.sin(rad)) if rad else (1.0, 0.0)
+            obs_is_bottom = is_footprint_bottom(fp_obs)
             for p_obs in getattr(fp_obs, "pins", []):
-                rx = p_obs.position[0] * cos_r - p_obs.position[1] * sin_r
-                ry = p_obs.position[0] * sin_r + p_obs.position[1] * cos_r
+                rx, ry = transform_footprint_pin(p_obs.position[0], p_obs.position[1], rot_deg, is_bottom=obs_is_bottom)
                 pad_s = getattr(p_obs, "pad_size_mm", (0.5, 0.5))
                 circ_obstacles.append((fp_obs.position[0] + rx, fp_obs.position[1] + ry, max(pad_s) / 2.0))
 
         for fp in fps_to_process:
+            fp_is_bottom = is_footprint_bottom(fp)
+            fp_layer = "B.Cu" if fp_is_bottom else "F.Cu"
+            silk_layer = "B.SilkS" if fp_is_bottom else "F.SilkS"
+            fab_layer = "B.Fab" if fp_is_bottom else "F.Fab"
+            paste_layer = "B.Paste" if fp_is_bottom else "F.Paste"
+            mask_layer = "B.Mask" if fp_is_bottom else "F.Mask"
             fp_pins = []
             for p in fp.pins:
                 # Find net connected to this pin
@@ -166,10 +204,22 @@ class PCBExporter:
                         pad_shape = pad_shape or "circle"
                         pad_size = pad_size or (0.5, 0.5)
 
+                pad_local_x = -p.position[0] if fp_is_bottom else p.position[0]
+                is_ep_pad = (
+                    pad_type == "smd"
+                    and (p.name == "EP" or p.name.startswith("EP_"))
+                    and min(pad_size) >= EP_PASTE_MIN_SIDE_MM
+                    and max(pad_size) >= EP_PASTE_MIN_LONG_MM
+                )
+                paste_apertures = (
+                    _compute_ep_paste_apertures(pad_local_x, p.position[1], pad_size[0], pad_size[1])
+                    if is_ep_pad
+                    else []
+                )
                 fp_pins.append(
                     {
                         "name": p.name,
-                        "x_mm": round(p.position[0], 4),
+                        "x_mm": round(pad_local_x, 4),
                         "y_mm": round(p.position[1], 4),
                         "pad_type": pad_type,
                         "pad_shape": pad_shape,
@@ -180,22 +230,15 @@ class PCBExporter:
                         "drill_size_y": round(drill_size[1], 4) if drill_size else None,
                         "net_idx": net_idx,
                         "net_name": net_name,
+                        "paste_apertures": paste_apertures,
                     }
                 )
-
-            fp_layer = getattr(fp, "layer", None) or ("B.Cu" if fp.position[2] < 0 else "F.Cu")
-            silk_layer = "B.SilkS" if fp_layer == "B.Cu" else "F.SilkS"
-            fab_layer = "B.Fab" if fp_layer == "B.Cu" else "F.Fab"
-            paste_layer = "B.Paste" if fp_layer == "B.Cu" else "F.Paste"
-            mask_layer = "B.Mask" if fp_layer == "B.Cu" else "F.Mask"
 
             dim_w = fp.dimensions[0] if fp.dimensions else 4.0
             dim_h = fp.dimensions[1] if fp.dimensions else 4.0
             w_half = round(dim_w / 2.0 + 0.4, 4)
             h_half = round(dim_h / 2.0 + 0.4, 4)
             rot_deg = fp.rotation[2] if hasattr(fp, "rotation") and len(fp.rotation) >= 3 else 0.0
-            rad = math.radians(rot_deg) if abs(rot_deg) > 1e-4 else 0.0
-            cos_r, sin_r = (math.cos(rad), math.sin(rad)) if rad else (1.0, 0.0)
 
             pad_max_x = w_half
             pad_max_y = h_half
@@ -203,8 +246,7 @@ class PCBExporter:
                 pad_xs = []
                 pad_ys = []
                 for p in fp.pins:
-                    rx = p.position[0] * cos_r - p.position[1] * sin_r
-                    ry = p.position[0] * sin_r + p.position[1] * cos_r
+                    rx, ry = transform_footprint_pin(p.position[0], p.position[1], rot_deg, is_bottom=fp_is_bottom)
                     p_s = getattr(p, "pad_size_mm", (0.35, 1.2))
                     pad_xs.append(abs(rx) + max(p_s) / 2.0)
                     pad_ys.append(abs(ry) + max(p_s) / 2.0)
@@ -266,14 +308,8 @@ class PCBExporter:
                     )
                 )
 
-            # Un-rotate world offset into footprint local coordinate frame for KiCad
-            if abs(rot_deg) > 1e-4:
-                inv_rad = math.radians(-rot_deg)
-                local_ref_x = ref_off_x * math.cos(inv_rad) - ref_off_y * math.sin(inv_rad)
-                local_ref_y = ref_off_x * math.sin(inv_rad) + ref_off_y * math.cos(inv_rad)
-            else:
-                local_ref_x = ref_off_x
-                local_ref_y = ref_off_y
+            # Un-rotate world offset into footprint local coordinate frame for KiCad Y-down
+            local_ref_x, local_ref_y = transform_footprint_pin(ref_off_x, ref_off_y, -rot_deg, is_bottom=False)
 
             tick_w = round(min(1.0, max(0.2, w_half * 0.4)), 4)
             tick_h = round(min(1.0, max(0.2, h_half * 0.4)), 4)
@@ -297,10 +333,11 @@ class PCBExporter:
                 {"x1": silk_w, "y1": silk_h, "x2": round(silk_w - tick_w, 4), "y2": silk_h},
                 {"x1": silk_w, "y1": silk_h, "x2": silk_w, "y2": round(silk_h - tick_h, 4)},
             ]
+            pin1_sign = 1.0 if fp_is_bottom else -1.0
             pin1_dot = {
-                "cx": round(-silk_w - 0.5, 4),
+                "cx": round(pin1_sign * (silk_w + 0.5), 4),
                 "cy": round(-silk_h - 0.5, 4),
-                "ex": round(-silk_w - 0.25, 4),
+                "ex": round(pin1_sign * (silk_w + 0.25), 4),
                 "ey": round(-silk_h - 0.5, 4),
             }
 
@@ -417,11 +454,13 @@ class PCBExporter:
                 net_name = mh.net or ""
                 net_idx = net_name_to_idx.get(net_name, 0)
                 pad_dia = mh.pad_diameter_mm or (mh.drill_diameter_mm + 1.2 if mh.plated else mh.drill_diameter_mm)
+                mh_x = round(self.config.sheet_center_x_mm + mh.position_mm[0], 4)
+                mh_y = round(self.config.sheet_center_y_mm + mh.position_mm[1], 4)
                 mounting_holes_data.append(
                     {
                         "name": mh.name,
-                        "x_mm": round(self.config.sheet_center_x_mm + mh.position_mm[0], 4),
-                        "y_mm": round(self.config.sheet_center_y_mm + mh.position_mm[1], 4),
+                        "x_mm": mh_x,
+                        "y_mm": mh_y,
                         "drill_mm": round(mh.drill_diameter_mm, 4),
                         "pad_mm": round(pad_dia, 4),
                         "plated": mh.plated,
@@ -429,6 +468,44 @@ class PCBExporter:
                         "net_name": net_name,
                     }
                 )
+                circ_obstacles.append((mh.position_mm[0], mh.position_mm[1], pad_dia / 2.0))
+
+        # Global asymmetric SMT optical fiducials (1.0mm Cu / 2.0mm mask opening) for rigid boards >= 50x50mm
+        fiducials_data = []
+        if not self.is_flex and w_board >= FIDUCIAL_MIN_BOARD_MM and l_board >= FIDUCIAL_MIN_BOARD_MM:
+            has_bottom_comps = any(fp_d["layer"] == "B.Cu" for fp_d in footprints_data)
+            fid_layers = (
+                [("", "F.Cu", "F.Mask"), ("B", "B.Cu", "B.Mask")] if has_bottom_comps else [("", "F.Cu", "F.Mask")]
+            )
+            # 3 asymmetric corners (TL, TR, BL), shifted inward if near a mounting hole or pad
+            corners = [
+                (-w_board / 2.0 + FIDUCIAL_EDGE_INSET_MM, -l_board / 2.0 + FIDUCIAL_EDGE_INSET_MM, 1.0, 1.0),
+                (w_board / 2.0 - FIDUCIAL_EDGE_INSET_MM, -l_board / 2.0 + FIDUCIAL_EDGE_INSET_MM + 2.0, -1.0, 1.0),
+                (-w_board / 2.0 + FIDUCIAL_EDGE_INSET_MM, l_board / 2.0 - FIDUCIAL_EDGE_INSET_MM, 1.0, -1.0),
+            ]
+            chosen_fids: List[Tuple[float, float]] = []
+            for base_x, base_y, dx_s, dy_s in corners:
+                fx, fy = base_x, base_y
+                for step in range(8):
+                    cx = base_x + dx_s * (step * 1.5)
+                    cy = base_y + dy_s * (step * 1.0)
+                    if all(math.hypot(cx - ox, cy - oy) >= r + FIDUCIAL_CLEARANCE_MM for ox, oy, r in circ_obstacles):
+                        fx, fy = cx, cy
+                        break
+                chosen_fids.append((fx, fy))
+            for prefix, cu_layer, mk_layer in fid_layers:
+                for idx, (fx, fy) in enumerate(chosen_fids, start=1):
+                    fiducials_data.append(
+                        {
+                            "name": f"{prefix}FID{idx}",
+                            "layer": cu_layer,
+                            "mask_layer": mk_layer,
+                            "x_mm": round(self.config.sheet_center_x_mm + fx, 4),
+                            "y_mm": round(self.config.sheet_center_y_mm + fy, 4),
+                            "pad_mm": FIDUCIAL_PAD_MM,
+                            "mask_mm": FIDUCIAL_MASK_MM,
+                        }
+                    )
 
         segments_data = []
         vias_data = []
@@ -527,7 +604,8 @@ class PCBExporter:
                     w = max(0.15, dy)
                     # Semicircular end caps extend by w/2 beyond track endpoints.
                     # Inset the free (unconnected) end by w/2 so copper does not violate gap_mm to opposing busbar.
-                    if net_idx == tx_net_idx:
+                    tx_on_west = not getattr(sensor, "mirror_x", False)
+                    if (net_idx == tx_net_idx) == tx_on_west:
                         seg_x1 = min_x
                         seg_x2 = max_x - w / 2.0
                     else:
@@ -689,6 +767,7 @@ class PCBExporter:
             silkscreen_texts=silkscreen_data,
             silkscreen_graphics=silkscreen_graphics_data,
             mounting_holes=mounting_holes_data,
+            fiducials=fiducials_data,
             test_points=test_points_data,
             segments=segments_data,
             vias=vias_data,

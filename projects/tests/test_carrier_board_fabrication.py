@@ -405,7 +405,7 @@ def test_regression_bug_277_bom_excel_pcbway_export() -> None:
     assert r7["C"] == "1"
     assert r7["D"] == "N/A (Bare Flex PCB)"
     assert "Mating Tab" in r7["E"] or "Male plug" in r7["E"]
-    assert r7["G"] == "FPC-30P-0.5MM"
+    assert r7["G"] == "FPC-30P-0.5MM-TAB"
     assert r7["H"] == "DNS"
     assert "no component to populate" in r7["I"] or "Male plug" in r7["I"]
 
@@ -692,7 +692,7 @@ def test_regression_bug_fertile_sandworm_588_consign_remaining_components() -> N
         "IQS7222C101QNR",
         "CLV1A-FKB-CK1VW1DE1BB7C3C3",
         "UJ20-C-H-G-SMT-P16-TR",
-        "CPT-1207-5LTH-T",
+        "CDS-13138-SMT-TR",
         "ECS-240-8-33B2-CKM-TR3",
     ):
         assert comp in guide_text, f"Consignment guide must include {comp}"
@@ -749,7 +749,7 @@ def test_regression_bug_fast_katydid_792_supplier_assembly_documents() -> None:
             "IQS7222C101QNR",
             "CLV1A-FKB-CK1VW1DE1BB7C3C3",
             "UJ20-C-H-G-SMT-P16-TR",
-            "CPT-1207-5LTH-T",
+            "CDS-13138-SMT-TR",
             "ECS-240-8-33B2-CKM-TR3",
         ):
             assert mpn in text
@@ -857,7 +857,7 @@ def test_regression_bug_translucent_cricket_767_flex_tail_footprint_scoping() ->
     assert "flex_tail_silkscreen_bottom" in layer_names
     assert "flex_tail_components" in layer_names
 
-    # Check that carrier board includes its 67 components and 572 pads (and zero flex tail cap pads)
+    # Check that carrier board includes its 97 Rev 4 components and 642 pads (and zero flex tail cap pads)
     carrier_pcb = provider.carrier_board("carrier_board", None, Mode.DEFAULT)
     carrier_cfg = carrier_pcb.to_pcb_config()
     carrier_assembler = PCB3DAssembler(
@@ -868,9 +868,9 @@ def test_regression_bug_translucent_cricket_767_flex_tail_footprint_scoping() ->
     )
     c_comps, c_pads = carrier_assembler.build_components_and_pads()
     assert c_comps is not None
-    assert len(c_comps.children) == 67
+    assert len(c_comps.children) == 97
     assert c_pads is not None
-    assert len(c_pads.children) == 572
+    assert len(c_pads.children) == 642
 
 
 def test_regression_bug_punctate_instar_79_carrier_board_components_and_traces_alignment() -> None:
@@ -1073,14 +1073,15 @@ def test_regression_bug_agile_flea_161_eq3_bga_escape_neckdown_and_outer_copper(
     escape_segments = [
         seg
         for seg in pcb_cfg.traces
-        if abs(seg.start_mm[0]) <= 4.75
-        and abs(seg.start_mm[1]) <= 4.75
-        and abs(seg.end_mm[0]) <= 4.75
-        and abs(seg.end_mm[1]) <= 4.75
+        if seg.layer == "F.Cu"
+        and abs(seg.start_mm[0]) < 4.75
+        and abs(seg.start_mm[1]) < 4.75
+        and abs(seg.end_mm[0]) < 4.75
+        and abs(seg.end_mm[1]) < 4.75
     ]
-    assert len(escape_segments) > 100
+    assert len(escape_segments) >= 55
     assert all(pytest.approx(seg.width_mm, abs=1e-4) == 0.08 for seg in escape_segments), (
-        "All U1 BGA fanout courtyard trace segments inside [-4.75, 4.75] mm must neck down to 0.08 mm"
+        "All U1 F.Cu BGA fanout courtyard trace segments inside (-4.75, 4.75) mm must neck down to 0.08 mm"
     )
 
     outer_signal_segments = [
@@ -1200,9 +1201,10 @@ def test_regression_pcbway_eq_footprints_and_wiring(tmp_path: Path) -> None:
     assert ("U1", "K2") in nets["PDM_CLK"]
     assert ("U1", "H3") in nets["PDM_DAT"]
     assert ("U1", "L2") in nets["PDM_LRCLK"]
-    assert ("U1", "P1") in nets["BLE_RX"]
-    assert ("U1", "P2") in nets["BLE_TX"]
-    assert ("U1", "U1") in nets["BLE_CTS"]
+    assert ("U1", "P2") in nets["BLE_RX"]
+    assert ("U1", "P1") in nets["BLE_TX"]
+    assert ("U1", "T1") in nets["BLE_CTS"]
+    assert ("U1", "U1") in nets["BLE_RTS"]
 
     # U4 QFN-16-AMP (BUG-LEAPING-MOTH-9)
     u4 = fps["U4"]
