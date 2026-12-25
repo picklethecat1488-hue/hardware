@@ -33,7 +33,7 @@ _QFN16_AMP_PROV = _manual_ic_prov(
     "TQFN-16-EP",
     "Maxim 21-0136 / MAX98357AETE+ (1.1x1.1mm nominal EP)",
     mpn="MAX98357AETE+",
-    notes="Differs from KiCad TQFN-16 EP1.23x1.23mm; preserves 1.1x1.1mm exposed pad per Maxim 21-0136.",
+    notes="KiCad 10 TQFN-16 uses 0.825mm leads colliding with SPK_N[F.Cu] (0.090mm) at U4.OUTP and EP 1.23x1.23mm; preserves 0.60mm leads and 1.1x1.1mm EP per Maxim 21-0136.",
 )
 _USBC_PROV = _manual_ic_prov(
     "UJ20-C-H-G-SMT-P16-TR",
@@ -51,17 +51,11 @@ _M2_PROV = _manual_ic_prov(
     "Legacy 10-pin M.2 Key-M test fixture (BUG-156)",
     notes="Retained as test fixture footprint.",
 )
-_WSON8_PROV = _manual_ic_prov(
-    "WSON-8-8x6mm",
-    "Winbond W25N01GVZEIG 8x6mm WSON-8 (EP 4.3x3.4mm)",
-    mpn="W25N01GVZEIG",
-    notes="EP oriented 4.3x3.4mm matching Winbond land pattern.",
-)
 _WSON10_DLH_PROV = _manual_ic_prov(
     "WSON-10-DLH0010A",
     "TI DLH0010A (BQ25185DLHR, 2.2x2.0mm, 0.4mm pitch, EP 0.9x1.5mm)",
     mpn="BQ25185DLHR",
-    notes="Not present in KiCad 10 stdlib; authored directly from TI DLH0010A package outline.",
+    notes="KiCad 10 Texas_DLH0010A uses 0.75mm pads at +/-1.10mm which collide with VBAT[F.Cu] (-0.035mm) at U12.1; preserves 0.55mm pads at +/-0.975mm.",
 )
 _VFBGA184_PROV = _manual_ic_prov(
     "VFBGA-184-SOT2172-1",
@@ -432,42 +426,35 @@ def fp_fpc_30p_05mm_tab() -> BuildFootprint:
     )
 
 
-@footprint("WSON-8", dimensions=(8.0, 6.0, 0.8), provenance=_WSON8_PROV)
+@footprint("WSON-8", dimensions=(8.0, 6.0, 0.8))
 def fp_wson8() -> BuildFootprint:
-    """WSON-8 8x6mm SPI/NAND flash package with 4.3x3.4mm EP (Winbond W25N01GV, CCW Y-down)."""
-    with BuildFootprint("WSON-8", dimensions=(8.0, 6.0, 0.8), provenance=_WSON8_PROV) as fp:
-        with Locations([(-3.9, -1.905), (-3.9, -0.635), (-3.9, 0.635), (-3.9, 1.905)]):
-            Pad(
-                name=["1", "2", "3", "4"],
-                number=["1", "2", "3", "4"],
-                label=["CS#", "SO/IO1", "WP#/IO2", "GND"],
-                size=(0.8, 0.5),
-                shape=PadShape.ROUNDRECT,
-                pad_type=PadType.SMD,
-                side=PinSide.LEFT,
-            )
-        with Locations([(3.9, 1.905), (3.9, 0.635), (3.9, -0.635), (3.9, -1.905)]):
-            Pad(
-                name=["5", "6", "7", "8"],
-                number=["5", "6", "7", "8"],
-                label=["SI/IO0", "SCK", "HOLD#/IO3", "VCC"],
-                size=(0.8, 0.5),
-                shape=PadShape.ROUNDRECT,
-                pad_type=PadType.SMD,
-                side=PinSide.RIGHT,
-            )
-        with Locations([(0.0, 0.0)]):
-            Pad(
-                name="EP",
-                number="9",
-                label="PAD",
-                size=(4.3, 3.4),
-                shape=PadShape.ROUNDRECT,
-                pad_type=PadType.SMD,
-                side=PinSide.BOTTOM,
-            )
-        Box(8.0, 6.0, 0.8)
-    return fp
+    """Winbond W25N01GVZEIG 8x6mm WSON-8 (EP 3.4x4.3mm) imported from vendored KiCad 10."""
+    wson8_labels = {
+        "1": "CS#",
+        "2": "SO/IO1",
+        "3": "WP#/IO2",
+        "4": "GND",
+        "5": "SI/IO0",
+        "6": "SCK",
+        "7": "HOLD#/IO3",
+        "8": "VCC",
+        "EP": "PAD",
+    }
+    wson8_sides = {
+        **{str(i): PinSide.LEFT for i in range(1, 5)},
+        **{str(i): PinSide.RIGHT for i in range(5, 9)},
+        "9": PinSide.BOTTOM,
+    }
+    return build_footprint_from_kicad_mod(
+        "Package_SON.pretty/WSON-8-1EP_8x6mm_P1.27mm_EP3.4x4.3mm.kicad_mod",
+        name="WSON-8",
+        dimensions=(8.0, 6.0, 0.8),
+        package_code="WSON-8-8x6mm",
+        datasheet_ref="Winbond W25N01GVZEIG (D2=3.40xE2=4.30mm EP) / KiCad Package_SON",
+        pin_name_map={"9": "EP"},
+        pin_label_map=wson8_labels,
+        pin_side_overrides=wson8_sides,
+    )
 
 
 @footprint("TDFN-8", dimensions=(2.0, 2.0, 0.8))

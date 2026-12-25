@@ -31,12 +31,6 @@ def _manual_smd_prov(
     )
 
 
-_SW_PUSH_PROV = _manual_smd_prov(
-    "PTS645SL43SMTR92LFS",
-    "C&K PTS645 Series 6x6mm SMT Tactile Switch Datasheet",
-    mpn="PTS645SL43SMTR92LFS",
-    notes="KiCad stdlib lacks exact 4-pad PTS645 6x6mm land pattern; verified during PCBWay EQ remediation.",
-)
 _0402_PROV = _manual_smd_prov(
     "0402",
     "IPC-7351B / EIA 0402 (1005 Metric)",
@@ -76,29 +70,21 @@ _FPC15_PROV = _manual_smd_prov(
 )
 
 
-@footprint("SW_PUSH_SMD", dimensions=(6.0, 6.0, 4.3), provenance=_SW_PUSH_PROV)
+@footprint("SW_PUSH_SMD", dimensions=(6.0, 6.0, 4.3))
 def fp_sw_push_smd() -> BuildFootprint:
-    """C&K PTS645SL43SMTR92LFS 6x6mm 4-lead SMD tactile momentary push button switch."""
-    with BuildFootprint("SW_PUSH_SMD", dimensions=(6.0, 6.0, 4.3), provenance=_SW_PUSH_PROV) as fp:
-        with Locations([(-3.98, 2.25), (3.98, 2.25)]):
-            Pad(
-                name=["1", "2"],
-                number=["1", "2"],
-                size=(1.55, 1.3),
-                shape=PadShape.ROUNDRECT,
-                pad_type=PadType.SMD,
-                side=[PinSide.LEFT, PinSide.RIGHT],
-            )
-        with Locations([(-3.98, -2.25), (3.98, -2.25)]):
-            Pad(
-                name=["3", "4"],
-                number=["3", "4"],
-                size=(1.55, 1.3),
-                shape=PadShape.ROUNDRECT,
-                pad_type=PadType.SMD,
-                side=[PinSide.LEFT, PinSide.RIGHT],
-            )
-        Box(6.0, 6.0, 4.3)
+    """C&K PTS645SL43SMTR92LFS 6x6mm 4-lead SMD tactile switch imported from vendored KiCad 10."""
+    fp = build_footprint_from_kicad_mod(
+        "Button_Switch_SMD.pretty/SW_SPST_PTS645Sx43SMTR92.kicad_mod",
+        name="SW_PUSH_SMD",
+        dimensions=(6.0, 6.0, 4.3),
+        package_code="PTS645SL43SMTR92LFS",
+        datasheet_ref="C&K PTS645 Series / KiCad Button_Switch_SMD/SW_SPST_PTS645Sx43SMTR92",
+        duplicate_pad_name_map={"1": ["3", "4"], "2": ["1", "2"]},
+        pin_side_overrides={"1": PinSide.LEFT, "2": PinSide.RIGHT, "3": PinSide.LEFT, "4": PinSide.RIGHT},
+    )
+    # Assign distinct pad numbers 1..4 so DRC does not collapse paired KiCad pad "1"/"2" onto opposite nets.
+    for pin in fp.pins:
+        pin.number = pin.name
     return fp
 
 

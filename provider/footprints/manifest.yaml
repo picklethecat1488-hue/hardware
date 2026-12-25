@@ -455,11 +455,12 @@ SW_PUSH_SMD:
   - 0.2
   - 1.0
   provenance:
-    source_kind: manual_fallback
-    source_library: hand_authored
-    source_file: null
-    verification_status: fallback_signed_off
-    datasheet_ref: C&K PTS645 Series 6x6mm SMT Tactile Switch Datasheet
+    source_kind: kicad_stdlib
+    source_library: Button_Switch_SMD.pretty
+    source_file: Button_Switch_SMD.pretty/SW_SPST_PTS645Sx43SMTR92.kicad_mod
+    verification_status: verified
+    sha256: 7a6668d9d0ba101aca22818a7f7d2affbb011885091ef61c36638eff94875214
+    datasheet_ref: C&K PTS645 Series / KiCad Button_Switch_SMD/SW_SPST_PTS645Sx43SMTR92
 TDFN-8:
   part:
     modes:
@@ -585,11 +586,12 @@ WSON-8:
   - 0.2
   - 1.0
   provenance:
-    source_kind: manual_fallback
-    source_library: hand_authored
-    source_file: null
-    verification_status: fallback_signed_off
-    datasheet_ref: Winbond W25N01GVZEIG 8x6mm WSON-8 (EP 4.3x3.4mm)
+    source_kind: kicad_stdlib
+    source_library: Package_SON.pretty
+    source_file: Package_SON.pretty/WSON-8-1EP_8x6mm_P1.27mm_EP3.4x4.3mm.kicad_mod
+    verification_status: verified
+    sha256: e2f247a30fb0641050d1e5bf0563b48484511721768db90c8491c09c544ba755
+    datasheet_ref: Winbond W25N01GVZEIG (D2=3.40xE2=4.30mm EP) / KiCad Package_SON
 XTAL-3225-4P:
   part:
     modes:

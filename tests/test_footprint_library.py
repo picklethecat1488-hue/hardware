@@ -255,7 +255,14 @@ def test_all_registered_footprints_have_valid_provenance_and_manifest_sync() -> 
             stdlib_count += 1
         comps.append(SimpleNamespace(name=f"REF_{name}", package=name, pins=fp.pins, layer="F.Cu", mpn=None))
 
-    assert stdlib_count >= 20
+    assert stdlib_count >= 23
+    wson8 = FOOTPRINT_REGISTRY["WSON-8"]()
+    wson8_ep = next(p for p in wson8.pins if p.name == "EP")
+    assert wson8_ep.pad_size_mm == (3.4, 4.3)
+    sw_push = FOOTPRINT_REGISTRY["SW_PUSH_SMD"]()
+    assert {p.name for p in sw_push.pins} == {"1", "2", "3", "4"}
+    assert {p.number for p in sw_push.pins} == {"1", "2", "3", "4"}
+    assert sw_push.provenance is not None and sw_push.provenance.source_kind == FootprintSourceKind.KICAD_STDLIB
     violations = validate_footprints_and_symbols(
         footprints=comps,
         nets=[],
