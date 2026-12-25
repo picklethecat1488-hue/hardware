@@ -650,9 +650,19 @@ class PCBExporter:
                 placed_label_boxes.append(
                     (cand_x - lbl_w / 2.0, cand_y - lbl_h / 2.0, cand_x + lbl_w / 2.0, cand_y + lbl_h / 2.0)
                 )
+                footprint_id = f"TestPoint:TestPoint_THTPad_D{round(tp.pad_diameter_mm, 4)}mm_Drill{round(tp.drill_diameter_mm, 4)}mm"
+                if tp.footprint:
+                    from provider.footprints.importer import load_manifest_entry
+
+                    entry = load_manifest_entry(tp.footprint)
+                    if entry.provenance and entry.provenance.source_file:
+                        lib_name = Path(entry.provenance.source_library).stem
+                        fp_stem = Path(entry.provenance.source_file).stem
+                        footprint_id = f"{lib_name}:{fp_stem}"
                 test_points_data.append(
                     {
                         "name": tp.name,
+                        "footprint_id": footprint_id,
                         "x_mm": round(self.config.sheet_center_x_mm + tp.position_mm[0], 4),
                         "y_mm": round(self.config.sheet_center_y_mm + tp.position_mm[1], 4),
                         "dia_mm": round(tp.pad_diameter_mm, 4),

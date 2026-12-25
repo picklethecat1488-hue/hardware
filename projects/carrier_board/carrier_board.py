@@ -805,8 +805,16 @@ class CarrierBoardPCBListing:
 
     @property
     def test_points(self) -> BuildTestPoints:
-        """Define drilled through-hole test points for GND, I2C, PCIe, and MIPI using BuildTestPoints."""
-        with BuildTestPoints(default_layer="F.Cu", default_diameter_mm=1.40, default_drill_diameter_mm=0.80) as tp:
+        """Define Keystone 5000-5004 miniature mini-grabber loop test points using BuildTestPoints."""
+        from provider.footprints import FOOTPRINT_REGISTRY
+
+        tp_pad = FOOTPRINT_REGISTRY["TP_KEYSTONE_5000"]().pins[0]
+        with BuildTestPoints(
+            default_layer="F.Cu",
+            default_diameter_mm=tp_pad.pad_size_mm[0],
+            default_drill_diameter_mm=tp_pad.drill_dia_mm or 0.0,
+            default_footprint="TP_KEYSTONE_5000",
+        ) as tp:
             # GND through-hole probe test point
             TestPoint("TP1", net="GND", at=(-18.0, -22.0))
 
@@ -1000,7 +1008,7 @@ class CarrierBoardPCBListing:
                 SilkscreenText("J13", layer="F.SilkS", font_size=0.8, thickness=0.12)
             with Locations((-19.0, 12.5)):
                 SilkscreenText("U3", layer="F.SilkS", font_size=0.8, thickness=0.12)
-            with Locations((-9.0, 22.8)):
+            with Locations((-12.2, 25.0)):
                 SilkscreenText("U4", layer="F.SilkS", font_size=0.8, thickness=0.12)
             with Locations((-18.0, 38.0)):
                 SilkscreenText("SPK1", layer="F.SilkS", font_size=0.8, thickness=0.12)

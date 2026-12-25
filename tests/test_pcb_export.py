@@ -690,7 +690,9 @@ def test_export_kicad_pcb_silkscreen_parity_and_mirroring(
             net="VDD_3V3",
             position_mm=(5.0, 10.0),
             layer="F.Cu",
-            pad_diameter_mm=1.0,
+            pad_diameter_mm=2.0,
+            drill_diameter_mm=1.0,
+            footprint="TP_KEYSTONE_5000",
         )
     ]
     mock_pcb_config.mounting_holes = [
@@ -720,6 +722,10 @@ def test_export_kicad_pcb_silkscreen_parity_and_mirroring(
     # Assert B.SilkS text DOES have justify mirror
     assert "BOTTOM SHIELD / GROUND REF" in content
     assert "(justify mirror)" in content
+    # Assert TP1 emits the KiCad Keystone 5000-5004 mini-grabber loop footprint and pad dimensions
+    assert '(footprint "TestPoint:TestPoint_Keystone_5000-5004_Miniature"' in content
+    assert "(size 2.0 2.0)" in content
+    assert "(drill 1.0)" in content
     # Assert TP1 footprint reference on F.SilkS has angle 90 and no justify mirror
     assert 'fp_text reference "TP1"' in content
     # Assert MH1 is emitted as footprint reference without hide

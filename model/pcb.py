@@ -1104,6 +1104,9 @@ class TestPointModel(BaseModel):
     )
     plated: bool = Field(default=True, description="Whether test point drill hole is through-hole plated")
     layer: str = Field(default="F.Cu", description="Copper layer for test point pad ('F.Cu' or 'B.Cu')")
+    footprint: Optional[str] = Field(
+        default=None, description="Optional registered footprint name (e.g. 'TP_KEYSTONE_5000')"
+    )
     label: Optional[str] = Field(default=None, description="Optional silkscreen label annotation")
 
 

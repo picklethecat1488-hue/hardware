@@ -1089,10 +1089,11 @@ def test_carrier_board_test_points_and_zero_drc_errors():
     assert tps["TP1"].net == "GND"
     assert tps["TP1"].position_mm == (-18.0, -22.0)
 
-    # All test points must be plated drilled holes for probe / fly wire insertion
+    # All test points must use KiCad Keystone 5000-5004 mini-grabber loop plated through-holes
     for tp in cfg.test_points:
-        assert tp.drill_diameter_mm == 0.80
-        assert tp.pad_diameter_mm == 1.40
+        assert tp.drill_diameter_mm == 1.00
+        assert tp.pad_diameter_mm == 2.00
+        assert tp.footprint == "TP_KEYSTONE_5000"
         assert tp.plated is True
 
     # 4mm pitch verification on paired test points
@@ -2373,8 +2374,9 @@ def test_regression_bug_087_power_test_points():
 
     for tp_name in ("TP2", "TP3", "TP4", "TP1"):
         tp = tps[tp_name]
-        assert tp.drill_diameter_mm == 0.80
-        assert tp.pad_diameter_mm == 1.40
+        assert tp.drill_diameter_mm == 1.00
+        assert tp.pad_diameter_mm == 2.00
+        assert tp.footprint == "TP_KEYSTONE_5000"
         assert tp.plated is True
 
     # 4mm pitch between consecutive power test points

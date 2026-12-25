@@ -99,6 +99,19 @@ def fp_jst_ph_7p() -> BuildFootprint:
     )
 
 
+@footprint("TP_KEYSTONE_5000", dimensions=(2.5, 2.5, 3.8))
+def fp_tp_keystone_5000() -> BuildFootprint:
+    """Keystone 5000-5004 miniature mini-grabber wire-loop test point imported from vendored KiCad 10."""
+    return build_footprint_from_kicad_mod(
+        "TestPoint.pretty/TestPoint_Keystone_5000-5004_Miniature.kicad_mod",
+        name="TP_KEYSTONE_5000",
+        dimensions=(2.5, 2.5, 3.8),
+        package_code="Keystone_5000-5004",
+        datasheet_ref="Keystone 5000-5004 Miniature Test Point / KiCad TestPoint.pretty",
+        pin_side_overrides={"1": PinSide.LEFT},
+    )
+
+
 THRU_HOLE_FOOTPRINTS: Dict[str, BuildFootprint] = {
     "pin_header_1x2": fp_pin_header_1x2(),
     "pin_header_1x10": fp_pin_header_1x10(),
@@ -106,4 +119,5 @@ THRU_HOLE_FOOTPRINTS: Dict[str, BuildFootprint] = {
     "JST-PH-2P": fp_jst_ph_2p(),
     "JST-PH-6P": fp_jst_ph_6p(),
     "JST-PH-7P": fp_jst_ph_7p(),
+    "TP_KEYSTONE_5000": fp_tp_keystone_5000(),
 }
