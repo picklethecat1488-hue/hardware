@@ -12,6 +12,10 @@
 
 exporter.py (L106-107, L206-207) and cad_assembler.py (L337-338) rotate footprint pads with Y-up CCW instead of KiCad Y-down (matching drc.py/router.py). Additionally, none of exporter.py, drc.py, router.py, or cad_assembler.py mirror B.Cu footprint pad X coordinates (U2 QFN-20 only lands CCW on B.Cu by coincidence because fp_qfn20 was authored Y-up).
 
+#### Attached Commits
+
+- `740fd307`
+
 #### Review Tasks & Functional Checklist
 
 - [ ] <!-- task:87c9eb1e --> Inspect carrier_board B.Cu orientation in 3D scope | `python tools/scope.py projects/carrier_board`
