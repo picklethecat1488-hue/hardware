@@ -12,6 +12,10 @@
 
 U10 (TLV62568DBVR buck) is wired as a load switch (PERIPH_EN->SW, VIN floating, no inductor/FB/caps). Replace with TI TPS22918DBVR (SOT-23-6, 1=VOUT, 2=QOD, 3=CT, 4=ON, 5=GND, 6=VIN) with 1uF input/output bypass caps.
 
+#### Review Tasks & Functional Checklist
+
+- [ ] <!-- task:a52c8622 --> Inspect Peripheral Power Regulation sheet in schematic PDF | `open build/schematics/carrier_board/carrier_board_schematic.pdf`
+
 #### Resolution Notes
 
 Replaced miswired U10 (TLV62568DBVR) buck regulator with TI TPS22918DBVR (SOT-23-6, 296-46278-1-ND) true load switch: pin 6=VIN (3V3), pin 5=GND, pin 4=ON (PERIPH_EN), pin 3=CT (NC), pins 1/2=VOUT/QOD (PERIPH_3V3).
