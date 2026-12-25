@@ -15,6 +15,7 @@ cm_jumper shorts INA219.VCC to VIN+ (charger SYS up to 4.2-5V alongside 3.3V I2C
 #### Review Tasks & Functional Checklist
 
 - [ ] <!-- task:a46b5328 --> Inspect cat_fountain PCB wiring in scope | `python tools/scope.py projects/cat_fountain`
+- [ ] <!-- task:81ccd28c --> Check cat_fountain schematic outputs | `python tools/build.py cat_fountain`
 
 #### Resolution Notes
 
