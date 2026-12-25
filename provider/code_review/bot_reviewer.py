@@ -68,17 +68,18 @@ DEFAULT_GGUF_FILENAME: str = "qwen2.5-coder-3b-instruct-q4_k_m.gguf"
 DEFAULT_GGUF_SHA256: str = "724fb256bec1ff062b2f65e4569e871ad2e95ab2a3989723d1769c54294730b7"
 DEFAULT_GGUF_URL: str = f"https://huggingface.co/{DEFAULT_HF_REPO}/resolve/main/{DEFAULT_GGUF_FILENAME}"
 
-PROMPT_SCHEMA_VERSION: str = "v11"
+PROMPT_SCHEMA_VERSION: str = "v12"
 MAX_SECTION_CHARS: int = 4000
-CONTEXT_PADDING_LINES: int = 12
+CONTEXT_PADDING_LINES: int = 4
 PATCH_ANCHOR_SEARCH_RADIUS: int = 4
 PATCH_APPLY_SEARCH_RADIUS: int = 6
-DEFAULT_LLM_CONTEXT_TOKENS: int = 16384
+DEFAULT_LLM_CONTEXT_TOKENS: int = 12288
 DEFAULT_LLM_BATCH_TOKENS: int = 2048
-DEFAULT_LLM_MAX_OUTPUT_TOKENS: int = 1536
+DEFAULT_LLM_MAX_OUTPUT_TOKENS: int = 640
+DEFAULT_LLM_RAM_CACHE_BYTES: int = 512 * 1024 * 1024
 DEFAULT_LLM_SEED: int = 42
 MAX_DIFF_CHARS_PER_CALL: int = 6500
-MAX_CONTEXT_CHARS_PER_CALL: int = 6500
+MAX_CONTEXT_CHARS_PER_CALL: int = 3200
 MAX_HUNK_ADDED_LINES_PER_CHUNK: int = 160
 MAX_RULES_CHARS_PER_BATCH: int = 32000
 MAX_JSON_SALVAGE_PROBES: int = 64
@@ -111,6 +112,15 @@ EXCLUDED_REVIEW_GLOBS: Tuple[str, ...] = (
     "**/*.glb",
     "**/*.woff*",
     "**/*.ttf",
+    "**/*.pdf",
+    "**/*.kicad_mod",
+    "**/*.kicad_sym",
+    "**/*.kicad_pcb",
+    "**/*.kicad_sch",
+    "**/*.kicad_pro",
+    "**/*.gbr",
+    "**/*.drl",
+    "**/*.zip",
 )
 
 DIRECTIVE_COMMENT_RE: re.Pattern[str] = re.compile(r"<!--\s*bot-review:\s*(.*?)\s*-->")
@@ -1204,10 +1214,10 @@ class LlamaCppBackend:
 
         key = str(self.model_path)
         if key not in _SHARED_LLAMA_INSTANCES:
-            from llama_cpp import Llama
+            from llama_cpp import Llama, LlamaRAMCache
 
             threads = max(2, min(os.cpu_count() or 4, 8))
-            _SHARED_LLAMA_INSTANCES[key] = Llama(
+            llm = Llama(
                 model_path=key,
                 n_ctx=DEFAULT_LLM_CONTEXT_TOKENS,
                 n_batch=DEFAULT_LLM_BATCH_TOKENS,
@@ -1218,6 +1228,8 @@ class LlamaCppBackend:
                 seed=DEFAULT_LLM_SEED,
                 verbose=False,
             )
+            llm.set_cache(LlamaRAMCache(capacity_bytes=DEFAULT_LLM_RAM_CACHE_BYTES))
+            _SHARED_LLAMA_INSTANCES[key] = llm
         return _SHARED_LLAMA_INSTANCES[key]
 
     def evaluate_chunk(
@@ -1670,8 +1682,10 @@ class BotDiffReviewer:
                     digest_order.append(rules_digest)
                 uncached_by_digest[rules_digest].append((slot_idx, chunk, batch_rules, cache_key))
 
-        # Group uncached evaluations consecutively by `rules_digest` so Llama.generate's
-        # in-place KV-cache prefix matcher prefills each rule catalog once per unique batch.
+        # Order digests lexicographically by their rule-ID tuple so rule batches sharing a
+        # common prefix (e.g. AGENTS.* + PCB.* before AGENTS.* + PCB.* + URDF.*) run adjacently
+        # and reuse llama.cpp's KV-cache prefix across consecutive calls.
+        digest_order.sort(key=lambda d: tuple(r.rule_id for r in uncached_by_digest[d][0][2]))
         total_uncached = sum(len(items) for items in uncached_by_digest.values())
         ci_progress = total_uncached > 0 and os.environ.get("CI", "").strip().lower() in ("1", "true")
         if ci_progress:
