@@ -148,108 +148,105 @@ def build_flex_tail_assembly_test() -> AssemblyTestModel:
 
 
 def get_flex_tail_traces() -> List[TraceSegmentModel]:
-    """Return pre-routed copper trace segments on F.Cu for the flexible polyimide tail."""
+    """Return pre-routed copper trace segments on F.Cu mirrored in X to match FPC-30P-0.5MM-TAB."""
     with BuildTraces(default_layer="F.Cu", default_width_mm=0.15) as bt:
-        # Net CAP_TX2 (Left outermost sensing drive line & button taps)
+        # Net CAP_TX2 (X-mirrored sensing drive line & button taps; J4 pad 10 at (+2.75, -24.60))
         with BuildLine():
             Polyline(
-                (1.0, -22.75),
-                (1.0, -24.2),
-                (-7.5, -24.2),
-                (-7.5, -19.5),
-                (-6.6, -18.6),
-                (-6.6, 7.0),
-                (-6.6, 18.0),
-            )
-            Line((-6.6, 7.0), (-5.0, 7.0))
-            Line((-6.6, 18.0), (-4.0, 18.0))
-            make_trace("CAP_TX2")
-
-        # Net CAP_TX1 (Left intermediate sensing drive line & slider taps)
-        with BuildLine():
-            Polyline(
-                (2.0, -22.75),
-                (2.0, -22.0),
-                (1.8, -21.8),
-                (-6.5, -21.8),
-                (-6.5, -19.5),
-                (-6.0, -19.0),
-                (-6.0, -3.0),
-                (-6.0, 2.0),
-            )
-            Line((-6.0, -3.0), (-5.0, -3.0))
-            Line((-6.0, 2.0), (-5.0, 2.0))
-            make_trace("CAP_TX1")
-
-        # Net CAP_TX0 (Left innermost sensing drive line & slider taps)
-        with BuildLine():
-            Polyline(
-                (3.0, -22.75),
-                (3.0, -22.0),
-                (3.5, -21.5),
-                (3.5, -20.5),
-                (-5.4, -20.5),
-                (-5.4, -13.0),
-                (-5.4, -8.0),
-            )
-            Line((-5.4, -13.0), (-5.0, -13.0))
-            Line((-5.4, -8.0), (-5.0, -8.0))
-            make_trace("CAP_TX0")
-
-        # Net CAP_RX0 (Right innermost sensing receive line & slider tap)
-        with BuildLine():
-            Polyline(
-                (5.0, -22.75),
-                (5.0, -22.0),
-                (5.4, -21.6),
-                (5.4, -13.0),
-                (5.0, -13.0),
-            )
-            make_trace("CAP_RX0")
-
-        # Net CAP_RX1 (Right intermediate sensing receive line & slider taps)
-        with BuildLine():
-            Polyline(
-                (6.0, -22.75),
-                (6.0, -22.0),
-                (6.45, -21.55),
-                (6.45, -19.5),
-                (6.0, -19.0),
-                (6.0, -8.0),
-                (6.0, -3.0),
-            )
-            Line((6.0, -8.0), (5.0, -8.0))
-            Line((6.0, -3.0), (5.0, -3.0))
-            make_trace("CAP_RX1")
-
-        # Net CAP_RX2 (Right outermost sensing receive line & button taps)
-        with BuildLine():
-            Polyline(
-                (7.0, -22.75),
-                (7.0, -21.7),
-                (6.8, -21.5),
-                (6.8, -19.5),
-                (6.6, -19.0),
-                (6.6, 2.0),
+                (2.75, -24.60),
+                (2.75, -23.0),
+                (7.5, -23.0),
+                (7.5, -19.5),
+                (6.6, -18.6),
                 (6.6, 7.0),
                 (6.6, 18.0),
             )
-            Line((6.6, 2.0), (5.0, 2.0))
             Line((6.6, 7.0), (5.0, 7.0))
             Line((6.6, 18.0), (4.0, 18.0))
-            make_trace("CAP_RX2")
+            make_trace("CAP_TX2")
 
-        # Net CAP_RX3 (Perimeter guard / proximity loop enclosing sensing tail)
+        # Net CAP_TX1 (X-mirrored intermediate sensing drive line & slider taps; J4 pad 11 at (+2.25, -24.60))
         with BuildLine():
             Polyline(
-                (4.0, -22.75),
-                (4.0, -24.2),
-                (7.4, -24.2),
-                (7.4, -18.5),
-                (7.1, -18.1),
-                (7.1, 24.5),
-                (-7.1, 24.5),
-                (-7.1, -17.5),
+                (2.25, -24.60),
+                (2.25, -22.2),
+                (6.5, -22.2),
+                (6.5, -19.5),
+                (6.0, -19.0),
+                (6.0, -3.0),
+                (6.0, 2.0),
+            )
+            Line((6.0, -3.0), (5.0, -3.0))
+            Line((6.0, 2.0), (5.0, 2.0))
+            make_trace("CAP_TX1")
+
+        # Net CAP_TX0 (X-mirrored innermost sensing drive line & slider taps; J4 pad 12 at (+1.75, -24.60))
+        with BuildLine():
+            Polyline(
+                (1.75, -24.60),
+                (1.75, -21.4),
+                (5.4, -21.4),
+                (5.4, -13.0),
+                (5.4, -8.0),
+            )
+            Line((5.4, -13.0), (5.0, -13.0))
+            Line((5.4, -8.0), (5.0, -8.0))
+            make_trace("CAP_TX0")
+
+        # Net CAP_RX0 (X-mirrored innermost sensing receive line & slider tap; J4 pad 14 at (+0.75, -24.60))
+        with BuildLine():
+            Polyline(
+                (0.75, -24.60),
+                (0.75, -22.0),
+                (-5.4, -22.0),
+                (-5.4, -13.0),
+                (-5.0, -13.0),
+            )
+            make_trace("CAP_RX0")
+
+        # Net CAP_RX1 (X-mirrored intermediate sensing receive line & slider taps; J4 pad 15 at (+0.25, -24.60))
+        with BuildLine():
+            Polyline(
+                (0.25, -24.60),
+                (0.25, -22.7),
+                (-6.45, -22.7),
+                (-6.45, -19.5),
+                (-6.0, -19.0),
+                (-6.0, -8.0),
+                (-6.0, -3.0),
+            )
+            Line((-6.0, -8.0), (-5.0, -8.0))
+            Line((-6.0, -3.0), (-5.0, -3.0))
+            make_trace("CAP_RX1")
+
+        # Net CAP_RX2 (X-mirrored outermost sensing receive line & button taps; J4 pad 16 at (-0.25, -24.60))
+        with BuildLine():
+            Polyline(
+                (-0.25, -24.60),
+                (-0.25, -23.4),
+                (-6.8, -23.4),
+                (-6.8, -19.5),
+                (-6.6, -19.0),
+                (-6.6, 2.0),
+                (-6.6, 7.0),
+                (-6.6, 18.0),
+            )
+            Line((-6.6, 2.0), (-5.0, 2.0))
+            Line((-6.6, 7.0), (-5.0, 7.0))
+            Line((-6.6, 18.0), (-4.0, 18.0))
+            make_trace("CAP_RX2")
+
+        # Net CAP_RX3 (X-mirrored perimeter guard / proximity loop; J4 pad 13 at (+1.25, -24.60))
+        with BuildLine():
+            Polyline(
+                (1.25, -24.60),
+                (1.25, -25.8),
+                (-7.65, -25.8),
+                (-7.65, -19.2),
+                (-6.95, -18.2),
+                (-6.95, 24.4),
+                (6.95, 24.4),
+                (6.95, -17.5),
             )
             make_trace("CAP_RX3")
 
@@ -301,6 +298,7 @@ class FlexTailPCBListing:
                 hatch_pitch_mm=0.5,
                 tx_pin="CAP_TX0",
                 rx_pin="CAP_RX0",
+                mirror_x=True,
                 threshold_raw=2200,
                 shape_ref="flex_tail",
             ),
@@ -319,6 +317,7 @@ class FlexTailPCBListing:
                 hatch_pitch_mm=0.5,
                 tx_pin="CAP_TX0",
                 rx_pin="CAP_RX1",
+                mirror_x=True,
                 threshold_raw=2200,
                 shape_ref="flex_tail",
             ),
@@ -337,6 +336,7 @@ class FlexTailPCBListing:
                 hatch_pitch_mm=0.5,
                 tx_pin="CAP_TX1",
                 rx_pin="CAP_RX1",
+                mirror_x=True,
                 threshold_raw=2500,
                 shape_ref="flex_tail",
             ),
@@ -355,6 +355,7 @@ class FlexTailPCBListing:
                 hatch_pitch_mm=0.5,
                 tx_pin="CAP_TX1",
                 rx_pin="CAP_RX2",
+                mirror_x=True,
                 threshold_raw=2500,
                 shape_ref="flex_tail",
             ),
@@ -373,6 +374,7 @@ class FlexTailPCBListing:
                 hatch_pitch_mm=0.5,
                 tx_pin="CAP_TX2",
                 rx_pin="CAP_RX2",
+                mirror_x=True,
                 threshold_raw=2800,
                 shape_ref="flex_tail",
             ),
@@ -389,6 +391,7 @@ class FlexTailPCBListing:
                 hatch_pitch_mm=0.5,
                 tx_pin="CAP_TX2",
                 rx_pin="CAP_RX2",
+                mirror_x=True,
                 threshold_raw=2000,
                 shape_ref="flex_tail",
                 pitch_mm=1.2,
@@ -399,7 +402,7 @@ class FlexTailPCBListing:
                 channel_id=6,
                 electrode_type=ElectrodeType.SELF,
                 shape=ElectrodeShape.LOOP,
-                area_mm=(14.2, 42.0),
+                area_mm=(13.9, 41.8),
                 center_mm=(0.0, 3.5),
                 drive_shield=False,
                 hatch_ground_pour=False,
@@ -448,16 +451,23 @@ class FlexTailPCBListing:
                     SilkscreenText(
                         "FLEX TAIL SENSOR REV 1.0", layer="B.SilkS", font_size=0.6, thickness=0.09, mirror=True
                     )
-                with Locations((-7.5, -21.0)):
+                with Locations((7.5, -21.0)):
                     SilkscreenText("• Pin 1", layer="F.SilkS", font_size=0.5, thickness=0.08)
 
-                # BUG-275: Fabrication notes and panelization specifications on Dwgs.User
+                # BUG-275 & BUG-SPRINGING-DAMSELFLY-605: Fab notes, stiffener, and panelization specs on Dwgs.User
                 with Locations((0.0, -24.5)):
                     SilkscreenText(
                         "FAB: 2-LAYER POLYIMIDE FPC (0.20mm) | SMT ONLY: 0 DRILL HOLES / 0 VIAS",
                         layer="Dwgs.User",
                         font_size=0.5,
                         thickness=0.08,
+                    )
+                with Locations((0.0, -25.0)):
+                    SilkscreenText(
+                        "STIFFENER: 0.10mm PI ON B-SIDE OF J4 CONTACT TAB (0.30mm TOTAL MATING THICKNESS)",
+                        layer="Dwgs.User",
+                        font_size=0.45,
+                        thickness=0.07,
                     )
                 with Locations((0.0, -25.5)):
                     SilkscreenText(

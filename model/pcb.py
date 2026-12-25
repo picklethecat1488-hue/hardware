@@ -838,6 +838,10 @@ class CapacitiveElectrodeModel(BaseModel):
         default=None, description="Transmitter pin name or GPIO channel for mutual capacitance"
     )
     rx_pin: Optional[str] = Field(default=None, description="Receiver pin name or analog channel")
+    mirror_x: bool = Field(
+        default=False,
+        description="Mirror interdigital electrode TX/RX sides horizontally (TX on +X East, RX on -X West)",
+    )
     threshold_raw: Optional[int] = Field(
         default=None, description="Raw touch/liquid trigger threshold for microcontroller firmware"
     )

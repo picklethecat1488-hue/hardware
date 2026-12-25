@@ -2,7 +2,7 @@
 marp: true
 theme: default
 paginate: true
-header: 'Carrier Board & Flex Tail Rev 2.0 — Supplier PCB Manufacturing Review'
+header: 'Carrier Board & Flex Tail Rev 4.0 — Supplier PCB Manufacturing Review'
 footer: 'Test Board Hardware Group | Confidential & Proprietary'
 style: |
   section {
@@ -27,7 +27,7 @@ style: |
   .callout { background: #fffbeb; border-left: 4px solid #f59e0b; padding: 8px 14px; margin: 10px 0; border-radius: 0 4px 4px 0; font-size: 12px; }
 ---
 
-# Carrier Board & Flex Tail Rev 2.0
+# Carrier Board & Flex Tail Rev 4.0
 ## Supplier PCB Manufacturing & DFM Review Deck
 
 <div class="grid-2col" style="margin-top: 24px;">
@@ -35,7 +35,7 @@ style: |
 
 ### Executive Summary
 * **Subsystem Assembly**: Test Board Carrier Board & Flex Tail Assembly
-* **Revision**: `2.0` (Production Prototype Candidate)
+* **Revision**: `4.0` (Audit-Remediated Prototype Release)
 * **Architecture**: 6-Layer Rigid-Flex Carrier Board + 2-Layer Polyimide Capacitive Flex Tail
 * **DRC Compliance**: <span class="badge badge-green">100% CLEAN (0 ERRORS, 0 WARNINGS)</span>
 * **Manufacturing Standard**: IPC-A-600 / IPC-6013 Class 2 (Rigid-Flex)
@@ -49,9 +49,10 @@ style: |
 * **Flex Tail Dimensions**: $24.0\text{ mm}$ body / $17.0\text{ mm}$ tab $\times 54.0 \times 0.20\text{ mm}$
 * **Rigid Finish**: ENIG (Electroless Nickel Immersion Gold)
 * **Solder Mask**: Matte Black LPI; Silkscreen: High-contrast White
-* **Primary MCU**: NXP i.MX RT1062 Crossover MCU (BGA)
-* **Wireless Subsystem**: u-blox NINA-B312 BLE 5.0 Module
-* **Power Management**: TI BQ24074 Charger + Maxim MAX17048 Fuel Gauge
+* **Primary MCU**: NXP MCXN947VDFT Dual-Core Cortex-M33 MCU (`VFBGA-184`, 9×9 mm, 0.50 mm pitch)
+* **Wireless Subsystem**: u-blox NINA-B416-01B BLE 5.1 Module (PCB trace antenna)
+* **Power Management**: TI BQ25185DLHR Charger/Power-Path (`WSON-10-DLH`) + AP2112K-3.3 LDO + TPS22918DBVR Load Switch + ADI MAX17048G+T10 Fuel Gauge
+* **Audio & Sensing**: ADI MAX98357A + Same Sky `CDS-13138-SMT-TR` (8 Ω dynamic SMT speaker) + Azoteq `IQS7222C101QNR`
 
 </div>
 </div>
@@ -89,8 +90,7 @@ style: |
 * **Corner Radius**: $1.0\text{ mm}$ transition fillets to prevent tear points
 * **Minimum Bend Radius**: $R_{\text{bend}} \ge 3.0\text{ mm}$ ($15\times$ flex thickness)
 * **Stiffener Reinforcement**:
-  * $0.80\text{ mm}$ FR4 stiffener bonded at connector finger tab
-  * $0.80\text{ mm}$ FR4 stiffener under capacitive electrode array
+  * $0.10\text{ mm}$ polyimide (PI) stiffener bonded on B-side of `J4` contact tab ($0.30\text{ mm}$ total mating thickness for Hirose `FH12-30S-0.5SH(55)`)
 
 </div>
 </div>
@@ -157,10 +157,10 @@ style: |
 * **FPC Contact Finger Plating**:
   * Hard Gold plating ($0.76\ \mu\text{m}\ / 30\ \mu\text{in}$ Au over $2.5\ \mu\text{m}$ Ni)
   * Chamfered insertion tip ($45^\circ \times 0.20\text{ mm}$) for zero insertion force mating
-* **Finger Pitch**: $0.50\text{ mm}$ pitch, 30 contact pins
+* **Finger Pitch**: $0.50\text{ mm}$ pitch, 30 contact pins (X-mirrored tab for bottom-contact `J2` mating with zero vias)
 * **Stiffener Specifications**:
-  * Material: FR4 composite dielectric
-  * Thickness: $0.80\text{ mm} \pm 0.05\text{ mm}$
+  * Material: Polyimide (PI) stiffener on B-side of `J4` contact tab
+  * Thickness: $0.10\text{ mm}$ PI ($0.30\text{ mm}$ total mating thickness with $0.20\text{ mm}$ FPC core)
   * Adhesive: Thermal cure modified acrylic adhesive ($30\ \mu\text{m}$)
 * **Transition Zone Relief**:
   * Flexible coverlay extends $\ge 2.0\text{ mm}$ inside rigid FR4 transition border
@@ -205,7 +205,7 @@ style: |
   * Point-to-point guard ring stitched directly to Layer 2 GND
   * Zero underlying signal routes on Layer 3
 * **BLE UART Subsystem (1.0 Mb/s)**:
-  * Direct low-impedance connection between `U1` MCU and `U11` u-blox NINA-B312
+  * Crossed TX/RX and RTS/CTS link between `U1` MCU (`LP_FLEXCOMM2`) and `U11` u-blox NINA-B416-01B
 * **USB Type-C D+/D- (12 Mbps Full-Speed)**:
   * Single-ended $50\ \Omega$ routing from `J3` through TVS protection to `U9` (`FT232RNQ`)
 
@@ -227,17 +227,17 @@ style: |
 <div>
 
 ### BLE & NFC Antenna Implementation
-* **BLE Module**: u-blox NINA-B312 (`U11`) with integrated ceramic/PCB antenna
-* **BLE Keepout Dimensions**: $16.00\text{ mm (X)} \times 5.00\text{ mm (Y)}$
+* **BLE Module**: u-blox NINA-B416-01B (`U11`) with integrated PCB trace antenna
+* **BLE Keepout Dimensions**: $17.00\text{ mm (X)} \times 6.00\text{ mm (Y)}$ ($x \in [-8.5, 8.5], y \le -39.0\text{ mm}$)
 * **Location**: Centered at board bottom edge ($X = 0.00\text{ mm}, Y = -42.00\text{ mm}$)
 * **Exclusion Constraints**:
-  * **Zero Copper**: Void across all 6 copper layers (L1 through L6)
+  * **Zero Copper**: U-notch cutout void across all 6 copper layers (`F.Cu`, `In1.Cu..In4.Cu`, `B.Cu`)
   * **Zero Components**: No passives, no ICs, no test points
   * **Zero Fasteners**: No screws, metal brackets, or conductive housings within $10\text{ mm}$
   * **No Solder Mask Requirement**: Bare dielectric with silkscreen antenna boundary outline
 * **Native NFC-A Interface (`J16`)**:
-  * Native nRF52840 NFC tag pins (`NFC1`, `NFC2`) routed with symmetric 15 pF tuning shunt capacitors (`C18`, `C19`)
-  * **Approved Mating Antenna**: **Molex 146236-0001** (13.56 MHz rectangular flexible NFC antenna with adhesive backing, $15.0 \times 25.0\text{ mm}$, pre-matched for 15 pF tuning)
+  * Native nRF52840 NFC tag pins (`NFC1`, `NFC2`) routed with symmetric `300 pF` placeholder tuning shunt capacitors (`C18`, `C19` — tune to final `J16` NFC coil inductance before production)
+  * **Approved Mating Antenna**: **Molex 146236-0001** (13.56 MHz rectangular flexible NFC antenna with adhesive backing)
 
 </div>
 <div>
@@ -460,11 +460,19 @@ style: |
 
 | Component RefDes | IC Description & Package | Total Pins | Connected Pins | Omitted / No-Connect Count | Dedicated No-Connect Pin Names & Functional Rationale |
 | :---: | :--- | :---: | :---: | :---: | :--- |
-| **U1** | NXP MCXN947VDF<br>`VFBGA-184` | 184 | 52 | **132 balls** | **Unassigned GPIOs & Secondary Peripheral Ports:**<br>132 unassigned balls (e.g. `A2, A4, A12, A14, B3, B4, B7...`). Intentionally left unrouted to maintain continuous ground plane reference under high-speed FlexSPI and audio lines without stub antenna emissions. |
-| **U2** | Azoteq IQS7222A<br>`QFN-20` | 21 | 18 | **3 pads** | **`NC1` (Pin 9), `NC2` (Pin 10):** Factory internal test points — must float per Azoteq datasheet.<br>**`CT8` (Pin 12):** Routed to `J2` (pin `NC3`) as auxiliary 9th sensing channel for optional future flex ribbon revisions (unmodified in current baseline).<br>**`OUTA` (Pin 14):** Unused auxiliary direct output. |
-| **U11** | u-blox NINA-B312<br>`MOD-BLE-PCB-ANT` | 27 | 13 | **14 pads** | **`SWDCLK`, `SWDIO`:** Routed to J15 DNP recovery header.<br>**`RESET_N`:** Routed to SW2 tactile reset push-button switch.<br>**`IO_2..IO_5`, `IO_24..IO_27`:** Auxiliary GPIOs reserved for future firmware features.<br>**`RED`, `GREEN`, `BLUE`:** Unused internal open-drain LED pins.<br>**`EGP`, `GND_12, 26, 30`:** Redundant internal thermal test pads. |
-| **U7** | Maxim MAX17048<br>`TDFN-8` | 9 | 9 | **0 pads** | **Fully Terminated (Zero Omitted Pins):**<br>All 8 functional pins (`CELL, VCON, SDA, SCL, QSTRT, ALRT, GND`) and exposed thermal pad (`EP`) are 100% connected to power, I2C bus, and reference ground. |
-| **U9** | FTDI FT232RNQ<br>`QFN-32` | 33 | 31 | **2 pads** | **Pin 6 (`NC`), Pin 8 (`NC`):**<br>Explicit internal no-connect pins per FTDI FT232RNQ datasheet specifications. Left floating with zero copper stubs. |
+| **U1** | NXP MCXN947VDFT<br>`VFBGA-184` (9×9 mm, 0.50 mm pitch) | 184 | 94 | **90 balls** | **Unassigned GPIOs & Secondary Peripheral Ports:**<br>All 16 IO/LDO/BAT `3V3` balls, 18 `VSS` + 3 `VSS_P4` + `VSS_DCDC` + `VREFL`, internal `VDD_CORE`/`VDD_SYS` decoupling caps, and `10 kΩ` `VDD_DCDC`/`DCDC_LX` LDO-mode terminations are connected per NXP Tables 93–94; 90 unused GPIOs left NC. |
+| **U2** | Azoteq IQS7222C101QNR<br>`QFN-20` | 21 | 18 | **3 pads** | **`NC1` (Pin 9), `NC2` (Pin 10):** Factory internal test points — must float per Azoteq datasheet.<br>**`CT8` (Pin 12):** Routed to `J2` (pin `NC3`) as auxiliary 9th sensing channel for optional future flex ribbon revisions.<br>**`OUTA` (Pin 14):** Unused auxiliary direct output. |
+| **U11** | u-blox NINA-B416-01B<br>`MOD-BLE-PCB-ANT` | 27 | 13 | **14 pads** | **Pins 11, 15 (`RSVD`):** Explicitly unconnected with zero copper stubs.<br>**`RESET_N`:** Routed to SW2 tactile reset push-button switch.<br>**Auxiliary GPIOs / LED pins:** Left floating per u-blox NINA-B4 system integration manual. |
+| **U7** | ADI MAX17048G+T10<br>`TDFN-8` | 9 | 9 | **0 pads** | **Fully Terminated (Zero Omitted Pins):**<br>`CELL` & `VDD` tied to `VBAT` with `0.1 µF` decoupling (`C22`), `ALRT` pulled up via `10 kΩ` (`R17`), `I2C0` & `GND`/`EP` connected. |
+| **U9** | FTDI FT232RNQ-REEL<br>`QFN-32` | 33 | 25 | **8 pads** | **Pins `5, 12, 13, 23, 25, 27, 28, 29` (`NC`/unused):**<br>Exact QFN-32 `FT232RNQ` pinout (`2=RXD, 30=TXD, 8=CTS#, 32=RTS#, 14=USBDP, 15=USBDM, 16=3V3OUT, 18=RESET#, 19=VCC, 21=CBUS1, 22=CBUS0`). Unused `NC`/`RI#`/`TEST`/`OSCI`/`OSCO` left floating. |
+| **U12** | TI BQ25185DLHR<br>`WSON-10-DLH` | 11 | 11 | **0 pads** | **Fully Terminated:** `IN`, `SYS` (`VSYS`), `BAT` (`VBAT`), `/CE`->`GND`, `TS/MR` (`10 kΩ`), `ILIM/VSET` (`18 kΩ` = 500 mA/4.2 V), `ISET` (`1.5 kΩ` = 200 mA), `STAT1`/`STAT2` LEDs, `GND`/`EP`. |
+| **U10** | TI TPS22918DBVR<br>`SOT-23-6` | 6 | 5 | **1 pad** | **Pin 3 (`CT`):** Left open for default fast slew-rate rise time; `VIN=3V3`, `ON=PERIPH_EN`, `VOUT/QOD=PERIPH_3V3`, `GND`. |
+
+### Additional Rev 4.0 DFM Controls
+* **Asymmetric SMT Optical Fiducials**: `FID1..3` on `F.Cu` and `BFID1..3` on `B.Cu` (`1.0 mm` Cu / `2.0 mm` mask opening).
+* **Window-Paned Exposed Pad Paste Mask**: Segmented ~55% paste apertures on SMD `EP` pads >= `0.8 × 1.2 mm` (`U2`, `U4`, `U7`, `U8`, `U9`, `U12`) to prevent solder floating.
+* **Open Via Exclusion on `U8.EP`**: No open vias inside `W25N01GVZEIG` thermal pad (`15.0 ± 2.15, 4.0 ± 1.7`).
+* **Pre-Stencil Verification Note**: Verify exact `CDS-13138-SMT-TR` pad span against Same Sky mechanical PDF before stencil release.
 
 <div class="callout">
 <strong>Design Validation:</strong> All omitted pins have been audited against manufacturer authoritative datasheets. High-impedance CMOS inputs are tied to internal pull-ups or firmware-isolated to eliminate parasitic leakage currents.

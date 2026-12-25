@@ -451,11 +451,11 @@ def test_make_trace_declarative_routing_and_offset() -> None:
 
 
 def test_flex_tail_declarative_routing_equivalence() -> None:
-    """Verify get_flex_tail_traces generates all 54 trace segments across 7 nets matching specifications."""
+    """Verify get_flex_tail_traces generates all 51 trace segments across 7 nets matching single-row FPC-30P-0.5MM."""
     from projects.carrier_board.flex_tail import get_flex_tail_traces
 
     traces = get_flex_tail_traces()
-    assert len(traces) == 54, f"Expected 54 trace segments, got {len(traces)}"
+    assert len(traces) == 51, f"Expected 51 trace segments, got {len(traces)}"
 
     # Verify all 7 nets are present with expected counts
     net_counts = {}
@@ -468,8 +468,8 @@ def test_flex_tail_declarative_routing_equivalence() -> None:
 
     expected_net_counts = {
         "CAP_TX2": 8,
-        "CAP_TX1": 9,
-        "CAP_TX0": 8,
+        "CAP_TX1": 8,
+        "CAP_TX0": 6,
         "CAP_RX0": 4,
         "CAP_RX1": 8,
         "CAP_RX2": 10,

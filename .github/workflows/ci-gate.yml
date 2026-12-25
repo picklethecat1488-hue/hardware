@@ -9,18 +9,16 @@ concurrency:
   cancel-in-progress: true
 
 jobs:
-  validate:
+  lint:
+    name: Lint & JS Tests
     runs-on: ubuntu-latest
-    timeout-minutes: 60
+    timeout-minutes: 15
     permissions:
       contents: read
     steps:
       - name: Checkout code
         uses: actions/checkout@v4
-        with:
-          fetch-depth: 0
 
-      # Combined setup, mamba activation, and automated caching
       - name: Setup Mambaforge & Cache Environment
         uses: conda-incubator/setup-miniconda@v3
         with:
@@ -58,20 +56,186 @@ jobs:
         shell: bash -el {0}
         run: node --test --test-concurrency=2 tests/js/*.test.mjs
 
-      - name: Run Fast Tests
+  test-pcb-advanced:
+    name: Fast Tests (PCB Advanced)
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    permissions:
+      contents: read
+    steps:
+      - name: Checkout code
+        uses: actions/checkout@v4
+
+      - name: Setup Mambaforge & Cache Environment
+        uses: conda-incubator/setup-miniconda@v3
+        with:
+          mamba-version: "*"
+          channels: conda-forge
+          environment-file: environment.yml
+          activate-environment: cq
+          use-mamba: true
+
+      - name: Run PCB Advanced Tests
         shell: bash -el {0}
         env:
           PYTHONPATH: .:tools
         run: |
           set -o pipefail
-          pytest -n 2 tests/ -m "not slow"
+          pytest -n 2 tests/test_pcb_advanced.py -m "not slow"
+
+  test-pcb:
+    name: Fast Tests (PCB & Footprints)
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    permissions:
+      contents: read
+    steps:
+      - name: Checkout code
+        uses: actions/checkout@v4
+
+      - name: Setup Mambaforge & Cache Environment
+        uses: conda-incubator/setup-miniconda@v3
+        with:
+          mamba-version: "*"
+          channels: conda-forge
+          environment-file: environment.yml
+          activate-environment: cq
+          use-mamba: true
+
+      - name: Run PCB & Footprint Tests
+        shell: bash -el {0}
+        env:
+          PYTHONPATH: .:tools
+        run: |
+          set -o pipefail
+          pytest -n 2 \
+            tests/test_pcb_bga.py \
+            tests/test_pcb_cad_assembler.py \
+            tests/test_pcb_capacitive.py \
+            tests/test_pcb_context_managers.py \
+            tests/test_pcb_drc.py \
+            tests/test_pcb_export.py \
+            tests/test_pcb_model.py \
+            tests/test_pcb_routing_codegen.py \
+            tests/test_footprint_library.py \
+            tests/test_jax_pcb_router.py \
+            -m "not slow"
+
+  test-cad-sim:
+    name: Fast Tests (CAD, Sim & Scope)
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    permissions:
+      contents: read
+    steps:
+      - name: Checkout code
+        uses: actions/checkout@v4
+
+      - name: Setup Mambaforge & Cache Environment
+        uses: conda-incubator/setup-miniconda@v3
+        with:
+          mamba-version: "*"
+          channels: conda-forge
+          environment-file: environment.yml
+          activate-environment: cq
+          use-mamba: true
+
+      - name: Run CAD, Sim & Scope Tests
+        shell: bash -el {0}
+        env:
+          PYTHONPATH: .:tools
+        run: |
+          set -o pipefail
+          pytest -n 2 \
+            tests/test_blender.py \
+            tests/test_bullet.py \
+            tests/test_bullet_fluid.py \
+            tests/test_cad_boundary.py \
+            tests/test_fluid.py \
+            tests/test_fluid_body.py \
+            tests/test_jax_env.py \
+            tests/test_room.py \
+            tests/test_scope_pipeline.py \
+            tests/test_scope_server.py \
+            tests/test_transforms.py \
+            -m "not slow"
+
+  test-core-ui:
+    name: Fast Tests (Core, Tools & UI)
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    permissions:
+      contents: read
+    steps:
+      - name: Checkout code
+        uses: actions/checkout@v4
+
+      - name: Setup Mambaforge & Cache Environment
+        uses: conda-incubator/setup-miniconda@v3
+        with:
+          mamba-version: "*"
+          channels: conda-forge
+          environment-file: environment.yml
+          activate-environment: cq
+          use-mamba: true
+
+      - name: Run Remaining Core, Tools & UI Tests
+        shell: bash -el {0}
+        env:
+          PYTHONPATH: .:tools
+        run: |
+          set -o pipefail
+          pytest -n 2 tests/ -m "not slow" \
+            --ignore=tests/test_pcb_advanced.py \
+            --ignore=tests/test_pcb_bga.py \
+            --ignore=tests/test_pcb_cad_assembler.py \
+            --ignore=tests/test_pcb_capacitive.py \
+            --ignore=tests/test_pcb_context_managers.py \
+            --ignore=tests/test_pcb_drc.py \
+            --ignore=tests/test_pcb_export.py \
+            --ignore=tests/test_pcb_model.py \
+            --ignore=tests/test_pcb_routing_codegen.py \
+            --ignore=tests/test_footprint_library.py \
+            --ignore=tests/test_jax_pcb_router.py \
+            --ignore=tests/test_blender.py \
+            --ignore=tests/test_bullet.py \
+            --ignore=tests/test_bullet_fluid.py \
+            --ignore=tests/test_cad_boundary.py \
+            --ignore=tests/test_fluid.py \
+            --ignore=tests/test_fluid_body.py \
+            --ignore=tests/test_jax_env.py \
+            --ignore=tests/test_room.py \
+            --ignore=tests/test_scope_pipeline.py \
+            --ignore=tests/test_scope_server.py \
+            --ignore=tests/test_transforms.py
+
+  shub-review:
+    name: SHUB Offline Compliance Diff Review
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    permissions:
+      contents: read
+    steps:
+      - name: Checkout code
+        uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      - name: Setup Mambaforge & Cache Environment
+        uses: conda-incubator/setup-miniconda@v3
+        with:
+          mamba-version: "*"
+          channels: conda-forge
+          environment-file: environment.yml
+          activate-environment: cq
+          use-mamba: true
 
       - name: Restore Offline Bot Review GGUF Model
         id: cache-bot-model
         uses: actions/cache/restore@v4
         with:
           path: ~/.cache/forge_bot_review/models
-          key: gguf-qwen2.5-coder-3b-724fb256bec1ff06
+          key: gguf-qwen2.5-coder-0.5b-1d9614638d18024d
 
       - name: Restore Offline Bot Review Hunk Evaluations
         id: cache-bot-hunks
@@ -89,6 +253,12 @@ jobs:
         shell: bash -el {0}
         env:
           PYTHONPATH: .:tools
+          BOT_REVIEW_MODEL_PRESET: ci-cpu
+          BOT_REVIEW_THREADS: "2"
+          BOT_REVIEW_DISABLE_GRAMMAR: "1"
+          BOT_REVIEW_CONTEXT_TOKENS: "12288"
+          BOT_REVIEW_MAX_OUTPUT_TOKENS: "128"
+          BOT_REVIEW_MAX_LLM_CALLS: "12"
         run: |
           python tools/bot_review.py prefetch
           python tools/bot_review.py --ci --json-report bot_review_report.json
@@ -118,6 +288,25 @@ jobs:
           path: bot_review_report.json
           if-no-files-found: ignore
 
+  smoke:
+    name: Fast Smoke Tests
+    runs-on: ubuntu-latest
+    timeout-minutes: 35
+    permissions:
+      contents: read
+    steps:
+      - name: Checkout code
+        uses: actions/checkout@v4
+
+      - name: Setup Mambaforge & Cache Environment
+        uses: conda-incubator/setup-miniconda@v3
+        with:
+          mamba-version: "*"
+          channels: conda-forge
+          environment-file: environment.yml
+          activate-environment: cq
+          use-mamba: true
+
       - name: Run Smoke Tests
         shell: bash -el {0}
         env:
@@ -138,3 +327,36 @@ jobs:
           name: daemon-logs-ci
           path: build/daemon.log
           if-no-files-found: ignore
+
+  validate:
+    name: validate
+    needs: [lint, test-pcb-advanced, test-pcb, test-cad-sim, test-core-ui, shub-review, smoke]
+    if: always()
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      contents: read
+    steps:
+      - name: Verify all parallel CI gate jobs succeeded
+        shell: bash
+        run: |
+          echo "lint=${{ needs.lint.result }}"
+          echo "test-pcb-advanced=${{ needs.test-pcb-advanced.result }}"
+          echo "test-pcb=${{ needs.test-pcb.result }}"
+          echo "test-cad-sim=${{ needs.test-cad-sim.result }}"
+          echo "test-core-ui=${{ needs.test-core-ui.result }}"
+          echo "shub-review=${{ needs.shub-review.result }}"
+          echo "smoke=${{ needs.smoke.result }}"
+          for r in \
+            "${{ needs.lint.result }}" \
+            "${{ needs.test-pcb-advanced.result }}" \
+            "${{ needs.test-pcb.result }}" \
+            "${{ needs.test-cad-sim.result }}" \
+            "${{ needs.test-core-ui.result }}" \
+            "${{ needs.shub-review.result }}" \
+            "${{ needs.smoke.result }}"; do
+            if [ "$r" != "success" ]; then
+              echo "CI Gate failed (job status: $r)"
+              exit 1
+            fi
+          done

@@ -6,7 +6,7 @@ import shutil
 import subprocess
 import sys
 import threading
-from typing import List, Sequence
+from typing import List, Sequence, Tuple
 import urllib.request
 
 from model.bot_review import (
@@ -17,6 +17,8 @@ from model.bot_review import (
 )
 from model.code_review import CommentModel, CommentStatus, ReviewSeverity, SuppressScope
 from provider.code_review.bot_reviewer import (
+    DEFAULT_LLM_CONTEXT_TOKENS,
+    DEFAULT_LLM_MAX_OUTPUT_TOKENS,
     MAX_CONTEXT_CHARS_PER_CALL,
     MAX_HUNK_ADDED_LINES_PER_CHUNK,
     MAX_RULES_CHARS_PER_BATCH,
@@ -29,6 +31,7 @@ from provider.code_review.bot_reviewer import (
     _build_review_messages,
     _parse_llm_findings_json,
     _partition_rule_batches,
+    is_path_excluded_from_bot_review,
 )
 from provider.code_review.markdown_exporter import MarkdownReviewExporter
 from provider.code_review.server import ReviewServer
@@ -398,8 +401,8 @@ def test_large_hunk_and_rule_batching_bounds_context() -> None:
     assert synth_batch_cap <= MAX_RULES_CHARS_PER_BATCH
 
 
-def test_sapling_stacked_pr_ci_revision_scopes_to_single_pr_diff(tmp_path: Path, monkeypatch) -> None:
-    """Verify `_resolve_ci_revision` diffs only the stacked PR's own commit(s) while preserving multi-commit feature PRs."""
+def test_sapling_stacked_pr_ci_revision_evaluates_full_stack(tmp_path: Path, monkeypatch) -> None:
+    """Verify `_resolve_ci_revision` evaluates the full unmerged stack from `origin/<base>` for Sapling and feature PRs."""
     tools_dir = Path(__file__).resolve().parent.parent / "tools"
     if str(tools_dir) not in sys.path:
         sys.path.insert(0, str(tools_dir))
@@ -449,7 +452,7 @@ def test_sapling_stacked_pr_ci_revision_scopes_to_single_pr_diff(tmp_path: Path,
         ),
         encoding="utf-8",
     )
-    assert bot_review_cli._resolve_ci_revision(None, None, repo_root=repo_dir) == f"{pr102_sha}..{pr103_sha}"
+    assert bot_review_cli._resolve_ci_revision(None, None, repo_root=repo_dir) == f"{main_sha}..{pr103_sha}"
 
     ev_file.write_text(
         json.dumps(
@@ -516,7 +519,7 @@ def test_sapling_stacked_pr_ci_revision_scopes_to_single_pr_diff(tmp_path: Path,
         ),
         encoding="utf-8",
     )
-    assert bot_review_cli._resolve_ci_revision(None, None, repo_root=repo_dir) == f"{pr102_sha}..{pr103_sha}"
+    assert bot_review_cli._resolve_ci_revision(None, None, repo_root=repo_dir) == f"{pr101_sha}..{pr103_sha}"
 
     ev_file.write_text(
         json.dumps(
@@ -715,3 +718,165 @@ def test_generated_files_and_prose_template_routing_skip_redundant_batches(tmp_p
     assert res.llm_calls == 0
     assert backend.calls == 0
     assert res.suppressed_count == 1
+
+
+def test_shub_excludes_cad_and_binary_assets_and_sorts_shared_rule_prefixes(tmp_path: Path) -> None:
+    """Verify non-code CAD/PDF assets are excluded, token budgets stay tight, and shared prefixes run adjacently."""
+    for rel in (
+        "provider/footprints/vendor/kicad_stdlib/Resistor_SMD.pretty/R_0402.kicad_mod",
+        "provider/footprints/vendor/ultra_librarian/DEMO.kicad_sym",
+        "projects/carrier_board/docs/datasheets/part.pdf",
+        "build/board/carrier_board/carrier_board.kicad_pcb",
+        "build/board/carrier_board/gerbers.zip",
+    ):
+        assert is_path_excluded_from_bot_review(rel), f"Expected {rel} to be excluded from SHUB review"
+
+    assert DEFAULT_LLM_CONTEXT_TOKENS <= 12288
+    assert DEFAULT_LLM_MAX_OUTPUT_TOKENS <= 768
+    assert MAX_CONTEXT_CHARS_PER_CALL <= 4000
+
+    repo_dir = tmp_path / "repo"
+    repo_dir.mkdir(parents=True, exist_ok=True)
+    _init_temp_git_repo(repo_dir)
+    call_order: List[Tuple[str, Tuple[str, ...]]] = []
+
+    class _PrefixOrderBackend:
+        @property
+        def backend_id(self) -> str:
+            return "prefix-order-mock"
+
+        def evaluate_chunk(
+            self,
+            *,
+            bot_name: str,
+            repo_name: str,
+            chunk: DiffChunkModel,
+            rules: Sequence[DocRuleSectionModel],
+        ) -> List[RawBotFindingModel]:
+            call_order.append((chunk.file_path, tuple(r.rule_id for r in rules)))
+            return []
+
+    reviewer = BotDiffReviewer(
+        repo_root=repo_dir,
+        backend=_PrefixOrderBackend(),
+        cache=BotReviewCache(tmp_path / "cache.sqlite"),
+        review_store=SQLiteReviewStore(tmp_path / "review.sqlite"),
+        feedback_dir=tmp_path / "feedback",
+        use_cache=False,
+    )
+    chunks = [
+        DiffChunkModel(
+            file_path="README.md",
+            diff_text="@@ -0,0 +1,1 @@\n+# Docs",
+            numbered_context="L1: # Docs",
+            added_lines=[1],
+            start_line=1,
+            end_line=1,
+        ),
+        DiffChunkModel(
+            file_path="provider/a.py",
+            diff_text="@@ -0,0 +1,1 @@\n+VAL_A: int = 1",
+            numbered_context="L1: VAL_A: int = 1",
+            added_lines=[1],
+            start_line=1,
+            end_line=1,
+        ),
+        DiffChunkModel(
+            file_path="provider/b.py",
+            diff_text="@@ -0,0 +1,1 @@\n+VAL_B: int = 2",
+            numbered_context="L1: VAL_B: int = 2",
+            added_lines=[1],
+            start_line=1,
+            end_line=1,
+        ),
+    ]
+    file_map = {"README.md": ["# Docs"], "provider/a.py": ["VAL_A: int = 1"], "provider/b.py": ["VAL_B: int = 2"]}
+    reviewer.evaluate_chunks(revision="working", file_lines_map=file_map, chunks=chunks)
+    rule_tuples = [rt for _fp, rt in call_order]
+    assert rule_tuples == sorted(rule_tuples)
+
+
+def test_ci_cpu_preset_and_max_llm_calls_bound_shub_review(tmp_path: Path, monkeypatch) -> None:
+    """Verify ci-cpu preset resolves the 0.5B GGUF model, disables grammar when requested, and caps LLM calls."""
+    from provider.code_review.bot_reviewer import (
+        CI_CPU_GGUF_FILENAME,
+        DEFAULT_GGUF_FILENAME,
+        LlamaCppBackend,
+        resolve_active_gguf_spec,
+        resolve_default_model_path,
+    )
+
+    monkeypatch.delenv("BOT_REVIEW_MODEL_PRESET", raising=False)
+    monkeypatch.delenv("BOT_REVIEW_MODEL_PATH", raising=False)
+    assert resolve_active_gguf_spec()[0] == DEFAULT_GGUF_FILENAME
+    assert resolve_default_model_path().name == DEFAULT_GGUF_FILENAME
+
+    monkeypatch.setenv("BOT_REVIEW_MODEL_PRESET", "ci-cpu")
+    assert resolve_active_gguf_spec()[0] == CI_CPU_GGUF_FILENAME
+    assert resolve_default_model_path().name == CI_CPU_GGUF_FILENAME
+
+    captured_kwargs: list[dict] = []
+
+    class _FakeLlama:
+        def create_chat_completion(self, **kwargs):
+            captured_kwargs.append(kwargs)
+            return {"choices": [{"message": {"content": '{"findings": []}'}}]}
+
+    monkeypatch.setenv("BOT_REVIEW_DISABLE_GRAMMAR", "1")
+    monkeypatch.setenv("BOT_REVIEW_MAX_OUTPUT_TOKENS", "128")
+    backend = LlamaCppBackend(model_path=tmp_path / "dummy.gguf", auto_prefetch=False)
+    monkeypatch.setattr(backend, "_get_llama", lambda: _FakeLlama())
+    sample_chunk = DiffChunkModel(
+        file_path="provider/a.py",
+        diff_text="@@ -0,0 +1,1 @@\n+VAL_A: int = 1",
+        numbered_context="L1: VAL_A: int = 1",
+        added_lines=[1],
+        start_line=1,
+        end_line=1,
+    )
+    backend.evaluate_chunk(bot_name="SHUB", repo_name="hardware", chunk=sample_chunk, rules=[])
+    assert len(captured_kwargs) == 1
+    assert "response_format" not in captured_kwargs[0]
+    assert captured_kwargs[0]["max_tokens"] == 128
+
+    repo_dir = tmp_path / "cap_repo"
+    repo_dir.mkdir(parents=True, exist_ok=True)
+    _init_temp_git_repo(repo_dir)
+    (repo_dir / "AGENTS.md").write_text(
+        "# Rules\n\n### 1. Code Rule\n<!-- bot-review: id=AGENTS.CODE_RULE -->\n* Keep code typed.\n",
+        encoding="utf-8",
+    )
+    calls = 0
+
+    class _CountingBackend:
+        backend_id = "mock-counting-v1"
+
+        def evaluate_chunk(self, *, bot_name, repo_name, chunk, rules):
+            nonlocal calls
+            calls += 1
+            return []
+
+    reviewer = BotDiffReviewer(
+        repo_root=repo_dir,
+        backend=_CountingBackend(),
+        cache=BotReviewCache(tmp_path / "cap_cache.sqlite"),
+        review_store=SQLiteReviewStore(tmp_path / "cap_review.sqlite"),
+        feedback_dir=tmp_path / "cap_feedback",
+        use_cache=True,
+    )
+    cap_chunks = [
+        DiffChunkModel(
+            file_path=f"provider/f{i}.py",
+            diff_text=f"@@ -0,0 +1,1 @@\n+VAL_{i}: int = {i}",
+            numbered_context=f"L1: VAL_{i}: int = {i}",
+            added_lines=[1],
+            start_line=1,
+            end_line=1,
+        )
+        for i in range(4)
+    ]
+    file_map = {f"provider/f{i}.py": [f"VAL_{i}: int = {i}"] for i in range(4)}
+    monkeypatch.setenv("BOT_REVIEW_MAX_LLM_CALLS", "2")
+    res = reviewer.evaluate_chunks(revision="working", file_lines_map=file_map, chunks=cap_chunks)
+    assert res.llm_calls == 2
+    assert calls == 2

@@ -341,3 +341,41 @@ def test_regression_bug_spotted_spider_413_copper_traces_and_silkscreen_overlay(
     assert silk_top_geom.bounding_box().min.Z > top_geom.bounding_box().max.Z + 0.015
     assert silk_top_geom.bounding_box().min.Z > pads_geom.bounding_box().max.Z + 0.005
     assert silk_bot_geom.bounding_box().max.Z < bot_geom.bounding_box().min.Z - 0.015
+
+
+def test_regression_cad_assembler_rotation_sign_and_bcu_mirror():
+    """Verify BUG-SPOTTED-BUMBLEBEE-79: 3D CAD pad positions match KiCad Y-down rotation and B.Cu X-mirroring."""
+    cfg = PCBConfig(name="rot_mirror_test", dimensions_mm=(60.0, 40.0, 1.6))
+    top_fp = FootprintModel(
+        name="J_TOP",
+        package="USB-C-16P",
+        position=(-20.0, 0.0, 0.8),
+        rotation=(0.0, 0.0, -90.0),
+        dimensions=(8.94, 6.5, 3.16),
+        layer="F.Cu",
+    )
+    bot_fp = FootprintModel(
+        name="U_BOT",
+        package="QFN-20",
+        position=(10.0, 0.0, -0.8),
+        rotation=(0.0, 0.0, 90.0),
+        dimensions=(3.0, 3.0, 0.6),
+        layer="B.Cu",
+    )
+    assembler = PCB3DAssembler(cfg, wiring=Wiring.from_models(footprints=[top_fp, bot_fp], nets=[]))
+    _, pads = assembler.build_components_and_pads()
+    assert pads is not None
+    pad_map = {child.label: child.center() for child in pads.children}
+    # USB-C-16P CC1 is at local (-1.25, -2.55); rot=-90 Y-down -> (+2.55, -1.25)
+    cc1 = pad_map["pad_J_TOP_CC1"]
+    assert cc1.X == pytest.approx(-17.45, abs=1e-3)
+    assert cc1.Y == pytest.approx(-1.25, abs=1e-3)
+    # QFN-20 VDD (pad 1) checked against transform_footprint_pin on B.Cu
+    from provider.footprints import FOOTPRINT_REGISTRY
+    from provider.pcb.footprint import transform_footprint_pin
+
+    qfn_vdd = next(p for p in FOOTPRINT_REGISTRY["QFN-20"]().pins if p.name == "VDD")
+    dx, dy = transform_footprint_pin(qfn_vdd.position[0], qfn_vdd.position[1], 90.0, is_bottom=True)
+    vdd = pad_map["pad_U_BOT_VDD"]
+    assert vdd.X == pytest.approx(10.0 + dx, abs=1e-3)
+    assert vdd.Y == pytest.approx(0.0 + dy, abs=1e-3)

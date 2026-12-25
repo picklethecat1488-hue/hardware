@@ -41,6 +41,7 @@ POWER_NET_PATTERNS = (
     "*VLOAD*",
     "*VBUS*",
     "*VBAT*",
+    "*VSYS*",
     "*SENSOR_3V3*",
     "*PWR*",
     "*POWER*",

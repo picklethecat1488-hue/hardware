@@ -115,7 +115,7 @@ graph TD
 | **`J14`** | **10-Pin GPIO & Modem Breakout Header** | General-Purpose GPIO & FTDI Breakout Header | 2.54mm Pitch Thru-Hole (`pin_header_1x10`) | `GPIO0`..`GPIO3`, `3V3`, `GND`, `CBUS3/5/6/7` | 4 digital GPIOs, 4 FTDI CBUS control pins, 3.3V power, and dedicated GND. |
 | **`J16`** | **NFC Antenna Header** | 2-Pin Breakout Header for External NFC Antenna | 2.54mm Pitch Thru-Hole (`pin_header_1x2`) | `NFC1`, `NFC2` | Connects external 13.56 MHz flexible NFC antenna (Molex 146236-0001). |
 | **`C18`, `C19`**| **Murata GRM1555C1H301JA01D** | NFC 13.56MHz Antenna Tuning Shunt Capacitors | 0402 SMD ($1.0\times 0.5\text{ mm}$) | `NFC1`, `NFC2` to `GND` | Symmetrical 300 pF C0G/NP0 50V shunt tuning capacitors; vertically stacked at $(7.0, -35.2)$ and $(7.0, -37.3)$ clear of U11 silkscreen border. |
-| **`J13`** | **JST-PH 2-Pin Connector (`S2B-PH-K-S`)** | 1S Li-Ion / LiPo Battery Power Input Connector | 2.0mm Pitch Thru-Hole (`JST-PH-2P`) | `VBAT`, `GND` | Direct connection for 3.7V Li-Ion battery pack with polarized mating shroud. |
+| **`J13`** | **JST-PH 2-Pin Connector (`B2B-PH-K-S`)** | 1S Li-Ion / LiPo Battery Power Input Connector (top-entry) | 2.0mm Pitch Thru-Hole (`JST-PH-2P`) | `VBAT`, `GND` | Direct connection for 3.7V Li-Ion battery pack with polarized mating shroud (replaces side-entry `S2B-PH-K-S` to clear `C8`). |
 | **`BAT1`** | **PKCELL LP352438 (Recommended Battery)** | 1S 3.7V 350mAh LiPo Rechargeable Pouch Cell | $3.5\times 24\times 38\text{ mm}$ Pouch | `VBAT`, `GND` via J13 | Integrated PCM protection circuit module; pre-terminated with polarized JST-PH 2-pin connector; fits top lid cradle. |
 | **`TP1`** | **Test Point (GND)** | Ground probe through-hole test point | 1.4mm Pad / 0.8mm Drill | `GND` | Located at `(-18.0, -22.0)`. |
 | **`TP2`..`TP4`** | **Test Points (Power)** | Power rail through-hole test points | 1.4mm Pad / 0.8mm Drill | `VBAT`, `VBUS`, `3V3` | 4mm pitch at `(-18.0, -26.0)`, `(-14.0, -26.0)`, `(-10.0, -26.0)`. |
@@ -163,7 +163,7 @@ graph TD
    * RF keepout zone is preserved on all copper layers directly below the antenna structure to ensure omnidirectional radiation and maximum RF link budget.
 9. **Capacitive Touch Sensing & Auxiliary Channel Routing**:
    * Azoteq IQS7222A ProxFusion controller drives the 5-button slider and proximity sensing electrodes via `J2` / `J4` (`CR0`..`CR7`).
-   * The 9th sensing channel (`CT8`) is routed from `U2` pin 12 to `J2` pin `NC3` to support optional future revisions to the flex ribbon without modifying the baseline flex connector.
+   * The 9th sensing channel (`CT8`) is routed from `U2` pin 12 to `J2` pin 9 (`CAP_CT8`) to support optional future revisions to the flex ribbon without modifying the baseline flex connector.
 
 ## Assembly & SMT Manufacturing Guidelines
 
