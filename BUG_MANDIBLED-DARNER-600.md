@@ -2,12 +2,13 @@
 
 - **UUID**: `a454bd8c-72ce-40bb-889a-7ba5b217a0e6`
 - **ID**: `BUG-MANDIBLED-DARNER-600`
-- **Status**: `RESOLVED`
+- **Status**: `CLOSED`
 - **Severity**: `MEDIUM`
 - **Category**: `SIMULATION`
 - **Component**: `cat_fountain`
 - **Created**: `2026-11-16 02:24:14 UTC`
 - **Resolved**: `2026-12-25 05:50:47 UTC`
+- **Accepted**: `2026-12-25 07:16:17 UTC`
 
 #### Description
 
