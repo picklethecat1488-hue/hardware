@@ -16,6 +16,18 @@ class HatchLine:
 
 
 @dataclass
+class SensorCopperSegment:
+    """Represents a single copper trace segment expanded from a capacitive electrode."""
+
+    start: Tuple[float, float]
+    end: Tuple[float, float]
+    width_mm: float
+    layer: str
+    net: str
+    is_hatch: bool = False
+
+
+@dataclass
 class CapacitiveGeometry:
     """Full geometric representation of a capacitive sensor layout."""
 
@@ -68,6 +80,105 @@ class CapacitiveSensingGenerator:
             geom.hatch_lines = self._generate_hatched_ground(w, l)
 
         return geom
+
+    def _poly_to_copper_segment(
+        self,
+        poly: List[Tuple[float, float]],
+        *,
+        net: str,
+        layer: str,
+        is_tx_segment: bool,
+    ) -> SensorCopperSegment:
+        """Convert an axis-aligned rectangular electrode bar polygon into a centerline copper segment."""
+        xs = [p[0] for p in poly]
+        ys = [p[1] for p in poly]
+        min_x, max_x = min(xs), max(xs)
+        min_y, max_y = min(ys), max(ys)
+        dx = max_x - min_x
+        dy = max_y - min_y
+        if dx >= dy:
+            y_mid = (min_y + max_y) / 2.0
+            width = max(0.15, dy)
+            seg_x1 = min_x
+            seg_x2 = max_x
+            # Inset the free (unconnected) end of interdigital fingers so semicircular end caps
+            # never shrink gap_mm to the opposing busbar. Loop legs stay symmetric.
+            if self.config.shape == "interdigital":
+                tx_on_west = not getattr(self.config, "mirror_x", False)
+                if is_tx_segment == tx_on_west:
+                    seg_x2 = max_x - width / 2.0
+                else:
+                    seg_x1 = min_x + width / 2.0
+            return SensorCopperSegment(
+                start=(round(seg_x1, 4), round(y_mid, 4)),
+                end=(round(seg_x2, 4), round(y_mid, 4)),
+                width_mm=round(width, 4),
+                layer=layer,
+                net=net,
+            )
+
+        x_mid = (min_x + max_x) / 2.0
+        width = max(0.15, dx)
+        return SensorCopperSegment(
+            start=(round(x_mid, 4), round(min_y + width / 2.0, 4)),
+            end=(round(x_mid, 4), round(max_y - width / 2.0, 4)),
+            width_mm=round(width, 4),
+            layer=layer,
+            net=net,
+        )
+
+    def expand_copper_segments(
+        self,
+        *,
+        tx_net: str = "",
+        rx_net: str = "",
+        hatch_net: str = "GND",
+        layer: str = "F.Cu",
+        hatch_layer: str = "B.Cu",
+    ) -> List[SensorCopperSegment]:
+        """Expand this capacitive electrode into renderable/exportable F.Cu and B.Cu copper segments."""
+        geom = self.generate()
+        resolved_tx = tx_net or getattr(self.config, "tx_pin", None) or ""
+        resolved_rx = rx_net or getattr(self.config, "rx_pin", None) or ""
+        segments: List[SensorCopperSegment] = []
+
+        if self.config.shape == "interdigital":
+            for poly in geom.tx_fingers:
+                segments.append(self._poly_to_copper_segment(poly, net=resolved_tx, layer=layer, is_tx_segment=True))
+            for poly in geom.rx_fingers:
+                segments.append(self._poly_to_copper_segment(poly, net=resolved_rx, layer=layer, is_tx_segment=False))
+        elif self.config.shape in ("loop", "perimeter_loop"):
+            loop_net = resolved_rx or resolved_tx
+            for poly in geom.rx_fingers:
+                segments.append(self._poly_to_copper_segment(poly, net=loop_net, layer=layer, is_tx_segment=False))
+        else:
+            pad_net = resolved_rx or resolved_tx
+            pad_w, pad_l = self.config.area_mm
+            y_c = self.cy - pad_l / 2.0 + 0.15
+            while y_c <= (self.cy + pad_l / 2.0):
+                segments.append(
+                    SensorCopperSegment(
+                        start=(round(self.cx - pad_w / 2.0, 4), round(y_c, 4)),
+                        end=(round(self.cx + pad_w / 2.0, 4), round(y_c, 4)),
+                        width_mm=0.25,
+                        layer=layer,
+                        net=pad_net,
+                    )
+                )
+                y_c += 0.30
+
+        for hl in geom.hatch_lines:
+            segments.append(
+                SensorCopperSegment(
+                    start=hl.start,
+                    end=hl.end,
+                    width_mm=hl.width_mm,
+                    layer=hatch_layer,
+                    net=hatch_net,
+                    is_hatch=True,
+                )
+            )
+        return segments
 
     def _generate_interdigital_combs(
         self, width_mm: float, length_mm: float
