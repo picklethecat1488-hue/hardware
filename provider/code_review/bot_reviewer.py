@@ -68,6 +68,12 @@ DEFAULT_GGUF_FILENAME: str = "qwen2.5-coder-3b-instruct-q4_k_m.gguf"
 DEFAULT_GGUF_SHA256: str = "724fb256bec1ff062b2f65e4569e871ad2e95ab2a3989723d1769c54294730b7"
 DEFAULT_GGUF_URL: str = f"https://huggingface.co/{DEFAULT_HF_REPO}/resolve/main/{DEFAULT_GGUF_FILENAME}"
 
+CI_CPU_HF_REPO: str = "Qwen/Qwen2.5-Coder-0.5B-Instruct-GGUF"
+CI_CPU_GGUF_FILENAME: str = "qwen2.5-coder-0.5b-instruct-q4_k_m.gguf"
+CI_CPU_GGUF_SHA256: str = "1d9614638d18024d0fbb36575a15f1302a3adf044df10345688ec4f6e1c4ff32"
+CI_CPU_GGUF_URL: str = f"https://huggingface.co/{CI_CPU_HF_REPO}/resolve/main/{CI_CPU_GGUF_FILENAME}"
+CI_CPU_MODEL_PRESETS: Tuple[str, ...] = ("ci-cpu", "ci_cpu", "fast", "0.5b")
+
 PROMPT_SCHEMA_VERSION: str = "v12"
 MAX_SECTION_CHARS: int = 4000
 CONTEXT_PADDING_LINES: int = 4
@@ -162,12 +168,21 @@ def resolve_default_cache_dir() -> Path:
     return (Path.home() / ".cache" / "forge_bot_review").resolve()
 
 
+def resolve_active_gguf_spec() -> Tuple[str, str, str]:
+    """Return `(filename, download_url, sha256)` honoring `BOT_REVIEW_MODEL_PRESET=ci-cpu` on CPU CI runners."""
+    preset = os.environ.get("BOT_REVIEW_MODEL_PRESET", "").strip().lower()
+    if preset in CI_CPU_MODEL_PRESETS:
+        return (CI_CPU_GGUF_FILENAME, CI_CPU_GGUF_URL, CI_CPU_GGUF_SHA256)
+    return (DEFAULT_GGUF_FILENAME, DEFAULT_GGUF_URL, DEFAULT_GGUF_SHA256)
+
+
 def resolve_default_model_path() -> Path:
     """Return resolved path to the configured local GGUF model file."""
     override = os.environ.get("BOT_REVIEW_MODEL_PATH", "").strip()
     if override:
         return Path(override).expanduser().resolve()
-    return resolve_default_cache_dir() / "models" / DEFAULT_GGUF_FILENAME
+    filename, _url, _sha = resolve_active_gguf_spec()
+    return resolve_default_cache_dir() / "models" / filename
 
 
 def compute_file_sha256(path: Path) -> str:
@@ -184,20 +199,23 @@ def compute_file_sha256(path: Path) -> str:
 
 def prefetch_default_model(
     target_path: Optional[Path] = None,
-    url: str = DEFAULT_GGUF_URL,
-    expected_sha256: str = DEFAULT_GGUF_SHA256,
+    url: Optional[str] = None,
+    expected_sha256: Optional[str] = None,
 ) -> Path:
     """Ensure the quantized GGUF model exists locally and matches `expected_sha256`."""
+    _active_name, active_url, active_sha = resolve_active_gguf_spec()
+    resolved_url = url if url is not None else active_url
+    resolved_sha = expected_sha256 if expected_sha256 is not None else active_sha
     dest = target_path if target_path is not None else resolve_default_model_path()
     if dest.exists() and dest.stat().st_size > 0:
         actual = compute_file_sha256(dest)
-        if not expected_sha256 or actual == expected_sha256:
+        if not resolved_sha or actual == resolved_sha:
             return dest
 
     dest.parent.mkdir(parents=True, exist_ok=True)
     part_path = dest.with_suffix(dest.suffix + ".part")
     try:
-        with urllib.request.urlopen(url, timeout=300) as resp, open(part_path, "wb") as out_file:
+        with urllib.request.urlopen(resolved_url, timeout=300) as resp, open(part_path, "wb") as out_file:
             while True:
                 chunk = resp.read(DOWNLOAD_CHUNK_BYTES)
                 if not chunk:
@@ -207,16 +225,14 @@ def prefetch_default_model(
         if part_path.exists():
             part_path.unlink(missing_ok=True)
         raise RuntimeError(
-            f"Failed to download offline review model from {url}: {exc}. "
+            f"Failed to download offline review model from {resolved_url}: {exc}. "
             f"Run 'python tools/bot_review.py prefetch' while online."
         ) from exc
 
     actual_sha = compute_file_sha256(part_path)
-    if expected_sha256 and actual_sha != expected_sha256:
+    if resolved_sha and actual_sha != resolved_sha:
         part_path.unlink(missing_ok=True)
-        raise ValueError(
-            f"Downloaded GGUF SHA-256 mismatch for {dest.name}: expected {expected_sha256}, got {actual_sha}"
-        )
+        raise ValueError(f"Downloaded GGUF SHA-256 mismatch for {dest.name}: expected {resolved_sha}, got {actual_sha}")
     part_path.replace(dest)
     return dest
 
@@ -1216,12 +1232,17 @@ class LlamaCppBackend:
         if key not in _SHARED_LLAMA_INSTANCES:
             from llama_cpp import Llama, LlamaRAMCache
 
-            threads = max(2, min(os.cpu_count() or 4, 8))
+            raw_threads = os.environ.get("BOT_REVIEW_THREADS", "").strip()
+            threads = (
+                max(1, min(int(raw_threads), 16)) if raw_threads.isdigit() else max(2, min(os.cpu_count() or 4, 8))
+            )
+            raw_ctx = os.environ.get("BOT_REVIEW_CONTEXT_TOKENS", "").strip()
+            n_ctx = max(2048, int(raw_ctx)) if raw_ctx.isdigit() else DEFAULT_LLM_CONTEXT_TOKENS
             llm = Llama(
                 model_path=key,
-                n_ctx=DEFAULT_LLM_CONTEXT_TOKENS,
-                n_batch=DEFAULT_LLM_BATCH_TOKENS,
-                n_ubatch=DEFAULT_LLM_BATCH_TOKENS,
+                n_ctx=n_ctx,
+                n_batch=min(DEFAULT_LLM_BATCH_TOKENS, n_ctx),
+                n_ubatch=min(DEFAULT_LLM_BATCH_TOKENS, n_ctx),
                 n_gpu_layers=-1,
                 n_threads=threads,
                 n_threads_batch=threads,
@@ -1240,7 +1261,7 @@ class LlamaCppBackend:
         chunk: DiffChunkModel,
         rules: Sequence[DocRuleSectionModel],
     ) -> List[RawBotFindingModel]:
-        """Run deterministic (`temperature=0.0`) JSON-schema-constrained GGUF inference on `chunk`."""
+        """Run deterministic (`temperature=0.0`) GGUF inference on `chunk`."""
         llm = self._get_llama()
         messages = _build_review_messages(
             bot_name=bot_name,
@@ -1248,13 +1269,18 @@ class LlamaCppBackend:
             chunk=chunk,
             rules=rules,
         )
-        completion = llm.create_chat_completion(
-            messages=messages,
-            temperature=0.0,
-            max_tokens=DEFAULT_LLM_MAX_OUTPUT_TOKENS,
-            seed=DEFAULT_LLM_SEED,
-            response_format={"type": "json_object"},
-        )
+        raw_max_out = os.environ.get("BOT_REVIEW_MAX_OUTPUT_TOKENS", "").strip()
+        max_tokens = max(64, int(raw_max_out)) if raw_max_out.isdigit() else DEFAULT_LLM_MAX_OUTPUT_TOKENS
+        disable_grammar = os.environ.get("BOT_REVIEW_DISABLE_GRAMMAR", "").strip().lower() in ("1", "true", "yes")
+        completion_kwargs: Dict[str, Any] = {
+            "messages": messages,
+            "temperature": 0.0,
+            "max_tokens": max_tokens,
+            "seed": DEFAULT_LLM_SEED,
+        }
+        if not disable_grammar:
+            completion_kwargs["response_format"] = {"type": "json_object"}
+        completion = llm.create_chat_completion(**completion_kwargs)
         choices = completion.get("choices", []) if isinstance(completion, dict) else []
         if not choices:
             return []
@@ -1617,6 +1643,7 @@ class BotDiffReviewer:
         file_lines_map: Dict[str, List[str]],
         chunks: Sequence[DiffChunkModel],
         rule_ids: Optional[Sequence[str]] = None,
+        max_llm_calls: Optional[int] = None,
     ) -> BotRunResultModel:
         """Evaluate pre-extracted `chunks` without mutating SQLite (used by both live runs and unit suites)."""
         result = BotRunResultModel(
@@ -1627,6 +1654,10 @@ class BotDiffReviewer:
         )
         if not chunks:
             return result
+
+        env_cap_raw = os.environ.get("BOT_REVIEW_MAX_LLM_CALLS", "0").strip()
+        env_cap = int(env_cap_raw) if env_cap_raw.isdigit() else 0
+        effective_cap = max_llm_calls if max_llm_calls is not None else env_cap
 
         suppressions_by_file = {
             fp: SuppressionScanner.parse_file_suppressions(lines) for fp, lines in file_lines_map.items()
@@ -1688,15 +1719,23 @@ class BotDiffReviewer:
         digest_order.sort(key=lambda d: tuple(r.rule_id for r in uncached_by_digest[d][0][2]))
         total_uncached = sum(len(items) for items in uncached_by_digest.values())
         ci_progress = total_uncached > 0 and os.environ.get("CI", "").strip().lower() in ("1", "true")
+        capped_target = min(total_uncached, effective_cap) if effective_cap > 0 else total_uncached
         if ci_progress:
+            cap_note = (
+                f" (capped at {effective_cap} call(s))" if effective_cap > 0 and total_uncached > effective_cap else ""
+            )
             print(
-                f"   🤖 [{self.persona.bot_name}] Evaluating {total_uncached} uncached hunk-batch(es) "
-                f"({result.cache_hits} cache hit(s))...",
+                f"   🤖 [{self.persona.bot_name}] Evaluating {capped_target}/{total_uncached} uncached hunk-batch(es)"
+                f"{cap_note} ({result.cache_hits} cache hit(s))...",
                 flush=True,
             )
         completed_uncached = 0
         for rules_digest in digest_order:
+            if effective_cap > 0 and completed_uncached >= effective_cap:
+                break
             for slot_idx, chunk, batch_rules, cache_key in uncached_by_digest[rules_digest]:
+                if effective_cap > 0 and completed_uncached >= effective_cap:
+                    break
                 started_at = datetime.now(timezone.utc)
                 batch_findings = self.backend.evaluate_chunk(
                     bot_name=self.persona.bot_name,
@@ -1712,11 +1751,17 @@ class BotDiffReviewer:
                 if ci_progress:
                     elapsed_s = (datetime.now(timezone.utc) - started_at).total_seconds()
                     print(
-                        f"      [{completed_uncached}/{total_uncached}] "
+                        f"      [{completed_uncached}/{capped_target}] "
                         f"{chunk.file_path}:L{chunk.start_line}-L{chunk.end_line} "
                         f"({len(batch_rules)} rules) -> {len(batch_findings)} finding(s) in {elapsed_s:.1f}s",
                         flush=True,
                     )
+        if ci_progress and effective_cap > 0 and total_uncached > completed_uncached:
+            print(
+                f"   ⏭️  [{self.persona.bot_name}] Reached BOT_REVIEW_MAX_LLM_CALLS={effective_cap}; "
+                f"{total_uncached - completed_uncached} uncached batch(es) deferred to subsequent cached/nightly runs.",
+                flush=True,
+            )
 
         for slot_idx, (chunk, file_sup, active_rules) in enumerate(prepared_chunks):
             raw_findings = findings_by_slot[slot_idx]
