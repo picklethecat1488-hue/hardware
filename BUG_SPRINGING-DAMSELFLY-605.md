@@ -15,6 +15,7 @@ J2 (FH12-30S-0.5SH(55)) is bottom-contact on carrier_board F.Cu, while flex_tail
 #### Review Tasks & Functional Checklist
 
 - [ ] <!-- task:5f4326e7 --> Inspect flex_tail geometry and Pin 1 marker in scope | `python tools/scope.py projects/carrier_board`
+- [ ] <!-- task:5429f04c --> Run KiCad 10 DRC on flex_tail PCB | `kicad-cli pcb drc build/board/carrier_board/flex_tail.kicad_pcb`
 
 #### Resolution Notes
 
