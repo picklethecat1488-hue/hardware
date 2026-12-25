@@ -15,6 +15,7 @@ exporter.py (L106-107, L206-207) and cad_assembler.py (L337-338) rotate footprin
 #### Review Tasks & Functional Checklist
 
 - [ ] <!-- task:87c9eb1e --> Inspect carrier_board B.Cu orientation in 3D scope | `python tools/scope.py projects/carrier_board`
+- [ ] <!-- task:7fe8e5ac --> Run KiCad 10 DRC on exported carrier_board PCB | `kicad-cli pcb drc build/board/carrier_board/carrier_board.kicad_pcb`
 
 #### Resolution Notes
 
