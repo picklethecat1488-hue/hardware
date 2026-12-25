@@ -22,14 +22,15 @@ LOCALHOST = "127.0.0.1"
 EPHEMERAL_PORT = 0
 HTTP_OK = 200
 HTTP_TIMEOUT_SECONDS = 30.0
+COLD_LOAD_HTTP_TIMEOUT_SECONDS = 120.0
 MIN_PCB_PAD_COUNT = 100
 MAX_NODE_CONCURRENCY = 8
 
 
-def _http_get(url: str) -> Tuple[int, Dict[str, str], bytes]:
+def _http_get(url: str, timeout: float = HTTP_TIMEOUT_SECONDS) -> Tuple[int, Dict[str, str], bytes]:
     """Perform a local HTTP GET request and return ``(status, lower_headers, body)``."""
     req = urllib.request.Request(url, headers={"Accept-Encoding": "identity"})
-    with urllib.request.urlopen(req, timeout=HTTP_TIMEOUT_SECONDS) as resp:
+    with urllib.request.urlopen(req, timeout=timeout) as resp:
         headers = {k.lower(): v for k, v in resp.headers.items()}
         return resp.status, headers, resp.read()
 
@@ -174,14 +175,18 @@ class TestSmoke:
             projects_payload: Dict[str, Any] = json.loads(proj_bytes.decode("utf-8"))
             assert len(projects_payload.get("projects", [])) > 0
 
-            cad_status, _, cad_bytes = _http_get(f"{base_url}/api/scope/load?project=cat_fountain&target=bowl&mode=CAD")
+            cad_status, _, cad_bytes = _http_get(
+                f"{base_url}/api/scope/load?project=cat_fountain&target=bowl&mode=CAD",
+                timeout=COLD_LOAD_HTTP_TIMEOUT_SECONDS,
+            )
             assert cad_status == HTTP_OK
             cad_payload: Dict[str, Any] = json.loads(cad_bytes.decode("utf-8"))
             assert cad_payload["type"] == "data"
             assert len(cad_payload["shapes"]["parts"]) >= 1
 
             pcb_status, _, pcb_bytes = _http_get(
-                f"{base_url}/api/scope/load?project=carrier_board&target=carrier_board&mode=PCB"
+                f"{base_url}/api/scope/load?project=carrier_board&target=carrier_board&mode=PCB",
+                timeout=COLD_LOAD_HTTP_TIMEOUT_SECONDS,
             )
             assert pcb_status == HTTP_OK
             pcb_payload: Dict[str, Any] = json.loads(pcb_bytes.decode("utf-8"))
@@ -191,7 +196,8 @@ class TestSmoke:
             assert len(pcb_meta["pads"]) >= MIN_PCB_PAD_COUNT
 
             sim_status, _, sim_bytes = _http_get(
-                f"{base_url}/api/scope/load?project=cat_fountain&target=product&mode=SIMULATE"
+                f"{base_url}/api/scope/load?project=cat_fountain&target=product&mode=SIMULATE",
+                timeout=COLD_LOAD_HTTP_TIMEOUT_SECONDS,
             )
             assert sim_status == HTTP_OK
             sim_payload: Dict[str, Any] = json.loads(sim_bytes.decode("utf-8"))

@@ -8,6 +8,7 @@ Guards against:
 """
 
 from pathlib import Path
+import json
 import os
 import re
 import signal
@@ -15,6 +16,7 @@ import subprocess
 import sys
 import tempfile
 import time
+import unittest.mock
 import yaml
 import pytest
 
@@ -381,3 +383,114 @@ def test_regression_bug_swift_blowfly_201_ci_gate_fast_smoke_excludes_slow_sph_t
     assert slow_method is not None, "TestSmoke must retain slow full-repo build & config tune test for nightly/release"
     marks = [m.name for m in getattr(slow_method, "pytestmark", [])]
     assert "slow" in marks, "test_full_repository_build_and_simulation_tune must be decorated with @pytest.mark.slow"
+
+
+def test_regression_bug_mimic_sawfly_62_cold_scope_load_uses_extended_timeout(tmp_path: Path) -> None:
+    """Verify BUG-MIMIC-SAWFLY-62: smoke /api/scope/load requests use extended cold-load timeout while fast routes stay at 30s."""
+    tools_dir = WORKSPACE_ROOT / "tools"
+    if str(tools_dir) not in sys.path:
+        sys.path.insert(0, str(tools_dir))
+    import smoke as smoke_mod
+    from provider.scope.pipeline import ScopeGeometryPipeline
+
+    assert smoke_mod.HTTP_TIMEOUT_SECONDS == 30.0
+    assert smoke_mod.COLD_LOAD_HTTP_TIMEOUT_SECONDS >= 120.0
+    assert smoke_mod.COLD_LOAD_HTTP_TIMEOUT_SECONDS > smoke_mod.HTTP_TIMEOUT_SECONDS
+
+    observed_urlopen_timeouts: list[float] = []
+
+    class _FakeResp:
+        status = 200
+        headers: dict[str, str] = {}
+
+        def read(self) -> bytes:
+            return b"ok"
+
+        def __enter__(self):
+            return self
+
+        def __exit__(self, *_args):
+            return False
+
+    def _fake_urlopen(_req, timeout: float):
+        observed_urlopen_timeouts.append(timeout)
+        return _FakeResp()
+
+    with unittest.mock.patch("urllib.request.urlopen", side_effect=_fake_urlopen):
+        smoke_mod._http_get("http://127.0.0.1:1/fast")
+        smoke_mod._http_get("http://127.0.0.1:1/cold", timeout=smoke_mod.COLD_LOAD_HTTP_TIMEOUT_SECONDS)
+
+    assert observed_urlopen_timeouts == [
+        smoke_mod.HTTP_TIMEOUT_SECONDS,
+        smoke_mod.COLD_LOAD_HTTP_TIMEOUT_SECONDS,
+    ]
+
+    recorded_calls: list[tuple[str, float]] = []
+
+    class _DummyServer:
+        actual_port = 12345
+
+        def __init__(self, **_kwargs) -> None:
+            pass
+
+        def serve_forever(self) -> None:
+            pass
+
+        def shutdown(self) -> None:
+            pass
+
+        def server_close(self) -> None:
+            pass
+
+    def _fake_http_get(url: str, timeout: float = smoke_mod.HTTP_TIMEOUT_SECONDS):
+        recorded_calls.append((url, timeout))
+        if "/api/scope/load?" in url and "mode=CAD" in url:
+            body = json.dumps({"type": "data", "shapes": {"parts": [{"name": "bowl"}]}}).encode("utf-8")
+            return 200, {"content-type": "application/json"}, body
+        if "/api/scope/load?" in url and "mode=PCB" in url:
+            body = json.dumps(
+                {
+                    "shapes": {"parts": [{"name": "pcb"}]},
+                    "pcb_metadata": {
+                        "render_version": ScopeGeometryPipeline.PCB_METADATA_RENDER_VERSION,
+                        "pads": [{}] * smoke_mod.MIN_PCB_PAD_COUNT,
+                    },
+                }
+            ).encode("utf-8")
+            return 200, {"content-type": "application/json"}, body
+        if "/api/scope/load?" in url and "mode=SIMULATE" in url:
+            return 200, {"content-type": "application/json"}, json.dumps({"mode": "SIMULATE"}).encode("utf-8")
+        if "/api/scope/projects" in url:
+            return (
+                200,
+                {"content-type": "application/json"},
+                json.dumps({"projects": [{"name": "cat_fountain"}]}).encode("utf-8"),
+            )
+        if "/js/scope/main.js" in url:
+            return 200, {"content-type": "application/javascript"}, b"getRuntimeContext"
+        if "three.module.js" in url:
+            return 200, {"content-type": "application/javascript"}, b"WebGLRenderer"
+        return 200, {"content-type": "text/html"}, b'<script id="app-boot-config"></script>/js/scope/main.js'
+
+    class _DummyPipeline:
+        PCB_METADATA_RENDER_VERSION = ScopeGeometryPipeline.PCB_METADATA_RENDER_VERSION
+
+        def __init__(self, cache_dir: Path) -> None:
+            self.cache_dir = cache_dir
+
+    inst = smoke_mod.TestSmoke()
+    inst.build_dir = tmp_path / "integration_build"
+    inst.build_dir.mkdir(parents=True, exist_ok=True)
+    with (
+        unittest.mock.patch("provider.scope.server.ScopeServer", _DummyServer),
+        unittest.mock.patch("provider.scope.pipeline.ScopeGeometryPipeline", _DummyPipeline),
+        unittest.mock.patch.object(smoke_mod, "_http_get", side_effect=_fake_http_get),
+    ):
+        inst.test_scope_workstation_endpoints(tmp_path)
+
+    cold_calls = [(u, t) for u, t in recorded_calls if "/api/scope/load?" in u]
+    fast_calls = [(u, t) for u, t in recorded_calls if "/api/scope/load?" not in u]
+    assert len(cold_calls) == 3
+    assert len(fast_calls) == 4
+    assert all(t == smoke_mod.COLD_LOAD_HTTP_TIMEOUT_SECONDS for _, t in cold_calls)
+    assert all(t == smoke_mod.HTTP_TIMEOUT_SECONDS for _, t in fast_calls)

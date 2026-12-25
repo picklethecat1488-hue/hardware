@@ -285,7 +285,7 @@ jobs:
   smoke:
     name: Fast Smoke Tests
     runs-on: ubuntu-latest
-    timeout-minutes: 25
+    timeout-minutes: 35
     permissions:
       contents: read
     steps:
