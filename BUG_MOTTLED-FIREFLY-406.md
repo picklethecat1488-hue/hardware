@@ -2,11 +2,12 @@
 
 - **UUID**: `4b33ce3e-012f-4ab2-831d-b887444d50e9`
 - **ID**: `BUG-MOTTLED-FIREFLY-406`
-- **Status**: `RESOLVED`
+- **Status**: `CLOSED`
 - **Severity**: `CRITICAL`
 - **Category**: `PCB`
 - **Component**: `carrier_board`
 - **Resolved**: `2026-12-25 04:14:23 UTC`
+- **Accepted**: `2026-12-25 04:14:49 UTC`
 
 #### Description
 
