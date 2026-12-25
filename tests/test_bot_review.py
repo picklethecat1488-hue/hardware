@@ -401,8 +401,8 @@ def test_large_hunk_and_rule_batching_bounds_context() -> None:
     assert synth_batch_cap <= MAX_RULES_CHARS_PER_BATCH
 
 
-def test_sapling_stacked_pr_ci_revision_scopes_to_single_pr_diff(tmp_path: Path, monkeypatch) -> None:
-    """Verify `_resolve_ci_revision` diffs only the stacked PR's own commit(s) while preserving multi-commit feature PRs."""
+def test_sapling_stacked_pr_ci_revision_evaluates_full_stack(tmp_path: Path, monkeypatch) -> None:
+    """Verify `_resolve_ci_revision` evaluates the full unmerged stack from `origin/<base>` for Sapling and feature PRs."""
     tools_dir = Path(__file__).resolve().parent.parent / "tools"
     if str(tools_dir) not in sys.path:
         sys.path.insert(0, str(tools_dir))
@@ -452,7 +452,7 @@ def test_sapling_stacked_pr_ci_revision_scopes_to_single_pr_diff(tmp_path: Path,
         ),
         encoding="utf-8",
     )
-    assert bot_review_cli._resolve_ci_revision(None, None, repo_root=repo_dir) == f"{pr102_sha}..{pr103_sha}"
+    assert bot_review_cli._resolve_ci_revision(None, None, repo_root=repo_dir) == f"{main_sha}..{pr103_sha}"
 
     ev_file.write_text(
         json.dumps(
@@ -519,7 +519,7 @@ def test_sapling_stacked_pr_ci_revision_scopes_to_single_pr_diff(tmp_path: Path,
         ),
         encoding="utf-8",
     )
-    assert bot_review_cli._resolve_ci_revision(None, None, repo_root=repo_dir) == f"{pr102_sha}..{pr103_sha}"
+    assert bot_review_cli._resolve_ci_revision(None, None, repo_root=repo_dir) == f"{pr101_sha}..{pr103_sha}"
 
     ev_file.write_text(
         json.dumps(
