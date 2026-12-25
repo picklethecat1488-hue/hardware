@@ -7,7 +7,7 @@
 - **Category**: `INFRASTRUCTURE`
 - **Component**: `tools/smoke.py`
 - **Resolved**: `2026-12-25 04:16:33 UTC`
-- **Accepted**: `2026-12-25 04:16:33 UTC`
+- **Accepted**: `2026-12-25 04:17:21 UTC`
 
 #### Description
 
