@@ -532,6 +532,10 @@ def get_args(argv: Optional[Sequence[str]] = None) -> argparse.Namespace:
 
 def main(logger: Optional[Logger] = None, args: Optional[argparse.Namespace] = None) -> int:
     """Program entry point for Scope workstation."""
+    if args is None and len(sys.argv) > 1 and sys.argv[1] == "footprints":
+        from provider.footprints.cli import run_footprints_cli
+
+        return run_footprints_cli(sys.argv[2:])
     if args is None:
         args = get_args()
     if logger is None:
