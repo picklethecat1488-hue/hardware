@@ -2,11 +2,12 @@
 
 - **UUID**: `4f839864-4b10-4194-b702-fb1e7aa75251`
 - **ID**: `BUG-AGILE-FLEA-161`
-- **Status**: `RESOLVED`
+- **Status**: `CLOSED`
 - **Severity**: `HIGH`
 - **Category**: `PCB`
 - **Component**: `carrier_board`
 - **Resolved**: `2026-12-25 04:17:43 UTC`
+- **Accepted**: `2026-12-25 04:18:43 UTC`
 
 #### Description
 
