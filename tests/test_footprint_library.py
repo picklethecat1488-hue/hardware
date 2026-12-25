@@ -19,6 +19,7 @@ from provider.footprints import (
     VENDOR_KICAD_STDLIB_DIR,
     build_footprint_from_kicad_mod,
     export_declarative_footprint_python,
+    load_manifest_entry,
     parse_kicad_mod,
     parse_kicad_sym,
     register_manifest_entry,
@@ -88,6 +89,23 @@ def test_parse_vendored_kicad_mod_filters_paste_only_pads_and_transforms() -> No
     assert fpc_raw.pads[0].position_mm == (-7.25, -1.85)
     assert fpc_mir.pads[0].position_mm == (-7.25, 1.85)
     assert [p.name for p in fpc_raw.pads if p.number == "MP"] == ["MP1", "MP2"]
+
+    # Mirror X driven by manifest.yaml keeps J4 FPC-30P-0.5MM-TAB backed by vendored KiCad stdlib
+    from provider.footprints import load_manifest_entry
+
+    tab_entry = load_manifest_entry("FPC-30P-0.5MM-TAB")
+    assert tab_entry.mirror_x is True
+    assert tab_entry.mirror_y is False
+    assert tab_entry.provenance is not None
+    assert tab_entry.provenance.source_kind == FootprintSourceKind.KICAD_STDLIB
+    j2_fp = FOOTPRINT_REGISTRY["FPC-30P-0.5MM"]()
+    j4_fp = FOOTPRINT_REGISTRY["FPC-30P-0.5MM-TAB"]()
+    assert len(j4_fp.pins) == len(j2_fp.pins) == 32
+    for p2, p4 in zip(j2_fp.pins, j4_fp.pins):
+        assert p4.name == p2.name
+        assert p4.position[0] == pytest.approx(-p2.position[0])
+        assert p4.position[1] == pytest.approx(p2.position[1])
+        assert p4.pad_size_mm == p2.pad_size_mm
 
 
 def test_parse_ultra_librarian_kicad_mod_and_sym_with_extends() -> None:
@@ -238,7 +256,17 @@ def test_all_registered_footprints_have_valid_provenance_and_manifest_sync() -> 
             stdlib_count += 1
         comps.append(SimpleNamespace(name=f"REF_{name}", package=name, pins=fp.pins, layer="F.Cu", mpn=None))
 
-    assert stdlib_count >= 20
+    assert stdlib_count >= 27
+    hdr_entry = load_manifest_entry("pin_header_2x5_1.27mm")
+    assert hdr_entry.mirror_y is True
+    assert hdr_entry.provenance is not None and hdr_entry.provenance.source_kind == FootprintSourceKind.KICAD_STDLIB
+    wson8 = FOOTPRINT_REGISTRY["WSON-8"]()
+    wson8_ep = next(p for p in wson8.pins if p.name == "EP")
+    assert wson8_ep.pad_size_mm == (3.4, 4.3)
+    sw_push = FOOTPRINT_REGISTRY["SW_PUSH_SMD"]()
+    assert {p.name for p in sw_push.pins} == {"1", "2", "3", "4"}
+    assert {p.number for p in sw_push.pins} == {"1", "2", "3", "4"}
+    assert sw_push.provenance is not None and sw_push.provenance.source_kind == FootprintSourceKind.KICAD_STDLIB
     violations = validate_footprints_and_symbols(
         footprints=comps,
         nets=[],

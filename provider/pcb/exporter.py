@@ -584,118 +584,41 @@ class PCBExporter:
             gen = CapacitiveSensingGenerator(sensor, center=center)
             geom = gen.generate()
 
-            tx_net = getattr(sensor, "tx_pin", f"CAP_TX{idx}")
-            rx_net = getattr(sensor, "rx_pin", f"CAP_RX{idx}")
-            tx_net_idx = net_name_to_idx.get(tx_net, 0)
+            tx_net = sensor.tx_pin or f"CAP_TX{idx}"
+            rx_net = sensor.rx_pin or f"CAP_RX{idx}"
             rx_net_idx = net_name_to_idx.get(rx_net, 0)
-            shield_net_idx = net_name_to_idx.get("CAP_SHIELD", net_name_to_idx.get("GND", 0))
 
-            # Helper to emit polyline fingers/busbars as copper trace segments
-            def _poly_to_segments(poly: List[Tuple[float, float]], net_idx: int) -> None:
-                xs = [p[0] for p in poly]
-                ys = [p[1] for p in poly]
-                min_x, max_x = min(xs), max(xs)
-                min_y, max_y = min(ys), max(ys)
-                dx = max_x - min_x
-                dy = max_y - min_y
-                if dx >= dy:
-                    # Horizontal finger
-                    y_mid = (min_y + max_y) / 2.0
-                    w = max(0.15, dy)
-                    # Semicircular end caps extend by w/2 beyond track endpoints.
-                    # Inset the free (unconnected) end by w/2 so copper does not violate gap_mm to opposing busbar.
-                    tx_on_west = not getattr(sensor, "mirror_x", False)
-                    if (net_idx == tx_net_idx) == tx_on_west:
-                        seg_x1 = min_x
-                        seg_x2 = max_x - w / 2.0
-                    else:
-                        seg_x1 = min_x + w / 2.0
-                        seg_x2 = max_x
-                    segments_data.append(
+            # Solid touch pads retain an F.Cu copper zone polygon in addition to fill strips
+            if sensor.shape not in ("interdigital", "loop", "perimeter_loop"):
+                for poly in geom.tx_fingers:
+                    pts = [
                         {
-                            "x1": round(self.config.sheet_center_x_mm + seg_x1, 4),
-                            "y1": round(self.config.sheet_center_y_mm + y_mid, 4),
-                            "x2": round(self.config.sheet_center_x_mm + seg_x2, 4),
-                            "y2": round(self.config.sheet_center_y_mm + y_mid, 4),
-                            "width": round(w, 4),
-                            "layer": "F.Cu",
-                            "net_idx": net_idx,
+                            "x": round(self.config.sheet_center_x_mm + pt[0], 4),
+                            "y": round(self.config.sheet_center_y_mm + pt[1], 4),
                         }
-                    )
-                else:
-                    # Vertical busbar
-                    x_mid = (min_x + max_x) / 2.0
-                    w = max(0.15, dx)
-                    segments_data.append(
-                        {
-                            "x1": round(self.config.sheet_center_x_mm + x_mid, 4),
-                            "y1": round(self.config.sheet_center_y_mm + min_y + w / 2.0, 4),
-                            "x2": round(self.config.sheet_center_x_mm + x_mid, 4),
-                            "y2": round(self.config.sheet_center_y_mm + max_y - w / 2.0, 4),
-                            "width": round(w, 4),
-                            "layer": "F.Cu",
-                            "net_idx": net_idx,
-                        }
-                    )
-
-            # TX comb fingers / self pad
-            for poly in geom.tx_fingers:
-                pts = [
-                    {
-                        "x": round(self.config.sheet_center_x_mm + pt[0], 4),
-                        "y": round(self.config.sheet_center_y_mm + pt[1], 4),
-                    }
-                    for pt in poly
-                ]
-                active_net_idx = tx_net_idx if sensor.shape == "interdigital" else rx_net_idx
-                active_net_name = tx_net if sensor.shape == "interdigital" else rx_net
-                if sensor.shape == "interdigital":
-                    _poly_to_segments(poly, active_net_idx)
-                else:
-                    # Emit solid touch pad as copper zone
+                        for pt in poly
+                    ]
                     zones_data.append(
                         {
-                            "net_idx": active_net_idx,
-                            "net_name": active_net_name,
+                            "net_idx": rx_net_idx,
+                            "net_name": rx_net,
                             "layer": "F.Cu",
                             "priority": 2,
                             "clearance_mm": 0.20,
                             "pts": pts,
                         }
                     )
-                    # Fill self-cap touch pad with solid copper trace strips
-                    pad_w, pad_l = sensor.area_mm
-                    pad_cx, pad_cy = center
-                    y_c = pad_cy - pad_l / 2.0 + 0.15
-                    while y_c <= (pad_cy + pad_l / 2.0):
-                        segments_data.append(
-                            {
-                                "x1": round(self.config.sheet_center_x_mm + pad_cx - pad_w / 2.0, 4),
-                                "y1": round(self.config.sheet_center_y_mm + y_c, 4),
-                                "x2": round(self.config.sheet_center_x_mm + pad_cx + pad_w / 2.0, 4),
-                                "y2": round(self.config.sheet_center_y_mm + y_c, 4),
-                                "width": 0.25,
-                                "layer": "F.Cu",
-                                "net_idx": active_net_idx,
-                            }
-                        )
-                        y_c += 0.30
 
-            # RX comb fingers (interdigital tracks)
-            for poly in geom.rx_fingers:
-                _poly_to_segments(poly, rx_net_idx)
-
-            # Back layer 45-degree cross-hatch ground fill
-            for hl in geom.hatch_lines:
+            for seg in gen.expand_copper_segments(tx_net=tx_net, rx_net=rx_net, hatch_net="", layer="F.Cu"):
                 segments_data.append(
                     {
-                        "x1": round(self.config.sheet_center_x_mm + hl.start[0], 4),
-                        "y1": round(self.config.sheet_center_y_mm + hl.start[1], 4),
-                        "x2": round(self.config.sheet_center_x_mm + hl.end[0], 4),
-                        "y2": round(self.config.sheet_center_y_mm + hl.end[1], 4),
-                        "width": hl.width_mm,
-                        "layer": "B.Cu",
-                        "net_idx": 0,
+                        "x1": round(self.config.sheet_center_x_mm + seg.start[0], 4),
+                        "y1": round(self.config.sheet_center_y_mm + seg.start[1], 4),
+                        "x2": round(self.config.sheet_center_x_mm + seg.end[0], 4),
+                        "y2": round(self.config.sheet_center_y_mm + seg.end[1], 4),
+                        "width": round(seg.width_mm, 4),
+                        "layer": seg.layer,
+                        "net_idx": 0 if seg.is_hatch else net_name_to_idx.get(seg.net, 0),
                     }
                 )
 
@@ -727,9 +650,19 @@ class PCBExporter:
                 placed_label_boxes.append(
                     (cand_x - lbl_w / 2.0, cand_y - lbl_h / 2.0, cand_x + lbl_w / 2.0, cand_y + lbl_h / 2.0)
                 )
+                footprint_id = f"TestPoint:TestPoint_THTPad_D{round(tp.pad_diameter_mm, 4)}mm_Drill{round(tp.drill_diameter_mm, 4)}mm"
+                if tp.footprint:
+                    from provider.footprints.importer import load_manifest_entry
+
+                    entry = load_manifest_entry(tp.footprint)
+                    if entry.provenance and entry.provenance.source_file:
+                        lib_name = Path(entry.provenance.source_library).stem
+                        fp_stem = Path(entry.provenance.source_file).stem
+                        footprint_id = f"{lib_name}:{fp_stem}"
                 test_points_data.append(
                     {
                         "name": tp.name,
+                        "footprint_id": footprint_id,
                         "x_mm": round(self.config.sheet_center_x_mm + tp.position_mm[0], 4),
                         "y_mm": round(self.config.sheet_center_y_mm + tp.position_mm[1], 4),
                         "dia_mm": round(tp.pad_diameter_mm, 4),

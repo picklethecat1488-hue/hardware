@@ -775,7 +775,8 @@ def test_regression_bug_creeping_scorpion_866_pcb_test_points_metadata(scope_ser
     tp0 = meta["test_points"][0]
     assert tp0.get("name") == "TP1"
     assert tp0.get("net") == "GND"
-    assert tp0.get("dia") == 1.4
+    assert tp0.get("dia") == 2.0
+    assert tp0.get("drill") == 1.0
     assert "x" in tp0 and "y" in tp0
 
 

@@ -5,7 +5,7 @@ from build123d import Box, Locations
 from model.footprint_library import FootprintSourceKind, LibraryProvenanceModel, VerificationStatus
 from model.wiring import PinSide
 from provider.pcb.footprint import BuildFootprint, Pad, PadShape, PadType, footprint
-from .importer import build_footprint_from_kicad_mod
+from .importer import build_footprint_from_kicad_mod, load_manifest_entry
 
 
 def _manual_ic_prov(
@@ -29,12 +29,6 @@ def _manual_ic_prov(
     )
 
 
-_QFN16_AMP_PROV = _manual_ic_prov(
-    "TQFN-16-EP",
-    "Maxim 21-0136 / MAX98357AETE+ (1.1x1.1mm nominal EP)",
-    mpn="MAX98357AETE+",
-    notes="Differs from KiCad TQFN-16 EP1.23x1.23mm; preserves 1.1x1.1mm exposed pad per Maxim 21-0136.",
-)
 _USBC_PROV = _manual_ic_prov(
     "UJ20-C-H-G-SMT-P16-TR",
     "Same Sky UJ20-C-H-G-SMT-P16-TR mechanical drawing p.3",
@@ -45,29 +39,6 @@ _BGA196_PROV = _manual_ic_prov(
     "BGA-196",
     "Generic 14x14 0.80mm pitch BGA (12x12mm body)",
     notes="Kept for legacy reference tests.",
-)
-_M2_PROV = _manual_ic_prov(
-    "M.2-KEY-M",
-    "Legacy 10-pin M.2 Key-M test fixture (BUG-156)",
-    notes="Retained as test fixture footprint.",
-)
-_FPC30_TAB_PROV = _manual_ic_prov(
-    "FPC-30P-0.5MM-TAB",
-    "Hirose FH12-30S-0.5SH(55) X-mirrored flex mating contact fingers",
-    mpn="FH12-30S-0.5SH(55)",
-    notes="Bare polyimide stiffened finger pattern mirroring J2 pin 1 (+7.25mm) to (-7.25mm) on insertion.",
-)
-_WSON8_PROV = _manual_ic_prov(
-    "WSON-8-8x6mm",
-    "Winbond W25N01GVZEIG 8x6mm WSON-8 (EP 4.3x3.4mm)",
-    mpn="W25N01GVZEIG",
-    notes="EP oriented 4.3x3.4mm matching Winbond land pattern.",
-)
-_WSON10_DLH_PROV = _manual_ic_prov(
-    "WSON-10-DLH0010A",
-    "TI DLH0010A (BQ25185DLHR, 2.2x2.0mm, 0.4mm pitch, EP 0.9x1.5mm)",
-    mpn="BQ25185DLHR",
-    notes="Not present in KiCad 10 stdlib; authored directly from TI DLH0010A package outline.",
 )
 _VFBGA184_PROV = _manual_ic_prov(
     "VFBGA-184-SOT2172-1",
@@ -194,62 +165,64 @@ def fp_qfn24() -> BuildFootprint:
     )
 
 
-@footprint("QFN-16-AMP", dimensions=(3.0, 3.0, 0.75), provenance=_QFN16_AMP_PROV)
+@footprint("QFN-16-AMP", dimensions=(3.0, 3.0, 0.75))
 def fp_qfn16_amp() -> BuildFootprint:
-    """Maxim MAX98357AETE+ 16-lead TQFN (3x3x0.75mm, 0.5mm pitch, pkg 21-0136) with 1.1x1.1mm EP."""
-    with BuildFootprint("QFN-16-AMP", dimensions=(3.0, 3.0, 0.75), provenance=_QFN16_AMP_PROV) as fp:
-        with Locations([(-1.45, -0.75), (-1.45, -0.25), (-1.45, 0.25), (-1.45, 0.75)]):
-            Pad(
-                name=["DIN", "GAIN", "GND", "SD_MODE"],
-                number=["1", "2", "3", "4"],
-                label=["DIN", "GAIN", "GND", "SD_MODE"],
-                size=(0.6, 0.25),
-                shape=PadShape.ROUNDRECT,
-                pad_type=PadType.SMD,
-                side=PinSide.LEFT,
-            )
-        with Locations([(-0.75, 1.45), (-0.25, 1.45), (0.25, 1.45), (0.75, 1.45)]):
-            Pad(
-                name=["NC5", "NC6", "VDD", "VDD_8"],
-                number=["5", "6", "7", "8"],
-                label=["NC", "NC", "VDD", "VDD"],
-                size=(0.25, 0.6),
-                shape=PadShape.ROUNDRECT,
-                pad_type=PadType.SMD,
-                side=PinSide.BOTTOM,
-            )
-        with Locations([(1.45, 0.75), (1.45, 0.25), (1.45, -0.25), (1.45, -0.75)]):
-            Pad(
-                name=["OUTP", "OUTN", "GND_11", "NC12"],
-                number=["9", "10", "11", "12"],
-                label=["SPK+", "SPK-", "GND", "NC"],
-                size=(0.6, 0.25),
-                shape=PadShape.ROUNDRECT,
-                pad_type=PadType.SMD,
-                side=PinSide.RIGHT,
-            )
-        with Locations([(0.75, -1.45), (0.25, -1.45), (-0.25, -1.45), (-0.75, -1.45)]):
-            Pad(
-                name=["NC13", "LRCLK", "GND_15", "BCLK"],
-                number=["13", "14", "15", "16"],
-                label=["NC", "LRCLK", "GND", "BCLK"],
-                size=(0.25, 0.6),
-                shape=PadShape.ROUNDRECT,
-                pad_type=PadType.SMD,
-                side=PinSide.TOP,
-            )
-        with Locations([(0.0, 0.0)]):
-            Pad(
-                name="EP",
-                number="17",
-                label="GND",
-                size=(1.1, 1.1),
-                shape=PadShape.ROUNDRECT,
-                pad_type=PadType.SMD,
-                side=PinSide.BOTTOM,
-            )
-        Box(3.0, 3.0, 0.75)
-    return fp
+    """Maxim MAX98357AETE+ 16-lead TQFN (3x3mm, 0.5mm pitch, EP 1.23x1.23mm) imported from vendored KiCad 10."""
+    qfn16_names = {
+        "1": "DIN",
+        "2": "GAIN",
+        "3": "GND",
+        "4": "SD_MODE",
+        "5": "NC5",
+        "6": "NC6",
+        "7": "VDD",
+        "8": "VDD_8",
+        "9": "OUTP",
+        "10": "OUTN",
+        "11": "GND_11",
+        "12": "NC12",
+        "13": "NC13",
+        "14": "LRCLK",
+        "15": "GND_15",
+        "16": "BCLK",
+        "17": "EP",
+    }
+    qfn16_labels = {
+        "DIN": "DIN",
+        "GAIN": "GAIN",
+        "GND": "GND",
+        "SD_MODE": "SD_MODE",
+        "NC5": "NC",
+        "NC6": "NC",
+        "VDD": "VDD",
+        "VDD_8": "VDD",
+        "OUTP": "SPK+",
+        "OUTN": "SPK-",
+        "GND_11": "GND",
+        "NC12": "NC",
+        "NC13": "NC",
+        "LRCLK": "LRCLK",
+        "GND_15": "GND",
+        "BCLK": "BCLK",
+        "EP": "GND",
+    }
+    qfn16_sides = {
+        **{str(i): PinSide.LEFT for i in range(1, 5)},
+        **{str(i): PinSide.BOTTOM for i in range(5, 9)},
+        **{str(i): PinSide.RIGHT for i in range(9, 13)},
+        **{str(i): PinSide.TOP for i in range(13, 17)},
+        "17": PinSide.BOTTOM,
+    }
+    return build_footprint_from_kicad_mod(
+        "Package_DFN_QFN.pretty/TQFN-16-1EP_3x3mm_P0.5mm_EP1.23x1.23mm.kicad_mod",
+        name="QFN-16-AMP",
+        dimensions=(3.0, 3.0, 0.75),
+        package_code="TQFN-16-EP",
+        datasheet_ref="Maxim 21-0136 / KiCad Package_DFN_QFN/TQFN-16-1EP_3x3mm_P0.5mm_EP1.23x1.23mm",
+        pin_name_map=qfn16_names,
+        pin_label_map=qfn16_labels,
+        pin_side_overrides=qfn16_sides,
+    )
 
 
 @footprint("USB-C-16P", dimensions=(8.94, 6.5, 3.16), provenance=_USBC_PROV)
@@ -357,41 +330,6 @@ def fp_bga196() -> BuildFootprint:
     return fp
 
 
-@footprint("M.2-KEY-M", dimensions=(22.0, 6.0, 3.2), provenance=_M2_PROV)
-def fp_m2_key_m() -> BuildFootprint:
-    """M.2 Key-M legacy connector fixture footprint (retains 10 thru-hole pins for BUG-156)."""
-    with BuildFootprint("M.2-KEY-M", dimensions=(22.0, 6.0, 3.2), provenance=_M2_PROV) as fp:
-        with Locations([(-10.0, 0.0), (-8.0, 0.0)]):
-            Pad(
-                name=["GND", "3V3"],
-                size=(1.2, 1.2),
-                shape=PadShape.CIRCLE,
-                pad_type=PadType.THRU_HOLE,
-                side=PinSide.RIGHT,
-                drill_dia_mm=0.7,
-            )
-        with Locations([(-6.0, 0.0), (-4.0, 0.0), (-2.0, 0.0), (0.0, 0.0)]):
-            Pad(
-                name=["NC0", "NC1", "NC2", "NC3"],
-                size=(1.2, 1.2),
-                shape=PadShape.CIRCLE,
-                pad_type=PadType.THRU_HOLE,
-                side=PinSide.LEFT,
-                drill_dia_mm=0.7,
-            )
-        with Locations([(2.0, 0.0), (4.0, 0.0), (6.0, 0.0), (8.0, 0.0)]):
-            Pad(
-                name=["PETp0", "PETn0", "PERp0", "PERn0"],
-                size=(1.2, 1.2),
-                shape=PadShape.CIRCLE,
-                pad_type=PadType.THRU_HOLE,
-                side=PinSide.RIGHT,
-                drill_dia_mm=0.7,
-            )
-        Box(22.0, 6.0, 3.2)
-    return fp
-
-
 @footprint("FPC-30P-0.5MM", dimensions=(18.1, 5.6, 2.0))
 def fp_fpc_30p_05mm() -> BuildFootprint:
     """Hirose FH12-30S-0.5SH(55) imported from vendored KiCad 10 snapshot."""
@@ -412,79 +350,61 @@ def fp_fpc_30p_05mm() -> BuildFootprint:
     )
 
 
-@footprint("FPC-30P-0.5MM-TAB", dimensions=(18.1, 5.6, 0.2), provenance=_FPC30_TAB_PROV)
+@footprint("FPC-30P-0.5MM-TAB", dimensions=(18.1, 5.6, 0.2))
 def fp_fpc_30p_05mm_tab() -> BuildFootprint:
-    """X-mirrored FPC-30P contact fingers for bottom-contact Hirose FH12-30S-0.5SH(55) mating."""
-    with BuildFootprint("FPC-30P-0.5MM-TAB", dimensions=(18.1, 5.6, 0.2), provenance=_FPC30_TAB_PROV) as fp:
-        signal_locs = [(round(7.25 - i * 0.5, 4), -1.85) for i in range(30)]
-        with Locations(signal_locs):
-            Pad(
-                name=FPC30_PIN_NAMES,
-                number=[str(i + 1) for i in range(30)],
-                label=FPC30_PIN_NAMES,
-                size=(0.30, 1.30),
-                shape=PadShape.RECT,
-                pad_type=PadType.SMD,
-                side=PinSide.BOTTOM,
-            )
-        with Locations([(9.15, 1.40)]):
-            Pad(
-                name="MP1",
-                number="MP",
-                size=(1.80, 2.20),
-                shape=PadShape.RECT,
-                pad_type=PadType.SMD,
-                side=PinSide.RIGHT,
-            )
-        with Locations([(-9.15, 1.40)]):
-            Pad(
-                name="MP2",
-                number="MP",
-                size=(1.80, 2.20),
-                shape=PadShape.RECT,
-                pad_type=PadType.SMD,
-                side=PinSide.LEFT,
-            )
-        Box(18.1, 5.6, 0.2)
-    return fp
+    """Hirose FH12-30S-0.5SH(55) mirrored via manifest.yaml mirror_x/mirror_y for bottom-contact J4 mating."""
+    entry = load_manifest_entry("FPC-30P-0.5MM-TAB")
+    if entry.provenance is None or not entry.provenance.source_file:
+        raise ValueError("FPC-30P-0.5MM-TAB manifest entry must specify provenance.source_file.")
+    return build_footprint_from_kicad_mod(
+        entry.provenance.source_file,
+        name="FPC-30P-0.5MM-TAB",
+        dimensions=(18.1, 5.6, 0.2),
+        package_code="FH12-30S-0.5SH(55)",
+        datasheet_ref="Hirose FH12-30S-0.5SH(55) / KiCad Connector_FFC-FPC (mirrored via manifest.yaml)",
+        mirror_x=entry.mirror_x,
+        mirror_y=entry.mirror_y,
+        pin_name_map={str(i + 1): n for i, n in enumerate(FPC30_PIN_NAMES)},
+        duplicate_pad_name_map={"MP": ["MP1", "MP2"]},
+        pin_label_map={n: n for n in FPC30_PIN_NAMES},
+        pin_side_overrides={
+            **{str(i + 1): PinSide.BOTTOM for i in range(30)},
+            "MP1": PinSide.RIGHT if entry.mirror_x else PinSide.LEFT,
+            "MP2": PinSide.LEFT if entry.mirror_x else PinSide.RIGHT,
+        },
+        notes="X-mirrored flex mating contact fingers derived from vendored KiCad stdlib footprint via manifest.yaml.",
+    )
 
 
-@footprint("WSON-8", dimensions=(8.0, 6.0, 0.8), provenance=_WSON8_PROV)
+@footprint("WSON-8", dimensions=(8.0, 6.0, 0.8))
 def fp_wson8() -> BuildFootprint:
-    """WSON-8 8x6mm SPI/NAND flash package with 4.3x3.4mm EP (Winbond W25N01GV, CCW Y-down)."""
-    with BuildFootprint("WSON-8", dimensions=(8.0, 6.0, 0.8), provenance=_WSON8_PROV) as fp:
-        with Locations([(-3.9, -1.905), (-3.9, -0.635), (-3.9, 0.635), (-3.9, 1.905)]):
-            Pad(
-                name=["1", "2", "3", "4"],
-                number=["1", "2", "3", "4"],
-                label=["CS#", "SO/IO1", "WP#/IO2", "GND"],
-                size=(0.8, 0.5),
-                shape=PadShape.ROUNDRECT,
-                pad_type=PadType.SMD,
-                side=PinSide.LEFT,
-            )
-        with Locations([(3.9, 1.905), (3.9, 0.635), (3.9, -0.635), (3.9, -1.905)]):
-            Pad(
-                name=["5", "6", "7", "8"],
-                number=["5", "6", "7", "8"],
-                label=["SI/IO0", "SCK", "HOLD#/IO3", "VCC"],
-                size=(0.8, 0.5),
-                shape=PadShape.ROUNDRECT,
-                pad_type=PadType.SMD,
-                side=PinSide.RIGHT,
-            )
-        with Locations([(0.0, 0.0)]):
-            Pad(
-                name="EP",
-                number="9",
-                label="PAD",
-                size=(4.3, 3.4),
-                shape=PadShape.ROUNDRECT,
-                pad_type=PadType.SMD,
-                side=PinSide.BOTTOM,
-            )
-        Box(8.0, 6.0, 0.8)
-    return fp
+    """Winbond W25N01GVZEIG 8x6mm WSON-8 (EP 3.4x4.3mm) imported from vendored KiCad 10."""
+    wson8_labels = {
+        "1": "CS#",
+        "2": "SO/IO1",
+        "3": "WP#/IO2",
+        "4": "GND",
+        "5": "SI/IO0",
+        "6": "SCK",
+        "7": "HOLD#/IO3",
+        "8": "VCC",
+        "EP": "PAD",
+    }
+    wson8_sides = {
+        **{str(i): PinSide.LEFT for i in range(1, 5)},
+        **{str(i): PinSide.RIGHT for i in range(5, 9)},
+        "9": PinSide.BOTTOM,
+    }
+    return build_footprint_from_kicad_mod(
+        "Package_SON.pretty/WSON-8-1EP_8x6mm_P1.27mm_EP3.4x4.3mm.kicad_mod",
+        name="WSON-8",
+        dimensions=(8.0, 6.0, 0.8),
+        package_code="WSON-8-8x6mm",
+        datasheet_ref="Winbond W25N01GVZEIG (D2=3.40xE2=4.30mm EP) / KiCad Package_SON",
+        pin_name_map={"9": "EP"},
+        pin_label_map=wson8_labels,
+        pin_side_overrides=wson8_sides,
+    )
 
 
 @footprint("TDFN-8", dimensions=(2.0, 2.0, 0.8))
@@ -506,42 +426,37 @@ def fp_tdfn8() -> BuildFootprint:
     )
 
 
-@footprint("WSON-10-DLH", dimensions=(2.2, 2.0, 0.8), provenance=_WSON10_DLH_PROV)
+@footprint("WSON-10-DLH", dimensions=(2.2, 2.0, 0.8))
 def fp_wson10_dlh() -> BuildFootprint:
-    """TI WSON-10 DLH0010A (2.2x2.0mm, 0.4mm pitch, EP 0.9x1.5mm) for BQ25185DLHR (CCW Y-down)."""
-    with BuildFootprint("WSON-10-DLH", dimensions=(2.2, 2.0, 0.8), provenance=_WSON10_DLH_PROV) as fp:
-        with Locations([(-0.975, -0.8), (-0.975, -0.4), (-0.975, 0.0), (-0.975, 0.4), (-0.975, 0.8)]):
-            Pad(
-                name=["1", "2", "3", "4", "5"],
-                number=["1", "2", "3", "4", "5"],
-                label=["SYS", "BAT", "STAT2", "CE#", "GND"],
-                size=(0.55, 0.20),
-                shape=PadShape.ROUNDRECT,
-                pad_type=PadType.SMD,
-                side=PinSide.LEFT,
-            )
-        with Locations([(0.975, 0.8), (0.975, 0.4), (0.975, 0.0), (0.975, -0.4), (0.975, -0.8)]):
-            Pad(
-                name=["6", "7", "8", "9", "10"],
-                number=["6", "7", "8", "9", "10"],
-                label=["TS/MR", "ILIM/VSET", "ISET", "STAT1", "IN"],
-                size=(0.55, 0.20),
-                shape=PadShape.ROUNDRECT,
-                pad_type=PadType.SMD,
-                side=PinSide.RIGHT,
-            )
-        with Locations([(0.0, 0.0)]):
-            Pad(
-                name="EP",
-                number="11",
-                label="GND",
-                size=(0.9, 1.5),
-                shape=PadShape.RECT,
-                pad_type=PadType.SMD,
-                side=PinSide.BOTTOM,
-            )
-        Box(2.2, 2.0, 0.8)
-    return fp
+    """TI WSON-10 DLH0010A (BQ25185DLHR, 2.2x2.0mm, 0.4mm pitch, EP 0.9x1.5mm) imported from vendored KiCad 10."""
+    wson10_labels = {
+        "1": "SYS",
+        "2": "BAT",
+        "3": "STAT2",
+        "4": "CE#",
+        "5": "GND",
+        "6": "TS/MR",
+        "7": "ILIM/VSET",
+        "8": "ISET",
+        "9": "STAT1",
+        "10": "IN",
+        "EP": "GND",
+    }
+    wson10_sides = {
+        **{str(i): PinSide.LEFT for i in range(1, 6)},
+        **{str(i): PinSide.RIGHT for i in range(6, 11)},
+        "11": PinSide.BOTTOM,
+    }
+    return build_footprint_from_kicad_mod(
+        "Package_DFN_QFN.pretty/Texas_DLH0010A_WSON-10-1EP_2.2x2mm_P0.4mm_EP0.9x1.5mm.kicad_mod",
+        name="WSON-10-DLH",
+        dimensions=(2.2, 2.0, 0.8),
+        package_code="WSON-10-DLH0010A",
+        datasheet_ref="TI DLH0010A (BQ25185DLHR) / KiCad Package_DFN_QFN",
+        pin_name_map={"11": "EP"},
+        pin_label_map=wson10_labels,
+        pin_side_overrides=wson10_sides,
+    )
 
 
 @footprint("TSSOP-24", dimensions=(4.4, 7.8, 1.2))
@@ -554,19 +469,6 @@ def fp_tssop24() -> BuildFootprint:
         package_code="TSSOP-24",
         datasheet_ref="JEDEC MO-153 AD / TI PW0024A / KiCad TSSOP-24_4.4x7.8mm_P0.65mm",
         pin_side_overrides={str(i): PinSide.LEFT if i <= 12 else PinSide.RIGHT for i in range(1, 25)},
-    )
-
-
-@footprint("TSSOP-16", dimensions=(4.4, 5.0, 1.1))
-def fp_tssop16() -> BuildFootprint:
-    """TSSOP-16 (4.4x5.0mm, 0.65mm pitch) imported from vendored KiCad 10."""
-    return build_footprint_from_kicad_mod(
-        "Package_SO.pretty/TSSOP-16_4.4x5mm_P0.65mm.kicad_mod",
-        name="TSSOP-16",
-        dimensions=(4.4, 5.0, 1.1),
-        package_code="TSSOP-16",
-        datasheet_ref="JEDEC MO-153 AB / KiCad TSSOP-16_4.4x5mm_P0.65mm",
-        pin_side_overrides={str(i): PinSide.LEFT if i <= 8 else PinSide.RIGHT for i in range(1, 17)},
     )
 
 
