@@ -10,6 +10,7 @@ from typing import Dict, List, Optional, Sequence
 
 from model.footprint_library import FootprintSourceKind
 from provider.footprints.importer import (
+    KICAD_DEFAULT_VERSION,
     MANIFEST_PATH,
     VENDOR_KICAD_STDLIB_DIR,
     VENDOR_ULTRA_LIBRARIAN_DIR,
@@ -20,6 +21,7 @@ from provider.footprints.importer import (
     parse_kicad_sym,
     register_manifest_entry,
     remove_manifest_entry,
+    vendor_kicad_footprint,
     vendor_ultra_librarian_package,
 )
 
@@ -69,10 +71,30 @@ def setup_footprints_parser() -> argparse.ArgumentParser:
     )
     sub = parser.add_subparsers(dest="action", required=True)
 
-    p_import = sub.add_parser("import", help="Import a local Ultra Librarian .kicad_mod (and optional .kicad_sym).")
-    p_import.add_argument("package", help="Registry package name (e.g. QFN-16-TI-XYZ).")
-    p_import.add_argument("--mod", required=True, type=Path, help="Path to local Ultra Librarian .kicad_mod file.")
-    p_import.add_argument("--sym", type=Path, default=None, help="Optional path to .kicad_sym file.")
+    p_import = sub.add_parser(
+        "import",
+        help="Import a KiCad stdlib footprint (--kicad) or local Ultra Librarian .kicad_mod (--mod).",
+    )
+    p_import.add_argument("package", help="Registry package name (e.g. TP_KEYSTONE_5000 or QFN-16-TI-XYZ).")
+    src_group = p_import.add_mutually_exclusive_group(required=True)
+    src_group.add_argument("--mod", type=Path, default=None, help="Path to local Ultra Librarian .kicad_mod file.")
+    src_group.add_argument(
+        "--kicad",
+        default=None,
+        help="KiCad stdlib relative path (e.g. TestPoint.pretty/TestPoint_Keystone_5000-5004_Miniature.kicad_mod).",
+    )
+    p_import.add_argument(
+        "--kicad-root",
+        type=Path,
+        default=None,
+        help="Override local KiCad footprints root directory (defaults to system KiCad installation).",
+    )
+    p_import.add_argument(
+        "--kicad-version",
+        default=KICAD_DEFAULT_VERSION,
+        help=f"KiCad library version recorded in provenance (default: {KICAD_DEFAULT_VERSION}).",
+    )
+    p_import.add_argument("--sym", type=Path, default=None, help="Optional path to Ultra Librarian .kicad_sym file.")
     p_import.add_argument("--mpn", default=None, help="Manufacturer part number for provenance metadata.")
     p_import.add_argument("--datasheet-url", default=None, help="Optional datasheet URL.")
     p_import.add_argument("--datasheet-ref", default=None, help="Optional datasheet reference label.")
@@ -100,34 +122,89 @@ def setup_footprints_parser() -> argparse.ArgumentParser:
     return parser
 
 
-def _handle_import(args: argparse.Namespace) -> int:
-    """Validate and vendor an Ultra Librarian .kicad_mod (and optional .kicad_sym) for offline use."""
-    parsed_mod = parse_kicad_mod(
-        args.mod,
-        source_kind=FootprintSourceKind.ULTRA_LIBRARIAN,
-        source_library="ultra_librarian",
+def _handle_import_kicad(args: argparse.Namespace) -> int:
+    """Validate and vendor a KiCad stdlib .kicad_mod file for offline use."""
+    if args.sym is not None:
+        print("ERROR: --sym is only supported when importing an Ultra Librarian footprint with --mod.")
+        return 1
+    rel_path = Path(args.kicad)
+    if rel_path.is_absolute() or ".." in rel_path.parts or len(rel_path.parts) < 2:
+        print(f"ERROR: --kicad must be a relative '<Library>.pretty/<Footprint>.kicad_mod' path, got '{args.kicad}'.")
+        return 1
+    try:
+        prov = vendor_kicad_footprint(
+            rel_path.as_posix(),
+            source_root=args.kicad_root,
+            vendor_root=args.vendor_kicad_dir,
+            source_version=args.kicad_version,
+        )
+        dest = args.vendor_kicad_dir / prov.source_file
+        parsed_mod = parse_kicad_mod(
+            dest,
+            source_kind=FootprintSourceKind.KICAD_STDLIB,
+            source_library=prov.source_library,
+            mirror_x=args.mirror_x,
+            mirror_y=args.mirror_y,
+        )
+    except (FileNotFoundError, ValueError) as exc:
+        print(f"ERROR: {exc}")
+        return 1
+
+    prov.mpn = args.mpn
+    prov.datasheet_url = args.datasheet_url
+    prov.datasheet_ref = args.datasheet_ref
+    prov.notes = args.notes
+    register_manifest_entry(
+        args.package,
+        prov,
         mirror_x=args.mirror_x,
         mirror_y=args.mirror_y,
+        manifest_path=args.manifest,
     )
-    sym_count = 0
-    if args.sym is not None:
-        parsed_syms = parse_kicad_sym(
-            args.sym,
+    print(
+        f"Imported '{args.package}' [kicad_stdlib] ({len(parsed_mod.pads)} pads, "
+        f"sha256={prov.sha256[:12] if prov.sha256 else 'none'}) -> {dest}"
+    )
+    if args.emit_python:
+        print(export_declarative_footprint_python(parsed_mod, package_name=args.package))
+    return 0
+
+
+def _handle_import(args: argparse.Namespace) -> int:
+    """Validate and vendor a KiCad stdlib or Ultra Librarian .kicad_mod for offline use."""
+    if args.kicad is not None:
+        return _handle_import_kicad(args)
+    try:
+        parsed_mod = parse_kicad_mod(
+            args.mod,
             source_kind=FootprintSourceKind.ULTRA_LIBRARIAN,
             source_library="ultra_librarian",
+            mirror_x=args.mirror_x,
+            mirror_y=args.mirror_y,
         )
-        sym_count = len(parsed_syms)
+        sym_count = 0
+        if args.sym is not None:
+            parsed_syms = parse_kicad_sym(
+                args.sym,
+                source_kind=FootprintSourceKind.ULTRA_LIBRARIAN,
+                source_library="ultra_librarian",
+            )
+            sym_count = len(parsed_syms)
 
-    prov = vendor_ultra_librarian_package(
-        args.package,
-        args.mod,
-        kicad_sym_path=args.sym,
-        vendor_root=args.vendor_ultra_dir,
-        mpn=args.mpn,
-        datasheet_url=args.datasheet_url,
-        datasheet_ref=args.datasheet_ref,
-        manifest_path=None,
-    )
+        prov = vendor_ultra_librarian_package(
+            args.package,
+            args.mod,
+            kicad_sym_path=args.sym,
+            vendor_root=args.vendor_ultra_dir,
+            mpn=args.mpn,
+            datasheet_url=args.datasheet_url,
+            datasheet_ref=args.datasheet_ref,
+            manifest_path=None,
+        )
+    except (FileNotFoundError, ValueError) as exc:
+        print(f"ERROR: {exc}")
+        return 1
+
     prov.notes = args.notes
     register_manifest_entry(
         args.package,
