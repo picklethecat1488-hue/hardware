@@ -2,11 +2,12 @@
 
 - **UUID**: `b8ab2211-dd36-41fe-b9ca-5b046f51f3f5`
 - **ID**: `BUG-VIBRANT-COCOON-721`
-- **Status**: `RESOLVED`
+- **Status**: `CLOSED`
 - **Severity**: `CRITICAL`
 - **Category**: `PCB`
 - **Component**: `carrier_board`
 - **Resolved**: `2026-12-25 04:11:16 UTC`
+- **Accepted**: `2026-12-25 04:11:32 UTC`
 
 #### Description
 
