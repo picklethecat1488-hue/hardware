@@ -2,11 +2,12 @@
 
 - **UUID**: `e571877e-59ce-436f-9023-a3e09c884eda`
 - **ID**: `BUG-POLLEN-MAYFLY-616`
-- **Status**: `RESOLVED`
+- **Status**: `CLOSED`
 - **Severity**: `CRITICAL`
 - **Category**: `PCB`
 - **Component**: `carrier_board`
 - **Resolved**: `2026-12-25 04:11:47 UTC`
+- **Accepted**: `2026-12-25 04:12:04 UTC`
 
 #### Description
 
