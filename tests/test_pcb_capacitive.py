@@ -137,3 +137,44 @@ def test_regression_bug_darting_mayfly_823_scope_and_cad_render_hollow_prox_loop
     assert pads_cmp is not None
     oversized = [s for s in pads_cmp.solids() if s.bounding_box().size.X > 12.0 and s.bounding_box().size.Y > 30.0]
     assert oversized == []
+
+
+def test_regression_bug_flying_beetle_422_exporter_symmetric_loop_segments() -> None:
+    """Verify BUG-FLYING-BEETLE-422: exporter.py emits symmetric F.Cu LOOP segments without interdigital cap inset."""
+    import re
+    import tempfile
+    from pathlib import Path
+    from projects.carrier_board.provider import CarrierBoardProvider
+    from provider.pcb.exporter import PCBExporter
+
+    prov = CarrierBoardProvider()
+    ft_cfg = prov.flex_tail("flex_tail", None, None).to_pcb_config()
+    exporter = PCBExporter(pcb_config=ft_cfg, wiring=prov.wiring, subassembly="flex_tail")
+
+    with tempfile.TemporaryDirectory() as td:
+        out_path = Path(td) / "flex_tail.kicad_pcb"
+        exporter.export_kicad_pcb(out_path)
+        text = out_path.read_text(encoding="utf-8")
+
+    # Find all 0.3mm-wide F.Cu segments on the horizontal top leg of PROXIMITY_SENSOR
+    cx = ft_cfg.sheet_center_x_mm
+    cy = ft_cfg.sheet_center_y_mm
+    expected_y = round(cy + (3.5 + 41.8 / 2.0), 4)
+    expected_x1 = round(cx - 6.95, 4)
+    expected_x2 = round(cx + 6.95, 4)
+
+    segs = re.findall(
+        r"\(segment\s+\(start\s+([-\d.]+)\s+([-\d.]+)\)\s+\(end\s+([-\d.]+)\s+([-\d.]+)\)\s+\(width\s+([-\d.]+)\)\s+\(layer\s+\"F\.Cu\"\)",
+        text,
+    )
+    top_legs = [
+        (float(x1), float(y1), float(x2), float(y2), float(w))
+        for x1, y1, x2, y2, w in segs
+        if math.isclose(float(w), 0.3, abs_tol=1e-3)
+        and math.isclose(float(y1), expected_y, abs_tol=1e-3)
+        and math.isclose(float(y2), expected_y, abs_tol=1e-3)
+    ]
+    assert len(top_legs) == 1, f"Expected 1 symmetric 0.3mm top loop leg at y={expected_y}, got: {top_legs}"
+    x1, _y1, x2, _y2, _w = top_legs[0]
+    assert math.isclose(x1, expected_x1, abs_tol=1e-3), f"Expected x1={expected_x1}, got {x1}"
+    assert math.isclose(x2, expected_x2, abs_tol=1e-3), f"Expected x2={expected_x2}, got {x2}"
