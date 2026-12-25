@@ -15,6 +15,7 @@ NINA-B312-02B-00 is End of Life (LTB 2026-09-01, last ship 2026-12-01) and uses 
 #### Review Tasks & Functional Checklist
 
 - [ ] <!-- task:af1c04a3 --> Review High-Speed BTLE UART sheet in schematic PDF | `open build/schematics/carrier_board/carrier_board_schematic.pdf`
+- [ ] <!-- task:ff12b7ad --> Verify U11 keepout and pads in carrier_board scope view | `python tools/scope.py projects/carrier_board`
 
 #### Resolution Notes
 
