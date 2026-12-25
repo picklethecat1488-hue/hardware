@@ -12,6 +12,10 @@
 
 Only H8(VDD) and J8(VSS) are connected on U1 (missing VDD, VDD_CORE, VDD_P2/P3/P4, VDD_LDO_*, VDD_SYS, VDD_DCDC/LX/VSS_DCDC, VDD_ANA, VDD_BAT, VDD_USB, VREFH/L, 17 VSS, 3 VSS_P4). BOOT0 (P0_6/C14 ISPMODE_N) is active-LOW but R6 pulls it DOWN to GND (plus JP2+JP3 shorts 3V3 to GND). P2_2 (H3) lacks SAI0_TXD0/PDM0_DATA; BLE (P4_0..3) and SPI0 (P4_12/13/16/17) collide on LP_FLEXCOMM2; BLE UART lines are uncrossed (RX-RX, TX-TX, RTS-RTS, CTS-CTS).
 
+#### Attached Commits
+
+- `740fd307`
+
 #### Review Tasks & Functional Checklist
 
 - [ ] <!-- task:4855c776 --> Inspect MCU Power & Pinout sheets in schematic PDF | `open build/schematics/carrier_board/carrier_board_schematic.pdf`
