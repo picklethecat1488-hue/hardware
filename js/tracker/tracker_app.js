@@ -193,7 +193,20 @@ export function initTrackerApp(ctx = getRuntimeContext()) {
   let currentSort = storage.getItem(sortStorageKey) || "id_desc";
   let lastKnownVersion = null;
   let isUserTyping = false;
+  let isPolling = false;
+  let inFlightMutations = 0;
+  const pendingIssueIds = new Set();
   let pollTimerId = null;
+
+  const syncMutatingControls = () => {
+    const isLocked = activeId !== null && pendingIssueIds.has(activeId);
+    const buttons = doc.querySelectorAll(
+      '[data-action="accept-issue"], [data-action="reject-issue"], [data-action="save-issue"], [data-action="delete-issue"]',
+    );
+    for (const btn of buttons) {
+      btn.disabled = isLocked;
+    }
+  };
 
   const elByField = (suffix) => doc.getElementById(`${cfg.fieldPrefix}-${suffix}`);
 
@@ -328,9 +341,45 @@ export function initTrackerApp(ctx = getRuntimeContext()) {
     }
   };
 
+  const clearActiveIssueForm = () => {
+    resetMarkdownPreviewsToEdit();
+    const idDisp = elByField("id-display") || doc.getElementById(`active-${cfg.fieldPrefix}-id-display`);
+    const activeDisp = doc.getElementById(`active-${cfg.fieldPrefix}-id-display`) || idDisp;
+    const copyActiveBtn = doc.getElementById(`btn-copy-active-${cfg.fieldPrefix}`);
+    if (activeDisp) activeDisp.textContent = "";
+    if (copyActiveBtn) copyActiveBtn.style.display = "none";
+
+    const reviewBanner = doc.getElementById("review-action-banner");
+    if (reviewBanner) reviewBanner.style.display = "none";
+    const rejCard = doc.getElementById("rejection-feedback-card");
+    if (rejCard) rejCard.style.display = "none";
+    const accCard = doc.getElementById("accepted-feedback-card");
+    if (accCard) accCard.style.display = "none";
+
+    for (const suffix of [
+      "title",
+      "component",
+      "description",
+      "steps",
+      "expected",
+      "actual",
+      "logs",
+      "resolution",
+    ]) {
+      const el = elByField(suffix);
+      if (el) el.value = "";
+    }
+    renderAttachmentsGrid(ctx, "attachments-grid", []);
+    renderAttachedCommits([]);
+    renderReviewTasksList(ctx, "review-tasks-list", []);
+    syncMutatingControls();
+    autoResizeAllTextareas();
+  };
+
   const loadActiveIssue = () => {
     const issue = items.find((it) => it.id === activeId);
     if (!issue) {
+      clearActiveIssueForm();
       return;
     }
     resetMarkdownPreviewsToEdit();
@@ -400,6 +449,7 @@ export function initTrackerApp(ctx = getRuntimeContext()) {
     });
     renderAttachedCommits(issue.commit_ids || []);
     renderReviewTasksList(ctx, "review-tasks-list", issue.review_tasks || []);
+    syncMutatingControls();
     autoResizeAllTextareas();
   };
 
@@ -524,66 +574,92 @@ export function initTrackerApp(ctx = getRuntimeContext()) {
     };
   };
 
-  const saveActiveIssue = async () => {
-    let issue = items.find((it) => it.id === activeId);
-    const fields = readFormFields();
+  const saveActiveIssue = async ({ targetId = activeId, showProgress = true } = {}) => {
+    let issue = items.find((it) => it.id === targetId);
+    const shouldApplyForm = targetId === activeId || !issue;
+    const fields = shouldApplyForm ? readFormFields() : null;
 
-    return performActionWithProgress(
-      ctx,
-      async () => {
-        if (!issue) {
-          const newId = await fetchNextIssueId();
-          issue = {
-            id: newId,
-            title: fields.title || `New ${cfg.entityTitle} Report`,
-            status: fields.status || "OPEN",
-            severity: fields.severity || "MEDIUM",
-            category: fields.category || cfg.defaultCategory,
-            component: fields.component,
-            description: fields.description,
-            reproduction_steps: fields.reproduction_steps,
-            expected_behavior: fields.expected_behavior,
-            actual_behavior: fields.actual_behavior,
-            logs: fields.logs,
-            attachments: [],
-            created_at: formatUtcNow(ctx.nowMs()),
-            resolution_notes: fields.resolution_notes,
-          };
-          items.unshift(issue);
-          activeId = newId;
-        } else {
-          issue.title = fields.title || `Untitled ${cfg.entityTitle}`;
-          issue.severity = fields.severity;
-          issue.status = fields.status;
-          issue.category = fields.category;
-          issue.component = fields.component;
-          issue.description = fields.description;
-          issue.reproduction_steps = fields.reproduction_steps;
-          issue.expected_behavior = fields.expected_behavior;
-          issue.actual_behavior = fields.actual_behavior;
-          issue.logs = fields.logs;
-          issue.resolution_notes = fields.resolution_notes;
-        }
+    const runSave = async () => {
+      if (!issue) {
+        const newId = await fetchNextIssueId();
+        issue = {
+          id: newId,
+          title: (fields && fields.title) || `New ${cfg.entityTitle} Report`,
+          status: (fields && fields.status) || "OPEN",
+          severity: (fields && fields.severity) || "MEDIUM",
+          category: (fields && fields.category) || cfg.defaultCategory,
+          component: fields ? fields.component : "",
+          description: fields ? fields.description : "",
+          reproduction_steps: fields ? fields.reproduction_steps : [],
+          expected_behavior: fields ? fields.expected_behavior : "",
+          actual_behavior: fields ? fields.actual_behavior : "",
+          logs: fields ? fields.logs : "",
+          attachments: [],
+          created_at: formatUtcNow(ctx.nowMs()),
+          resolution_notes: fields ? fields.resolution_notes : "",
+        };
+        items.unshift(issue);
+        activeId = newId;
+      } else if (fields) {
+        issue.title = fields.title || `Untitled ${cfg.entityTitle}`;
+        issue.severity = fields.severity;
+        issue.status = fields.status;
+        issue.category = fields.category;
+        issue.component = fields.component;
+        issue.description = fields.description;
+        issue.reproduction_steps = fields.reproduction_steps;
+        issue.expected_behavior = fields.expected_behavior;
+        issue.actual_behavior = fields.actual_behavior;
+        issue.logs = fields.logs;
+        issue.resolution_notes = fields.resolution_notes;
+      }
 
-        const saved = await ctx.postJson(cfg.apiBase, issue);
-        if (saved && saved.id) {
-          Object.assign(issue, saved);
+      const saved = await ctx.postJson(cfg.apiBase, issue);
+      if (saved && saved.id) {
+        Object.assign(issue, saved);
+        if (targetId === activeId || targetId === null) {
           activeId = saved.id;
         }
-        updateMetrics();
-        renderIssueList();
-        updateComponentDatalist();
+      }
+      updateMetrics();
+      renderIssueList();
+      updateComponentDatalist();
+      if (activeId === issue.id) {
         loadActiveIssue();
-        showToast(ctx, `Saved ${cfg.entityKind} ${ (saved && saved.id) || issue.id }`, "success");
-        return saved;
-      },
-      {
-        title: `SAVING ${cfg.entityLabel} REPORT`,
-        description: `Persisting ${cfg.entityKind} ${activeId || "record"} changes...`,
-        stepText: `Saving ${activeId || cfg.entityKind}...`,
-        icon: "💾",
-      },
-    );
+      }
+      if (showProgress) {
+        showToast(ctx, `Saved ${cfg.entityKind} ${(saved && saved.id) || issue.id}`, "success");
+      }
+      return saved;
+    };
+
+    const runTracked = async () => {
+      inFlightMutations += 1;
+      if (targetId) {
+        pendingIssueIds.add(targetId);
+        syncMutatingControls();
+      }
+      try {
+        return await runSave();
+      } finally {
+        inFlightMutations = Math.max(0, inFlightMutations - 1);
+        if (targetId) {
+          pendingIssueIds.delete(targetId);
+        }
+        syncMutatingControls();
+      }
+    };
+
+    if (!showProgress) {
+      return runTracked();
+    }
+
+    return performActionWithProgress(ctx, runTracked, {
+      title: `SAVING ${cfg.entityLabel} REPORT`,
+      description: `Persisting ${cfg.entityKind} ${targetId || "record"} changes...`,
+      stepText: `Saving ${targetId || cfg.entityKind}...`,
+      icon: "💾",
+    });
   };
 
   const createNewIssue = async (prefillCommit = "") => {
@@ -625,17 +701,35 @@ export function initTrackerApp(ctx = getRuntimeContext()) {
     if (!confirmed) return;
 
     const targetId = activeId;
+    if (pendingIssueIds.has(targetId)) return;
     await performActionWithProgress(
       ctx,
       async () => {
-        await ctx.postJson(`${cfg.apiBase}/delete`, { id: targetId });
-        items = items.filter((it) => it.id !== targetId);
-        activeId = items.length > 0 ? items[0].id : null;
-        updateMetrics();
-        renderIssueList();
-        updateComponentDatalist();
-        loadActiveIssue();
-        showToast(ctx, `Deleted ${cfg.entityKind}`, "info");
+        inFlightMutations += 1;
+        pendingIssueIds.add(targetId);
+        syncMutatingControls();
+        try {
+          await ctx.postJson(`${cfg.apiBase}/delete`, { id: targetId });
+          items = items.filter((it) => it.id !== targetId);
+          if (activeId === targetId) {
+            const nextVisible = getVisibleIssues();
+            activeId =
+              nextVisible.length > 0
+                ? nextVisible[0].id
+                : items.length > 0
+                  ? items[0].id
+                  : null;
+          }
+          updateMetrics();
+          renderIssueList();
+          updateComponentDatalist();
+          loadActiveIssue();
+          showToast(ctx, `Deleted ${cfg.entityKind}`, "info");
+        } finally {
+          inFlightMutations = Math.max(0, inFlightMutations - 1);
+          pendingIssueIds.delete(targetId);
+          syncMutatingControls();
+        }
       },
       {
         title: `DELETING ${cfg.entityLabel} REPORT`,
@@ -647,19 +741,23 @@ export function initTrackerApp(ctx = getRuntimeContext()) {
   };
 
   const acceptActiveIssue = async () => {
-    if (!activeId) return;
+    const targetId = activeId;
+    if (!targetId || pendingIssueIds.has(targetId)) return;
     await performActionWithProgress(
       ctx,
       async () => {
+        inFlightMutations += 1;
+        pendingIssueIds.add(targetId);
+        syncMutatingControls();
         try {
-          await saveActiveIssue();
+          await saveActiveIssue({ targetId, showProgress: false });
           const data = await ctx.postJson(`${cfg.apiBase}/accept`, {
-            id: activeId,
+            id: targetId,
             notes: "",
           });
           const updatedRecord = data[cfg.entityKind] || data.bug || data.worm || {};
           if (data.status === "ok") {
-            const issue = items.find((it) => it.id === activeId);
+            const issue = items.find((it) => it.id === targetId);
             if (issue) {
               issue.status = "CLOSED";
               issue.accepted_at = updatedRecord.accepted_at;
@@ -667,10 +765,13 @@ export function initTrackerApp(ctx = getRuntimeContext()) {
                 issue.resolution_notes = updatedRecord.resolution_notes;
               }
             }
-            loadActiveIssue();
-            renderIssueList();
             updateMetrics();
-            showToast(ctx, `${cfg.entityTitle} [${activeId}] accepted and closed.`, "success");
+            renderIssueList();
+            if (activeId === targetId) {
+              loadActiveIssue();
+            }
+            ensureActiveVisible();
+            showToast(ctx, `${cfg.entityTitle} [${targetId}] accepted and closed.`, "success");
           } else {
             showToast(ctx, data.error || `Failed to accept ${cfg.entityKind}`, "error");
           }
@@ -680,44 +781,55 @@ export function initTrackerApp(ctx = getRuntimeContext()) {
             `Error accepting ${cfg.entityKind}: ${(err && err.message) || err}`,
             "error",
           );
+        } finally {
+          inFlightMutations = Math.max(0, inFlightMutations - 1);
+          pendingIssueIds.delete(targetId);
+          syncMutatingControls();
         }
       },
       {
         title: `ACCEPTING ${cfg.entityLabel} REPORT`,
-        description: `Marking ${cfg.entityKind} ${activeId} as verified / closed...`,
-        stepText: `Accepting ${activeId}...`,
+        description: `Marking ${cfg.entityKind} ${targetId} as verified / closed...`,
+        stepText: `Accepting ${targetId}...`,
         icon: "✓",
       },
     );
   };
 
   const rejectActiveIssue = async () => {
-    if (!activeId) return;
+    const targetId = activeId;
+    if (!targetId || pendingIssueIds.has(targetId)) return;
+    const resEl = elByField("resolution");
+    const currentNotes = resEl ? String(resEl.value || "").trim() : "";
     await performActionWithProgress(
       ctx,
       async () => {
+        inFlightMutations += 1;
+        pendingIssueIds.add(targetId);
+        syncMutatingControls();
         try {
-          const resEl = elByField("resolution");
-          const currentNotes = resEl ? String(resEl.value || "").trim() : "";
-          await saveActiveIssue();
+          await saveActiveIssue({ targetId, showProgress: false });
           const data = await ctx.postJson(`${cfg.apiBase}/reject`, {
-            id: activeId,
+            id: targetId,
             notes: currentNotes,
           });
           const updatedRecord = data[cfg.entityKind] || data.bug || data.worm || {};
           if (data.status === "ok") {
-            const issue = items.find((it) => it.id === activeId);
+            const issue = items.find((it) => it.id === targetId);
             if (issue) {
               issue.status = "OPEN";
               issue.rejected_at = updatedRecord.rejected_at;
               issue.rejection_notes = updatedRecord.rejection_notes;
             }
-            loadActiveIssue();
-            renderIssueList();
             updateMetrics();
+            renderIssueList();
+            if (activeId === targetId) {
+              loadActiveIssue();
+            }
+            ensureActiveVisible();
             showToast(
               ctx,
-              `${cfg.entityTitle} [${activeId}] rejected and reopened.`,
+              `${cfg.entityTitle} [${targetId}] rejected and reopened.`,
               "info",
             );
           } else {
@@ -729,19 +841,24 @@ export function initTrackerApp(ctx = getRuntimeContext()) {
             `Error rejecting ${cfg.entityKind}: ${(err && err.message) || err}`,
             "error",
           );
+        } finally {
+          inFlightMutations = Math.max(0, inFlightMutations - 1);
+          pendingIssueIds.delete(targetId);
+          syncMutatingControls();
         }
       },
       {
         title: `REJECTING ${cfg.entityLabel} REPORT`,
-        description: `Reopening ${cfg.entityKind} ${activeId} and saving review notes...`,
-        stepText: `Rejecting ${activeId}...`,
+        description: `Reopening ${cfg.entityKind} ${targetId} and saving review notes...`,
+        stepText: `Rejecting ${targetId}...`,
         icon: "✕",
       },
     );
   };
 
   const attachCommitToActive = async () => {
-    if (!activeId) return;
+    const targetId = activeId;
+    if (!targetId) return;
     const input = doc.getElementById("input-attach-commit");
     const commitSha = input ? String(input.value || "").trim() : "";
     if (!commitSha) {
@@ -753,17 +870,19 @@ export function initTrackerApp(ctx = getRuntimeContext()) {
       async () => {
         try {
           const data = await ctx.postJson(`${cfg.apiBase}/attach_commit`, {
-            id: activeId,
+            id: targetId,
             commit_id: commitSha,
           });
           const updatedRecord = data[cfg.entityKind] || data.bug || data.worm || {};
           if (data.status === "ok") {
-            const issue = items.find((it) => it.id === activeId);
+            const issue = items.find((it) => it.id === targetId);
             if (issue) {
               issue.commit_ids = updatedRecord.commit_ids || [];
-              renderAttachedCommits(issue.commit_ids);
+              if (activeId === targetId) {
+                renderAttachedCommits(issue.commit_ids);
+              }
             }
-            if (input) input.value = "";
+            if (input && activeId === targetId) input.value = "";
             showToast(ctx, `Attached commit ${commitSha}`, "success");
           } else {
             showToast(ctx, data.error || "Failed to attach commit", "error");
@@ -774,7 +893,7 @@ export function initTrackerApp(ctx = getRuntimeContext()) {
       },
       {
         title: "ATTACHING COMMIT",
-        description: `Linking commit ${commitSha} to ${activeId}...`,
+        description: `Linking commit ${commitSha} to ${targetId}...`,
         stepText: `Updating ${cfg.entityKind} commit linkages...`,
         icon: "🔗",
       },
@@ -868,7 +987,7 @@ export function initTrackerApp(ctx = getRuntimeContext()) {
           }
           issue.attachments.push(att);
           renderAttachmentsGrid(ctx, "attachments-grid", issue.attachments);
-          await saveActiveIssue();
+          await saveActiveIssue({ targetId: issue.id, showProgress: false });
           showToast(ctx, `Attached ${att.filename}`, "success");
         }
       },
@@ -966,16 +1085,23 @@ export function initTrackerApp(ctx = getRuntimeContext()) {
   };
 
   const pollForExternalUpdates = async () => {
+    if (isPolling || inFlightMutations > 0) {
+      return;
+    }
+    isPolling = true;
     try {
       const data = await ctx.fetchJson(cfg.versionEndpoint);
-      if (!data) return;
+      if (!data || inFlightMutations > 0) return;
       if (lastKnownVersion === null) {
         lastKnownVersion = data.version;
         return;
       }
       if (data.version !== lastKnownVersion) {
-        lastKnownVersion = data.version;
         const dbPayload = await ctx.fetchJson(cfg.databaseEndpoint);
+        if (inFlightMutations > 0) {
+          return;
+        }
+        lastKnownVersion = data.version;
         items = extractCollection(dbPayload).map((it) => ({ ...it }));
         updateMetrics();
         renderIssueList();
@@ -992,6 +1118,8 @@ export function initTrackerApp(ctx = getRuntimeContext()) {
       }
     } catch {
       // Ignore transient background polling glitches
+    } finally {
+      isPolling = false;
     }
   };
 
