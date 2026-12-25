@@ -15,6 +15,7 @@ U9 wires VBUS(5V) to pin 20 (GND), 3V3 to pin 4 (GND) and pin 19 (VCC), USB_DP/D
 #### Review Tasks & Functional Checklist
 
 - [ ] <!-- task:6c2b1798 --> Review U9 USB-UART sheet in carrier_board schematic PDF | `open build/schematics/carrier_board/carrier_board_schematic.pdf`
+- [ ] <!-- task:b189c9d3 --> Verify U9 QFN-32 footprint in scope | `python tools/scope.py footprints/QFN-32`
 
 #### Resolution Notes
 
