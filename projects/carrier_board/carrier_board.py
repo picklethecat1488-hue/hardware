@@ -42,6 +42,7 @@ from model.pcb import (
     PCBDesignRulesModel,
     RuleSeverity,
     RuleSeveritiesModel,
+    DifferentialPairModel,
     NetClassModel,
     FlexZoneModel,
     PCBObstacleModel,
@@ -311,6 +312,26 @@ def build_carrier_board_net_classes() -> List[NetClassModel]:
             via_drill_mm=0.16,
             interface_type="digital",
             single_nets=["I2C_SDA", "I2C_SCL"],
+        ),
+        NetClassModel(
+            name="USB_DIFF_90",
+            trace_width_mm=0.14,
+            clearance_mm=0.14,
+            via_dia_mm=0.36,
+            via_drill_mm=0.16,
+            interface_type="usb",
+            description="90-ohm differential microstrip USB 2.0 pair (W=0.14mm, S=0.14mm over In1.Cu)",
+            diff_pairs=[
+                DifferentialPairModel(
+                    name="USB_DP_DM",
+                    pos_net="USB_DP",
+                    neg_net="USB_DM",
+                    target_impedance_ohms=90.0,
+                    impedance_tolerance_percent=10.0,
+                    max_intra_pair_skew_mm=0.15,
+                    max_via_count=2,
+                )
+            ],
         ),
         NetClassModel(
             name="PWR_3V3",

@@ -1298,13 +1298,25 @@ def get_carrier_board_traces() -> List[TraceSegmentModel]:
             )
             make_trace("CBUS4")
 
+        # Net CC1 [In4.Cu] (routed beneath USB_DIFF_90 F.Cu trunk and B.Cu power/status nets)
+        with BuildLine():
+            Polyline(
+                (-21.8, -1.65),
+                (-21.5, -1.65),
+                (-21.5, -4.5),
+                (-17.625, -4.5),
+                (-17.625, -3.75),
+            )
+            make_trace("CC1", layer="In4.Cu")
+
         # Net CC1 [F.Cu]
         with BuildLine():
             Polyline(
                 (-22.45, -1.25),
-                (-17.5, -1.25),
-                (-17.5, -4.5),
+                (-22.0, -1.65),
+                (-21.8, -1.65),
             )
+            Line((-17.625, -3.75), (-17.5, -4.5))
             make_trace("CC1")
 
         # Net CC2 [F.Cu]
@@ -2083,16 +2095,18 @@ def get_carrier_board_traces() -> List[TraceSegmentModel]:
 
         # Net FTDI_3V3 [B.Cu]
         with BuildLine():
-            Line((-18.25, -28.25), (-19.75, -28.25))
+            Polyline(
+                (-18.25, -28.25),
+                (-20.48, -28.25),
+                (-20.48, -28.09),
+            )
             make_trace("FTDI_3V3", layer="B.Cu")
 
         # Net FTDI_3V3 [F.Cu]
         with BuildLine():
             Line((-18.25, -29.5625), (-18.25, -28.25))
             Polyline(
-                (-19.75, -28.25),
-                (-19.75, -28.0),
-                (-20.5, -28.0),
+                (-20.48, -28.09),
                 (-20.5, -27.75),
                 (-22.5, -27.75),
                 (-22.5, -27.2),
@@ -2281,6 +2295,11 @@ def get_carrier_board_traces() -> List[TraceSegmentModel]:
         with BuildLine():
             Line((0.0, 2.5), (0.0, 1.5))
             make_trace("GND", width_mm=0.08)
+
+        # Net GND [In4.Cu] (USB_DIFF_90 return stitch ties)
+        with BuildLine():
+            Polyline((-21.0, -1.15), (-20.4, -1.15), (-20.4, 1.15), (-21.3, 1.15), (-22.0, 3.25))
+            make_trace("GND", layer="In4.Cu")
 
         # Net GND [F.Cu]
         with BuildLine():
@@ -4627,64 +4646,43 @@ def get_carrier_board_traces() -> List[TraceSegmentModel]:
             )
             make_trace("UART0_TXD")
 
-        # Net USB_DM [B.Cu]
+        # Net USB_DM [B.Cu] (J3 DN2<->DN1 strap)
         with BuildLine():
-            Line((-19.75, -1.75), (-19.75, -0.75))
-            make_trace("USB_DM", layer="B.Cu")
+            Line((-21.6, -0.75), (-21.6, 0.25))
+            make_trace("USB_DM", layer="B.Cu", width_mm=0.14)
 
-        # Net USB_DM [F.Cu]
+        # Net USB_DM [F.Cu] (90-ohm differential pair trunk, W=0.14mm, S=0.14mm with USB_DP)
         with BuildLine():
             Polyline(
                 (-18.75, -29.5625),
-                (-18.75, -27.75),
-                (-19.0, -27.75),
-                (-19.0, -27.5),
-                (-19.75, -27.5),
-                (-19.75, -1.75),
-            )
-            Line((-19.75, -0.75), (-22.45, -0.75))
-            make_trace("USB_DM")
-
-        # Net USB_DM [F.Cu]
-        with BuildLine():
-            Polyline(
-                (-22.45, -0.75),
-                (-20.75, -0.75),
-                (-20.75, 0.25),
+                (-18.75, -29.504),
+                (-19.86, -28.394),
+                (-19.86, 0.25),
                 (-22.45, 0.25),
             )
-            make_trace("USB_DM")
+            Line((-22.45, -0.75), (-21.6, -0.75))
+            make_trace("USB_DM", width_mm=0.14)
 
-        # Net USB_DP [B.Cu]
+        # Net USB_DP [B.Cu] (J3 DP1<->DP2 strap)
         with BuildLine():
-            Line((-21.5, -0.25), (-21.5, 0.75))
-            make_trace("USB_DP", layer="B.Cu")
+            Line((-21.05, -0.25), (-21.05, 0.75))
+            make_trace("USB_DP", layer="B.Cu", width_mm=0.14)
 
-        # Net USB_DP [B.Cu]
-        with BuildLine():
-            Line((-21.5, -0.25), (-21.5, -4.25))
-            make_trace("USB_DP", layer="B.Cu")
-
-        # Net USB_DP [F.Cu]
-        with BuildLine():
-            Line((-22.45, -0.25), (-21.5, -0.25))
-            Line((-22.45, 0.75), (-21.5, 0.75))
-            make_trace("USB_DP")
-
-        # Net USB_DP [F.Cu]
+        # Net USB_DP [F.Cu] (90-ohm differential pair trunk, W=0.14mm, S=0.14mm with USB_DM; length-matched)
         with BuildLine():
             Polyline(
-                (-21.5, -4.25),
-                (-21.5, -11.5),
-                (-21.25, -11.75),
-                (-21.25, -26.5),
-                (-20.0, -27.75),
-                (-19.5, -27.75),
-                (-19.5, -28.0),
-                (-19.25, -28.25),
                 (-19.25, -29.5625),
+                (-19.25, -29.4),
+                (-20.14, -28.51),
+                (-20.14, -0.25),
+                (-20.4, -0.25),
+                (-20.4, -0.68),
+                (-21.0, -0.68),
+                (-21.0, -0.25),
+                (-22.45, -0.25),
             )
-            make_trace("USB_DP")
+            Line((-22.45, 0.75), (-21.05, 0.75))
+            make_trace("USB_DP", width_mm=0.14)
 
         # Net VBAT [B.Cu]
         with BuildLine():
@@ -5793,6 +5791,14 @@ def get_carrier_board_vias() -> List[ViaModel]:
             "FLEX0_A_IO3",
             at=(14.25, -0.75),
         )
+        Via(
+            "CC1",
+            at=(-21.8, -1.65),
+        )
+        Via(
+            "CC1",
+            at=(-17.625, -3.75),
+        )
         # Net FTDI_3V3 vias
         Via(
             "FTDI_3V3",
@@ -5800,7 +5806,7 @@ def get_carrier_board_vias() -> List[ViaModel]:
         )
         Via(
             "FTDI_3V3",
-            at=(-19.75, -28.25),
+            at=(-20.48, -28.09),
         )
         # Net FTDI_BOOT0 vias
         Via(
@@ -6017,6 +6023,14 @@ def get_carrier_board_vias() -> List[ViaModel]:
         Via(
             "GND",
             at=(-22.0, -3.25),
+        )
+        Via(
+            "GND",
+            at=(-21.0, -1.15),
+        )
+        Via(
+            "GND",
+            at=(-21.3, 1.15),
         )
         Via(
             "GND",
@@ -6822,24 +6836,20 @@ def get_carrier_board_vias() -> List[ViaModel]:
         # Net USB_DM vias
         Via(
             "USB_DM",
-            at=(-19.75, -1.75),
+            at=(-21.6, -0.75),
         )
         Via(
             "USB_DM",
-            at=(-19.75, -0.75),
+            at=(-21.6, 0.25),
         )
         # Net USB_DP vias
         Via(
             "USB_DP",
-            at=(-21.5, -0.25),
+            at=(-21.05, -0.25),
         )
         Via(
             "USB_DP",
-            at=(-21.5, 0.75),
-        )
-        Via(
-            "USB_DP",
-            at=(-21.5, -4.25),
+            at=(-21.05, 0.75),
         )
         # Net VBAT vias
         Via(
