@@ -2,12 +2,12 @@
 
 - **UUID**: `a04deddb-f0cf-4387-b67d-3a9810db8670`
 - **ID**: `BUG-PROBOSCID-MOTH-729`
-- **Status**: `RESOLVED`
+- **Status**: `CLOSED`
 - **Severity**: `HIGH`
 - **Category**: `PCB`
 - **Component**: `carrier_board`
 - **Resolved**: `2026-12-25 04:08:51 UTC`
-- **Accepted**: `2026-12-25 04:08:46 UTC`
+- **Accepted**: `2026-12-25 04:09:11 UTC`
 
 #### Description
 
