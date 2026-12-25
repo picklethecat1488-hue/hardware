@@ -15,6 +15,7 @@ Only H8(VDD) and J8(VSS) are connected on U1 (missing VDD, VDD_CORE, VDD_P2/P3/P
 #### Review Tasks & Functional Checklist
 
 - [ ] <!-- task:4855c776 --> Inspect MCU Power & Pinout sheets in schematic PDF | `open build/schematics/carrier_board/carrier_board_schematic.pdf`
+- [ ] <!-- task:fcf08623 --> Verify 0 DRC violations on carrier_board in KiCad 10 | `kicad-cli pcb drc build/board/carrier_board/carrier_board.kicad_pcb`
 
 #### Resolution Notes
 
