@@ -2,11 +2,12 @@
 
 - **UUID**: `2cf6c117-5ce1-4820-b43b-f6945891b1b9`
 - **ID**: `BUG-METALLIC-SAWFLY-759`
-- **Status**: `RESOLVED`
+- **Status**: `CLOSED`
 - **Severity**: `HIGH`
 - **Category**: `PCB`
 - **Component**: `carrier_board`
 - **Resolved**: `2026-12-25 04:07:59 UTC`
+- **Accepted**: `2026-12-25 04:08:17 UTC`
 
 #### Description
 
