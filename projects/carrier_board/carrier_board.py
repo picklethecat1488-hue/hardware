@@ -956,7 +956,7 @@ class CarrierBoardPCBListing:
             with Locations((-6.5, -5.8)):
                 SilkscreenText("• Pin 1", layer="F.SilkS", font_size=0.8, thickness=0.12)
             # U2 QFN pin-1 indicator
-            with Locations((15.0, -6.5)):
+            with Locations((15.0, -7.1)):
                 SilkscreenText("• Pin 1", layer="B.SilkS", font_size=0.8, thickness=0.12, mirror=True)
             # U11 BTLE module alignment markers and antenna keepout outline (BUG-214)
             with Locations((-5.0, -41.0), (5.0, -41.0)):
@@ -976,9 +976,9 @@ class CarrierBoardPCBListing:
                 SilkscreenText("•", layer="F.SilkS", font_size=0.8, thickness=0.12)
             with Locations((20.8, -39.5), (12.2, -37.8)):
                 SilkscreenText("•", layer="F.SilkS", font_size=0.8, thickness=0.12)
-            # D2-D7 cathode polarity bars (pin 2 is +X side at x=4.80; offset +0.75mm in Y for >=0.70mm pad clearance)
+            # D2-D7 cathode polarity bars (pin 2 at x=4.83; offset +0.90mm in Y to clear KiCad 0603 pad height)
             for led_y in (-24.0, -22.0, -20.0, -18.0, -16.0, -14.0):
-                SilkscreenLine((4.65, led_y + 0.75), (5.05, led_y + 0.75), layer="F.SilkS", thickness=0.12)
+                SilkscreenLine((4.65, led_y + 0.90), (5.05, led_y + 0.90), layer="F.SilkS", thickness=0.12)
 
             # Component Reference Designators (BUG-066)
             # Active ICs and Primary Modules

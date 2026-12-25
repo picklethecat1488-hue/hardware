@@ -31,42 +31,12 @@ def _manual_smd_prov(
     )
 
 
-_0402_PROV = _manual_smd_prov(
-    "0402",
-    "IPC-7351B / EIA 0402 (1005 Metric)",
-    notes="Retains 0.6x0.5mm pad geometry at +/-0.50mm pitch for routed carrier_board clearance parity.",
-)
-_0603_PROV = _manual_smd_prov(
-    "0603",
-    "IPC-7351B / EIA 0603 (1608 Metric)",
-    notes="Retains 0.8x0.8mm pad geometry at +/-0.80mm pitch for routed carrier_board clearance parity.",
-)
-_0805_PROV = _manual_smd_prov(
-    "0805",
-    "IPC-7351B / EIA 0805 (2012 Metric)",
-    notes="Retains 1.0x1.25mm pad geometry at +/-1.00mm pitch.",
-)
-_1206_PROV = _manual_smd_prov(
-    "1206",
-    "IPC-7351B / EIA 1206 (3216 Metric)",
-    notes="Retains 1.1x1.6mm pad geometry at +/-1.50mm pitch.",
-)
-_SOD123_PROV = _manual_smd_prov(
-    "SOD-123",
-    "JEDEC SOD-123 / D_SOD-123",
-    notes="Retains 0.9x1.0mm pad geometry at +/-1.40mm pitch (KiCad uses +/-1.65mm).",
-)
 _SPK_PROV = _manual_smd_prov(
     "SPK-CDS-13138-SMT",
     "Same Sky CDS-13138-SMT-TR (13x13x4mm, 8-ohm dynamic speaker)",
     mpn="CDS-13138-SMT-TR",
     status=VerificationStatus.FALLBACK_PROVISIONAL,
     notes="Verify exact pad span against Same Sky CDS-13138-SMT-TR mechanical PDF prior to stencil release.",
-)
-_FPC15_PROV = _manual_smd_prov(
-    "FPC-15P-0.5MM",
-    "15-position 0.50mm pitch bottom-contact FPC connector",
-    notes="Compact 10.5x4.0mm footprint with 1.4x2.0mm MP pads.",
 )
 
 
@@ -88,52 +58,56 @@ def fp_sw_push_smd() -> BuildFootprint:
     return fp
 
 
-@footprint("0402", dimensions=(1.0, 0.5, 0.35), provenance=_0402_PROV)
+@footprint("0402", dimensions=(1.05, 0.54, 0.35))
 def fp_0402() -> BuildFootprint:
-    """EIA 0402 / metric 1005 passive chip resistor or capacitor."""
-    with BuildFootprint("0402", dimensions=(1.0, 0.5, 0.35), provenance=_0402_PROV) as fp:
-        with Locations([(-0.5, 0.0)]):
-            Pad(name="1", size=(0.6, 0.5), shape=PadShape.ROUNDRECT, pad_type=PadType.SMD, side=PinSide.LEFT)
-        with Locations([(0.5, 0.0)]):
-            Pad(name="2", size=(0.6, 0.5), shape=PadShape.ROUNDRECT, pad_type=PadType.SMD, side=PinSide.RIGHT)
-        Box(1.0, 0.5, 0.35)
-    return fp
+    """EIA 0402 / metric 1005 chip passive imported from vendored KiCad 10."""
+    return build_footprint_from_kicad_mod(
+        "Resistor_SMD.pretty/R_0402_1005Metric.kicad_mod",
+        name="0402",
+        dimensions=(1.05, 0.54, 0.35),
+        package_code="R_0402_1005Metric",
+        datasheet_ref="IPC-7351B / KiCad Resistor_SMD/R_0402_1005Metric",
+        pin_side_overrides={"1": PinSide.LEFT, "2": PinSide.RIGHT},
+    )
 
 
-@footprint("0603", dimensions=(1.6, 0.8, 0.45), provenance=_0603_PROV)
+@footprint("0603", dimensions=(1.6, 0.825, 0.45))
 def fp_0603() -> BuildFootprint:
-    """EIA 0603 / metric 1608 passive chip resistor or capacitor."""
-    with BuildFootprint("0603", dimensions=(1.6, 0.8, 0.45), provenance=_0603_PROV) as fp:
-        with Locations([(-0.8, 0.0)]):
-            Pad(name="1", size=(0.8, 0.8), shape=PadShape.ROUNDRECT, pad_type=PadType.SMD, side=PinSide.LEFT)
-        with Locations([(0.8, 0.0)]):
-            Pad(name="2", size=(0.8, 0.8), shape=PadShape.ROUNDRECT, pad_type=PadType.SMD, side=PinSide.RIGHT)
-        Box(1.6, 0.8, 0.45)
-    return fp
+    """EIA 0603 / metric 1608 chip passive imported from vendored KiCad 10."""
+    return build_footprint_from_kicad_mod(
+        "Resistor_SMD.pretty/R_0603_1608Metric.kicad_mod",
+        name="0603",
+        dimensions=(1.6, 0.825, 0.45),
+        package_code="R_0603_1608Metric",
+        datasheet_ref="IPC-7351B / KiCad Resistor_SMD/R_0603_1608Metric",
+        pin_side_overrides={"1": PinSide.LEFT, "2": PinSide.RIGHT},
+    )
 
 
-@footprint("0805", dimensions=(2.0, 1.25, 0.6), provenance=_0805_PROV)
+@footprint("0805", dimensions=(2.0, 1.25, 0.6))
 def fp_0805() -> BuildFootprint:
-    """EIA 0805 / metric 2012 passive chip resistor or capacitor."""
-    with BuildFootprint("0805", dimensions=(2.0, 1.25, 0.6), provenance=_0805_PROV) as fp:
-        with Locations([(-1.0, 0.0)]):
-            Pad(name="1", size=(1.0, 1.25), shape=PadShape.ROUNDRECT, pad_type=PadType.SMD, side=PinSide.LEFT)
-        with Locations([(1.0, 0.0)]):
-            Pad(name="2", size=(1.0, 1.25), shape=PadShape.ROUNDRECT, pad_type=PadType.SMD, side=PinSide.RIGHT)
-        Box(2.0, 1.25, 0.6)
-    return fp
+    """EIA 0805 / metric 2012 chip passive imported from vendored KiCad 10."""
+    return build_footprint_from_kicad_mod(
+        "Resistor_SMD.pretty/R_0805_2012Metric.kicad_mod",
+        name="0805",
+        dimensions=(2.0, 1.25, 0.6),
+        package_code="R_0805_2012Metric",
+        datasheet_ref="IPC-7351B / KiCad Resistor_SMD/R_0805_2012Metric",
+        pin_side_overrides={"1": PinSide.LEFT, "2": PinSide.RIGHT},
+    )
 
 
-@footprint("1206", dimensions=(3.2, 1.6, 0.8), provenance=_1206_PROV)
+@footprint("1206", dimensions=(3.2, 1.6, 0.8))
 def fp_1206() -> BuildFootprint:
-    """EIA 1206 / metric 3216 passive chip resistor or capacitor."""
-    with BuildFootprint("1206", dimensions=(3.2, 1.6, 0.8), provenance=_1206_PROV) as fp:
-        with Locations([(-1.5, 0.0)]):
-            Pad(name="1", size=(1.1, 1.6), shape=PadShape.ROUNDRECT, pad_type=PadType.SMD, side=PinSide.LEFT)
-        with Locations([(1.5, 0.0)]):
-            Pad(name="2", size=(1.1, 1.6), shape=PadShape.ROUNDRECT, pad_type=PadType.SMD, side=PinSide.RIGHT)
-        Box(3.2, 1.6, 0.8)
-    return fp
+    """EIA 1206 / metric 3216 chip passive imported from vendored KiCad 10."""
+    return build_footprint_from_kicad_mod(
+        "Resistor_SMD.pretty/R_1206_3216Metric.kicad_mod",
+        name="1206",
+        dimensions=(3.2, 1.6, 0.8),
+        package_code="R_1206_3216Metric",
+        datasheet_ref="IPC-7351B / KiCad Resistor_SMD/R_1206_3216Metric",
+        pin_side_overrides={"1": PinSide.LEFT, "2": PinSide.RIGHT},
+    )
 
 
 @footprint("SOT-23", dimensions=(2.9, 1.3, 1.0))
@@ -188,30 +162,18 @@ def fp_sot23_6() -> BuildFootprint:
     )
 
 
-@footprint("SOD-123", dimensions=(2.7, 1.6, 1.2), provenance=_SOD123_PROV)
+@footprint("SOD-123", dimensions=(2.7, 1.6, 1.2))
 def fp_sod123() -> BuildFootprint:
-    """SOD-123 surface mount diode."""
-    with BuildFootprint("SOD-123", dimensions=(2.7, 1.6, 1.2), provenance=_SOD123_PROV) as fp:
-        with Locations([(-1.4, 0.0)]):
-            Pad(
-                name="1",
-                label="K",
-                size=(0.9, 1.0),
-                shape=PadShape.ROUNDRECT,
-                pad_type=PadType.SMD,
-                side=PinSide.LEFT,
-            )
-        with Locations([(1.4, 0.0)]):
-            Pad(
-                name="2",
-                label="A",
-                size=(0.9, 1.0),
-                shape=PadShape.ROUNDRECT,
-                pad_type=PadType.SMD,
-                side=PinSide.RIGHT,
-            )
-        Box(2.7, 1.6, 1.2)
-    return fp
+    """SOD-123 surface mount diode imported from vendored KiCad 10."""
+    return build_footprint_from_kicad_mod(
+        "Diode_SMD.pretty/D_SOD-123.kicad_mod",
+        name="SOD-123",
+        dimensions=(2.7, 1.6, 1.2),
+        package_code="SOD-123",
+        datasheet_ref="JEDEC SOD-123 / KiCad Diode_SMD/D_SOD-123",
+        pin_label_map={"1": "K", "2": "A"},
+        pin_side_overrides={"1": PinSide.LEFT, "2": PinSide.RIGHT},
+    )
 
 
 @footprint("XTAL-3225-4P", dimensions=(3.2, 2.5, 0.8))
@@ -273,25 +235,22 @@ def fp_led_rgb_4p() -> BuildFootprint:
     )
 
 
-@footprint("FPC-15P-0.5MM", dimensions=(10.5, 4.0, 1.2), provenance=_FPC15_PROV)
+@footprint("FPC-15P-0.5MM", dimensions=(10.6, 5.6, 2.0))
 def fp_fpc_15p_05mm() -> BuildFootprint:
-    """15-position 0.5mm pitch bottom-contact FPC connector."""
-    with BuildFootprint("FPC-15P-0.5MM", dimensions=(10.5, 4.0, 1.2), provenance=_FPC15_PROV) as fp:
-        signal_locs = [(-3.5 + i * 0.5, -1.2) for i in range(15)]
-        with Locations(signal_locs):
-            Pad(
-                name=[str(i + 1) for i in range(15)],
-                size=(0.3, 1.2),
-                shape=PadShape.ROUNDRECT,
-                pad_type=PadType.SMD,
-                side=PinSide.BOTTOM,
-            )
-        with Locations([(-4.8, 0.5)]):
-            Pad(name="MP1", size=(1.4, 2.0), shape=PadShape.ROUNDRECT, pad_type=PadType.SMD, side=PinSide.LEFT)
-        with Locations([(4.8, 0.5)]):
-            Pad(name="MP2", size=(1.4, 2.0), shape=PadShape.ROUNDRECT, pad_type=PadType.SMD, side=PinSide.RIGHT)
-        Box(10.5, 4.0, 1.2)
-    return fp
+    """Hirose FH12-15S-0.5SH 15-position 0.5mm pitch FPC connector imported from vendored KiCad 10."""
+    return build_footprint_from_kicad_mod(
+        "Connector_FFC-FPC.pretty/Hirose_FH12-15S-0.5SH_1x15-1MP_P0.50mm_Horizontal.kicad_mod",
+        name="FPC-15P-0.5MM",
+        dimensions=(10.6, 5.6, 2.0),
+        package_code="FH12-15S-0.5SH",
+        datasheet_ref="Hirose FH12-15S-0.5SH / KiCad Connector_FFC-FPC",
+        duplicate_pad_name_map={"MP": ["MP1", "MP2"]},
+        pin_side_overrides={
+            **{str(i + 1): PinSide.BOTTOM for i in range(15)},
+            "MP1": PinSide.LEFT,
+            "MP2": PinSide.RIGHT,
+        },
+    )
 
 
 SMD_FOOTPRINTS: Dict[str, BuildFootprint] = {

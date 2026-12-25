@@ -19,6 +19,7 @@ from provider.footprints import (
     VENDOR_KICAD_STDLIB_DIR,
     build_footprint_from_kicad_mod,
     export_declarative_footprint_python,
+    load_manifest_entry,
     parse_kicad_mod,
     parse_kicad_sym,
     register_manifest_entry,
@@ -255,7 +256,10 @@ def test_all_registered_footprints_have_valid_provenance_and_manifest_sync() -> 
             stdlib_count += 1
         comps.append(SimpleNamespace(name=f"REF_{name}", package=name, pins=fp.pins, layer="F.Cu", mpn=None))
 
-    assert stdlib_count >= 23
+    assert stdlib_count >= 37
+    hdr_entry = load_manifest_entry("pin_header_2x5_1.27mm")
+    assert hdr_entry.mirror_y is True
+    assert hdr_entry.provenance is not None and hdr_entry.provenance.source_kind == FootprintSourceKind.KICAD_STDLIB
     wson8 = FOOTPRINT_REGISTRY["WSON-8"]()
     wson8_ep = next(p for p in wson8.pins if p.name == "EP")
     assert wson8_ep.pad_size_mm == (3.4, 4.3)

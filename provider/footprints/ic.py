@@ -29,12 +29,6 @@ def _manual_ic_prov(
     )
 
 
-_QFN16_AMP_PROV = _manual_ic_prov(
-    "TQFN-16-EP",
-    "Maxim 21-0136 / MAX98357AETE+ (1.1x1.1mm nominal EP)",
-    mpn="MAX98357AETE+",
-    notes="KiCad 10 TQFN-16 uses 0.825mm leads colliding with SPK_N[F.Cu] (0.090mm) at U4.OUTP and EP 1.23x1.23mm; preserves 0.60mm leads and 1.1x1.1mm EP per Maxim 21-0136.",
-)
 _USBC_PROV = _manual_ic_prov(
     "UJ20-C-H-G-SMT-P16-TR",
     "Same Sky UJ20-C-H-G-SMT-P16-TR mechanical drawing p.3",
@@ -50,12 +44,6 @@ _M2_PROV = _manual_ic_prov(
     "M.2-KEY-M",
     "Legacy 10-pin M.2 Key-M test fixture (BUG-156)",
     notes="Retained as test fixture footprint.",
-)
-_WSON10_DLH_PROV = _manual_ic_prov(
-    "WSON-10-DLH0010A",
-    "TI DLH0010A (BQ25185DLHR, 2.2x2.0mm, 0.4mm pitch, EP 0.9x1.5mm)",
-    mpn="BQ25185DLHR",
-    notes="KiCad 10 Texas_DLH0010A uses 0.75mm pads at +/-1.10mm which collide with VBAT[F.Cu] (-0.035mm) at U12.1; preserves 0.55mm pads at +/-0.975mm.",
 )
 _VFBGA184_PROV = _manual_ic_prov(
     "VFBGA-184-SOT2172-1",
@@ -182,62 +170,64 @@ def fp_qfn24() -> BuildFootprint:
     )
 
 
-@footprint("QFN-16-AMP", dimensions=(3.0, 3.0, 0.75), provenance=_QFN16_AMP_PROV)
+@footprint("QFN-16-AMP", dimensions=(3.0, 3.0, 0.75))
 def fp_qfn16_amp() -> BuildFootprint:
-    """Maxim MAX98357AETE+ 16-lead TQFN (3x3x0.75mm, 0.5mm pitch, pkg 21-0136) with 1.1x1.1mm EP."""
-    with BuildFootprint("QFN-16-AMP", dimensions=(3.0, 3.0, 0.75), provenance=_QFN16_AMP_PROV) as fp:
-        with Locations([(-1.45, -0.75), (-1.45, -0.25), (-1.45, 0.25), (-1.45, 0.75)]):
-            Pad(
-                name=["DIN", "GAIN", "GND", "SD_MODE"],
-                number=["1", "2", "3", "4"],
-                label=["DIN", "GAIN", "GND", "SD_MODE"],
-                size=(0.6, 0.25),
-                shape=PadShape.ROUNDRECT,
-                pad_type=PadType.SMD,
-                side=PinSide.LEFT,
-            )
-        with Locations([(-0.75, 1.45), (-0.25, 1.45), (0.25, 1.45), (0.75, 1.45)]):
-            Pad(
-                name=["NC5", "NC6", "VDD", "VDD_8"],
-                number=["5", "6", "7", "8"],
-                label=["NC", "NC", "VDD", "VDD"],
-                size=(0.25, 0.6),
-                shape=PadShape.ROUNDRECT,
-                pad_type=PadType.SMD,
-                side=PinSide.BOTTOM,
-            )
-        with Locations([(1.45, 0.75), (1.45, 0.25), (1.45, -0.25), (1.45, -0.75)]):
-            Pad(
-                name=["OUTP", "OUTN", "GND_11", "NC12"],
-                number=["9", "10", "11", "12"],
-                label=["SPK+", "SPK-", "GND", "NC"],
-                size=(0.6, 0.25),
-                shape=PadShape.ROUNDRECT,
-                pad_type=PadType.SMD,
-                side=PinSide.RIGHT,
-            )
-        with Locations([(0.75, -1.45), (0.25, -1.45), (-0.25, -1.45), (-0.75, -1.45)]):
-            Pad(
-                name=["NC13", "LRCLK", "GND_15", "BCLK"],
-                number=["13", "14", "15", "16"],
-                label=["NC", "LRCLK", "GND", "BCLK"],
-                size=(0.25, 0.6),
-                shape=PadShape.ROUNDRECT,
-                pad_type=PadType.SMD,
-                side=PinSide.TOP,
-            )
-        with Locations([(0.0, 0.0)]):
-            Pad(
-                name="EP",
-                number="17",
-                label="GND",
-                size=(1.1, 1.1),
-                shape=PadShape.ROUNDRECT,
-                pad_type=PadType.SMD,
-                side=PinSide.BOTTOM,
-            )
-        Box(3.0, 3.0, 0.75)
-    return fp
+    """Maxim MAX98357AETE+ 16-lead TQFN (3x3mm, 0.5mm pitch, EP 1.23x1.23mm) imported from vendored KiCad 10."""
+    qfn16_names = {
+        "1": "DIN",
+        "2": "GAIN",
+        "3": "GND",
+        "4": "SD_MODE",
+        "5": "NC5",
+        "6": "NC6",
+        "7": "VDD",
+        "8": "VDD_8",
+        "9": "OUTP",
+        "10": "OUTN",
+        "11": "GND_11",
+        "12": "NC12",
+        "13": "NC13",
+        "14": "LRCLK",
+        "15": "GND_15",
+        "16": "BCLK",
+        "17": "EP",
+    }
+    qfn16_labels = {
+        "DIN": "DIN",
+        "GAIN": "GAIN",
+        "GND": "GND",
+        "SD_MODE": "SD_MODE",
+        "NC5": "NC",
+        "NC6": "NC",
+        "VDD": "VDD",
+        "VDD_8": "VDD",
+        "OUTP": "SPK+",
+        "OUTN": "SPK-",
+        "GND_11": "GND",
+        "NC12": "NC",
+        "NC13": "NC",
+        "LRCLK": "LRCLK",
+        "GND_15": "GND",
+        "BCLK": "BCLK",
+        "EP": "GND",
+    }
+    qfn16_sides = {
+        **{str(i): PinSide.LEFT for i in range(1, 5)},
+        **{str(i): PinSide.BOTTOM for i in range(5, 9)},
+        **{str(i): PinSide.RIGHT for i in range(9, 13)},
+        **{str(i): PinSide.TOP for i in range(13, 17)},
+        "17": PinSide.BOTTOM,
+    }
+    return build_footprint_from_kicad_mod(
+        "Package_DFN_QFN.pretty/TQFN-16-1EP_3x3mm_P0.5mm_EP1.23x1.23mm.kicad_mod",
+        name="QFN-16-AMP",
+        dimensions=(3.0, 3.0, 0.75),
+        package_code="TQFN-16-EP",
+        datasheet_ref="Maxim 21-0136 / KiCad Package_DFN_QFN/TQFN-16-1EP_3x3mm_P0.5mm_EP1.23x1.23mm",
+        pin_name_map=qfn16_names,
+        pin_label_map=qfn16_labels,
+        pin_side_overrides=qfn16_sides,
+    )
 
 
 @footprint("USB-C-16P", dimensions=(8.94, 6.5, 3.16), provenance=_USBC_PROV)
@@ -476,42 +466,37 @@ def fp_tdfn8() -> BuildFootprint:
     )
 
 
-@footprint("WSON-10-DLH", dimensions=(2.2, 2.0, 0.8), provenance=_WSON10_DLH_PROV)
+@footprint("WSON-10-DLH", dimensions=(2.2, 2.0, 0.8))
 def fp_wson10_dlh() -> BuildFootprint:
-    """TI WSON-10 DLH0010A (2.2x2.0mm, 0.4mm pitch, EP 0.9x1.5mm) for BQ25185DLHR (CCW Y-down)."""
-    with BuildFootprint("WSON-10-DLH", dimensions=(2.2, 2.0, 0.8), provenance=_WSON10_DLH_PROV) as fp:
-        with Locations([(-0.975, -0.8), (-0.975, -0.4), (-0.975, 0.0), (-0.975, 0.4), (-0.975, 0.8)]):
-            Pad(
-                name=["1", "2", "3", "4", "5"],
-                number=["1", "2", "3", "4", "5"],
-                label=["SYS", "BAT", "STAT2", "CE#", "GND"],
-                size=(0.55, 0.20),
-                shape=PadShape.ROUNDRECT,
-                pad_type=PadType.SMD,
-                side=PinSide.LEFT,
-            )
-        with Locations([(0.975, 0.8), (0.975, 0.4), (0.975, 0.0), (0.975, -0.4), (0.975, -0.8)]):
-            Pad(
-                name=["6", "7", "8", "9", "10"],
-                number=["6", "7", "8", "9", "10"],
-                label=["TS/MR", "ILIM/VSET", "ISET", "STAT1", "IN"],
-                size=(0.55, 0.20),
-                shape=PadShape.ROUNDRECT,
-                pad_type=PadType.SMD,
-                side=PinSide.RIGHT,
-            )
-        with Locations([(0.0, 0.0)]):
-            Pad(
-                name="EP",
-                number="11",
-                label="GND",
-                size=(0.9, 1.5),
-                shape=PadShape.RECT,
-                pad_type=PadType.SMD,
-                side=PinSide.BOTTOM,
-            )
-        Box(2.2, 2.0, 0.8)
-    return fp
+    """TI WSON-10 DLH0010A (BQ25185DLHR, 2.2x2.0mm, 0.4mm pitch, EP 0.9x1.5mm) imported from vendored KiCad 10."""
+    wson10_labels = {
+        "1": "SYS",
+        "2": "BAT",
+        "3": "STAT2",
+        "4": "CE#",
+        "5": "GND",
+        "6": "TS/MR",
+        "7": "ILIM/VSET",
+        "8": "ISET",
+        "9": "STAT1",
+        "10": "IN",
+        "EP": "GND",
+    }
+    wson10_sides = {
+        **{str(i): PinSide.LEFT for i in range(1, 6)},
+        **{str(i): PinSide.RIGHT for i in range(6, 11)},
+        "11": PinSide.BOTTOM,
+    }
+    return build_footprint_from_kicad_mod(
+        "Package_DFN_QFN.pretty/Texas_DLH0010A_WSON-10-1EP_2.2x2mm_P0.4mm_EP0.9x1.5mm.kicad_mod",
+        name="WSON-10-DLH",
+        dimensions=(2.2, 2.0, 0.8),
+        package_code="WSON-10-DLH0010A",
+        datasheet_ref="TI DLH0010A (BQ25185DLHR) / KiCad Package_DFN_QFN",
+        pin_name_map={"11": "EP"},
+        pin_label_map=wson10_labels,
+        pin_side_overrides=wson10_sides,
+    )
 
 
 @footprint("TSSOP-24", dimensions=(4.4, 7.8, 1.2))

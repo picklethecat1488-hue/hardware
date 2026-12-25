@@ -11,11 +11,12 @@
   - 0.2
   - 1.0
   provenance:
-    source_kind: manual_fallback
-    source_library: hand_authored
-    source_file: null
-    verification_status: fallback_signed_off
-    datasheet_ref: IPC-7351B / EIA 0402 (1005 Metric)
+    source_kind: kicad_stdlib
+    source_library: Resistor_SMD.pretty
+    source_file: Resistor_SMD.pretty/R_0402_1005Metric.kicad_mod
+    verification_status: verified
+    sha256: e05c7605248c220836f642ed1f526133edf0374acdfd5bb2631e58b4e377acfb
+    datasheet_ref: IPC-7351B / KiCad Resistor_SMD/R_0402_1005Metric
 '0603':
   part:
     modes:
@@ -29,11 +30,12 @@
   - 0.2
   - 1.0
   provenance:
-    source_kind: manual_fallback
-    source_library: hand_authored
-    source_file: null
-    verification_status: fallback_signed_off
-    datasheet_ref: IPC-7351B / EIA 0603 (1608 Metric)
+    source_kind: kicad_stdlib
+    source_library: Resistor_SMD.pretty
+    source_file: Resistor_SMD.pretty/R_0603_1608Metric.kicad_mod
+    verification_status: verified
+    sha256: 7190ac4a00125b807e54129ef0d87d87f2a658eeb74d025a7028203419b09f23
+    datasheet_ref: IPC-7351B / KiCad Resistor_SMD/R_0603_1608Metric
 0805:
   part:
     modes:
@@ -47,11 +49,12 @@
   - 0.2
   - 1.0
   provenance:
-    source_kind: manual_fallback
-    source_library: hand_authored
-    source_file: null
-    verification_status: fallback_signed_off
-    datasheet_ref: IPC-7351B / EIA 0805 (2012 Metric)
+    source_kind: kicad_stdlib
+    source_library: Resistor_SMD.pretty
+    source_file: Resistor_SMD.pretty/R_0805_2012Metric.kicad_mod
+    verification_status: verified
+    sha256: f050b6a50cc7e6f86291fb7aa8f87b0d02255e21cfbddf291cdccc87e5889794
+    datasheet_ref: IPC-7351B / KiCad Resistor_SMD/R_0805_2012Metric
 '1206':
   part:
     modes:
@@ -65,11 +68,12 @@
   - 0.2
   - 1.0
   provenance:
-    source_kind: manual_fallback
-    source_library: hand_authored
-    source_file: null
-    verification_status: fallback_signed_off
-    datasheet_ref: IPC-7351B / EIA 1206 (3216 Metric)
+    source_kind: kicad_stdlib
+    source_library: Resistor_SMD.pretty
+    source_file: Resistor_SMD.pretty/R_1206_3216Metric.kicad_mod
+    verification_status: verified
+    sha256: c7320668dc81bbb954cb4f15e4e7a766c120059343d43551468c8f7ccc8fde37
+    datasheet_ref: IPC-7351B / KiCad Resistor_SMD/R_1206_3216Metric
 BGA-196:
   part:
     modes:
@@ -101,11 +105,12 @@ FPC-15P-0.5MM:
   - 0.2
   - 1.0
   provenance:
-    source_kind: manual_fallback
-    source_library: hand_authored
-    source_file: null
-    verification_status: fallback_signed_off
-    datasheet_ref: 15-position 0.50mm pitch bottom-contact FPC connector
+    source_kind: kicad_stdlib
+    source_library: Connector_FFC-FPC.pretty
+    source_file: Connector_FFC-FPC.pretty/Hirose_FH12-15S-0.5SH_1x15-1MP_P0.50mm_Horizontal.kicad_mod
+    verification_status: verified
+    sha256: 9edb39e19703f6c57af043bc816c35ad373ac1c0747a5ed9e139d84bd6f9f02a
+    datasheet_ref: Hirose FH12-15S-0.5SH / KiCad Connector_FFC-FPC
 FPC-30P-0.5MM:
   part:
     modes:
@@ -159,11 +164,12 @@ JST-PH-2P:
   - 0.2
   - 1.0
   provenance:
-    source_kind: manual_fallback
-    source_library: hand_authored
-    source_file: null
-    verification_status: fallback_signed_off
-    datasheet_ref: JST B2B-PH-K-S (2.0mm pitch, 0.80mm drill / 1.60mm pad)
+    source_kind: kicad_stdlib
+    source_library: Connector_JST.pretty
+    source_file: Connector_JST.pretty/JST_PH_B2B-PH-K_1x02_P2.00mm_Vertical.kicad_mod
+    verification_status: verified
+    sha256: dd59286748b9a6fa9174237072608f811cf3169dddf00eab54a5c196fcb6f7e8
+    datasheet_ref: JST B2B-PH-K-S / KiCad Connector_JST
 JST-PH-6P:
   part:
     modes:
@@ -177,11 +183,12 @@ JST-PH-6P:
   - 0.2
   - 1.0
   provenance:
-    source_kind: manual_fallback
-    source_library: hand_authored
-    source_file: null
-    verification_status: fallback_signed_off
-    datasheet_ref: JST B6B-PH-K-S (2.0mm pitch, 0.80mm drill / 1.60mm pad)
+    source_kind: kicad_stdlib
+    source_library: Connector_JST.pretty
+    source_file: Connector_JST.pretty/JST_PH_B6B-PH-K_1x06_P2.00mm_Vertical.kicad_mod
+    verification_status: verified
+    sha256: 309037087f8ba273d73af0dafbf960187899c77f72fbdd994bbbcf2b70621f09
+    datasheet_ref: JST B6B-PH-K-S / KiCad Connector_JST
 JST-PH-7P:
   part:
     modes:
@@ -195,11 +202,12 @@ JST-PH-7P:
   - 0.2
   - 1.0
   provenance:
-    source_kind: manual_fallback
-    source_library: hand_authored
-    source_file: null
-    verification_status: fallback_signed_off
-    datasheet_ref: JST B7B-PH-K-S (2.0mm pitch, 0.80mm drill / 1.60mm pad)
+    source_kind: kicad_stdlib
+    source_library: Connector_JST.pretty
+    source_file: Connector_JST.pretty/JST_PH_B7B-PH-K_1x07_P2.00mm_Vertical.kicad_mod
+    verification_status: verified
+    sha256: 0bb068e0288bbf9fe85fb5bacd15401bcafd97e848bda1af7bcb378366b4b56d
+    datasheet_ref: JST B7B-PH-K-S / KiCad Connector_JST
 LED_RGB_4P:
   part:
     modes:
@@ -268,11 +276,12 @@ QFN-16-AMP:
   - 0.2
   - 1.0
   provenance:
-    source_kind: manual_fallback
-    source_library: hand_authored
-    source_file: null
-    verification_status: fallback_signed_off
-    datasheet_ref: Maxim 21-0136 / MAX98357AETE+ (1.1x1.1mm nominal EP)
+    source_kind: kicad_stdlib
+    source_library: Package_DFN_QFN.pretty
+    source_file: Package_DFN_QFN.pretty/TQFN-16-1EP_3x3mm_P0.5mm_EP1.23x1.23mm.kicad_mod
+    verification_status: verified
+    sha256: b0c846644d929c845d6cdeab6c9c899b1058987e7ffccb45338779d307cb68d4
+    datasheet_ref: Maxim 21-0136 / KiCad Package_DFN_QFN/TQFN-16-1EP_3x3mm_P0.5mm_EP1.23x1.23mm
 QFN-20:
   part:
     modes:
@@ -343,11 +352,12 @@ SOD-123:
   - 0.2
   - 1.0
   provenance:
-    source_kind: manual_fallback
-    source_library: hand_authored
-    source_file: null
-    verification_status: fallback_signed_off
-    datasheet_ref: JEDEC SOD-123 / D_SOD-123
+    source_kind: kicad_stdlib
+    source_library: Diode_SMD.pretty
+    source_file: Diode_SMD.pretty/D_SOD-123.kicad_mod
+    verification_status: verified
+    sha256: fd16785935b01254e1076f490e12f0f096da73cf087adefce51225585c62557a
+    datasheet_ref: JEDEC SOD-123 / KiCad Diode_SMD/D_SOD-123
 SPK-CDS-13138-SMT:
   part:
     modes:
@@ -643,11 +653,12 @@ mounting_hole_plated:
   - 0.2
   - 1.0
   provenance:
-    source_kind: manual_fallback
-    source_library: hand_authored
-    source_file: null
-    verification_status: fallback_signed_off
-    datasheet_ref: M2/M2.5 Plated Mounting Hole (3.5mm pad / 2.2mm drill)
+    source_kind: kicad_stdlib
+    source_library: MountingHole.pretty
+    source_file: MountingHole.pretty/MountingHole_2.2mm_M2_Pad.kicad_mod
+    verification_status: verified
+    sha256: 8151349225b5b0f8d5e6639d032b0b418a068c1881128a4e055820f69ab4f853
+    datasheet_ref: KiCad MountingHole/MountingHole_2.2mm_M2_Pad
 piezo_speaker_12mm:
   part:
     modes:
@@ -773,12 +784,15 @@ pin_header_2x5_1.27mm:
   - 0.2
   - 0.2
   - 1.0
+  mirror_x: false
+  mirror_y: true
   provenance:
-    source_kind: manual_fallback
-    source_library: hand_authored
-    source_file: null
-    verification_status: fallback_signed_off
-    datasheet_ref: Samtec FTSH-105-01-L-D (0.80mm drill / 1.05mm pad)
+    source_kind: kicad_stdlib
+    source_library: Connector_PinHeader_1.27mm.pretty
+    source_file: Connector_PinHeader_1.27mm.pretty/PinHeader_2x05_P1.27mm_Vertical.kicad_mod
+    verification_status: verified
+    sha256: d6a5a2be5abdc7704d0ed6c1217bb1e3cfe69fd380b42dc36f437eb9a76bcbb2
+    datasheet_ref: Samtec FTSH-105-01-L-D / KiCad Connector_PinHeader_1.27mm (mirrored via manifest.yaml)
 radial_capacitor:
   part:
     modes:
@@ -792,11 +806,12 @@ radial_capacitor:
   - 0.2
   - 1.0
   provenance:
-    source_kind: manual_fallback
-    source_library: hand_authored
-    source_file: null
-    verification_status: fallback_signed_off
-    datasheet_ref: CP_Radial_D5.0mm_P2.50mm
+    source_kind: kicad_stdlib
+    source_library: Capacitor_THT.pretty
+    source_file: Capacitor_THT.pretty/CP_Radial_D5.0mm_P2.50mm.kicad_mod
+    verification_status: verified
+    sha256: c7d51ff61af36a9f3bcb7778175c2b5c8976e048f991b8ba29203fbfaefb8c49
+    datasheet_ref: KiCad Capacitor_THT/CP_Radial_D5.0mm_P2.50mm
 WSON-10-DLH:
   part:
     modes:
@@ -810,8 +825,9 @@ WSON-10-DLH:
   - 0.2
   - 1.0
   provenance:
-    source_kind: manual_fallback
-    source_library: hand_authored
-    source_file: null
-    verification_status: fallback_signed_off
-    datasheet_ref: TI DLH0010A (BQ25185DLHR, 2.2x2.0mm, 0.4mm pitch, EP 0.9x1.5mm)
+    source_kind: kicad_stdlib
+    source_library: Package_DFN_QFN.pretty
+    source_file: Package_DFN_QFN.pretty/Texas_DLH0010A_WSON-10-1EP_2.2x2mm_P0.4mm_EP0.9x1.5mm.kicad_mod
+    verification_status: verified
+    sha256: a8999e50824e26d5c7422c6c70039b9608f3c2156a652189e2668c9f058ab62a
+    datasheet_ref: TI DLH0010A (BQ25185DLHR) / KiCad Package_DFN_QFN

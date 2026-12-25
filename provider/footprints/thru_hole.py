@@ -6,7 +6,7 @@ from build123d import Box, Cylinder, Locations
 from model.footprint_library import FootprintSourceKind, LibraryProvenanceModel, VerificationStatus
 from model.wiring import PinSide
 from provider.pcb.footprint import BuildFootprint, Pad, PadShape, PadType, footprint
-from .importer import build_footprint_from_kicad_mod
+from .importer import build_footprint_from_kicad_mod, load_manifest_entry
 
 
 def _manual_tht_prov(
@@ -30,44 +30,10 @@ def _manual_tht_prov(
     )
 
 
-_RADIAL_CAP_PROV = _manual_tht_prov(
-    "radial_capacitor",
-    "CP_Radial_D5.0mm_P2.50mm",
-    notes="Retains 2.54mm grid spacing for legacy compatibility with existing THT layouts.",
-)
-_MH_PROV = _manual_tht_prov(
-    "mounting_hole_plated",
-    "M2/M2.5 Plated Mounting Hole (3.5mm pad / 2.2mm drill)",
-    notes="Retains 3.5mm pad for 0.65mm annular ring vs KiCad 4.4mm M2 pad.",
-)
 _PIEZO_PROV = _manual_tht_prov(
     "piezo_speaker_12mm",
     "12mm circular through-hole piezo transducer (5.0mm pitch)",
     notes="Kept for legacy reference designs.",
-)
-_SWD_HEADER_PROV = _manual_tht_prov(
-    "pin_header_2x5_1.27mm",
-    "Samtec FTSH-105-01-L-D (0.80mm drill / 1.05mm pad)",
-    mpn="FTSH-105-01-L-D",
-    notes="Enlarged 0.80mm drill vs KiCad 0.65mm default per Samtec FTSH through-hole datasheet.",
-)
-_JST_PH2_PROV = _manual_tht_prov(
-    "JST-PH-2P",
-    "JST B2B-PH-K-S (2.0mm pitch, 0.80mm drill / 1.60mm pad)",
-    mpn="B2B-PH-K-S",
-    notes="Enlarged 1.60mm pad / 0.80mm drill vs KiCad 1.20mm / 0.75mm for robust annular ring.",
-)
-_JST_PH6_PROV = _manual_tht_prov(
-    "JST-PH-6P",
-    "JST B6B-PH-K-S (2.0mm pitch, 0.80mm drill / 1.60mm pad)",
-    mpn="B6B-PH-K-S",
-    notes="Enlarged 1.60mm pad / 0.80mm drill vs KiCad 1.20mm / 0.75mm for robust annular ring.",
-)
-_JST_PH7_PROV = _manual_tht_prov(
-    "JST-PH-7P",
-    "JST B7B-PH-K-S (2.0mm pitch, 0.80mm drill / 1.60mm pad)",
-    mpn="B7B-PH-K-S",
-    notes="Enlarged 1.60mm pad / 0.80mm drill vs KiCad 1.20mm / 0.75mm for robust annular ring.",
 )
 
 
@@ -130,49 +96,36 @@ def fp_axial_resistor() -> BuildFootprint:
     )
 
 
-@footprint("radial_capacitor", dimensions=(5.0, 5.0, 7.0), provenance=_RADIAL_CAP_PROV)
+@footprint("radial_capacitor", dimensions=(5.0, 5.0, 7.0))
 def fp_radial_capacitor() -> BuildFootprint:
-    """Through-hole radial leaded electrolytic capacitor."""
-    with BuildFootprint("radial_capacitor", dimensions=(5.0, 5.0, 7.0), provenance=_RADIAL_CAP_PROV) as fp:
-        with Locations([(-1.27, 0.0)]):
-            Pad(
-                name="1",
-                label="+",
-                size=(1.6, 1.6),
-                shape=PadShape.ROUNDRECT,
-                pad_type=PadType.THRU_HOLE,
-                drill_dia_mm=0.80,
-                side=PinSide.LEFT,
-            )
-        with Locations([(1.27, 0.0)]):
-            Pad(
-                name="2",
-                label="-",
-                size=(1.6, 1.6),
-                shape=PadShape.CIRCLE,
-                pad_type=PadType.THRU_HOLE,
-                drill_dia_mm=0.80,
-                side=PinSide.RIGHT,
-            )
-        Cylinder(radius=2.5, height=7.0)
-    return fp
+    """Through-hole radial electrolytic capacitor imported from vendored KiCad 10."""
+    return build_footprint_from_kicad_mod(
+        "Capacitor_THT.pretty/CP_Radial_D5.0mm_P2.50mm.kicad_mod",
+        name="radial_capacitor",
+        dimensions=(5.0, 5.0, 7.0),
+        shape="circle",
+        radius_mm=2.5,
+        recenter=True,
+        package_code="CP_Radial_D5.0mm_P2.50mm",
+        datasheet_ref="KiCad Capacitor_THT/CP_Radial_D5.0mm_P2.50mm",
+        pin_label_map={"1": "+", "2": "-"},
+        pin_side_overrides={"1": PinSide.LEFT, "2": PinSide.RIGHT},
+    )
 
 
-@footprint("mounting_hole_plated", dimensions=(3.5, 3.5, 1.6), provenance=_MH_PROV)
+@footprint("mounting_hole_plated", dimensions=(4.4, 4.4, 1.6))
 def fp_mounting_hole_plated() -> BuildFootprint:
-    """Plated mounting hole for M2 / M2.5 screw fasteners."""
-    with BuildFootprint("mounting_hole_plated", dimensions=(3.5, 3.5, 1.6), provenance=_MH_PROV) as fp:
-        with Locations([(0.0, 0.0)]):
-            Pad(
-                name="1",
-                size=(3.5, 3.5),
-                shape=PadShape.CIRCLE,
-                pad_type=PadType.THRU_HOLE,
-                drill_dia_mm=2.20,
-                side=PinSide.LEFT,
-            )
-        Cylinder(radius=1.75, height=1.6)
-    return fp
+    """Plated M2 mounting hole (4.4mm pad / 2.2mm drill) imported from vendored KiCad 10."""
+    return build_footprint_from_kicad_mod(
+        "MountingHole.pretty/MountingHole_2.2mm_M2_Pad.kicad_mod",
+        name="mounting_hole_plated",
+        dimensions=(4.4, 4.4, 1.6),
+        shape="circle",
+        radius_mm=2.2,
+        package_code="MountingHole_2.2mm_M2_Pad",
+        datasheet_ref="KiCad MountingHole/MountingHole_2.2mm_M2_Pad",
+        pin_side_overrides={"1": PinSide.LEFT},
+    )
 
 
 @footprint("piezo_speaker_12mm", dimensions=(12.0, 12.0, 6.5), shape="circle", radius_mm=6.0, provenance=_PIEZO_PROV)
@@ -237,137 +190,66 @@ def fp_pin_header_1x10() -> BuildFootprint:
     )
 
 
-@footprint("pin_header_2x5_1.27mm", dimensions=(6.35, 3.81, 5.0), provenance=_SWD_HEADER_PROV)
+@footprint("pin_header_2x5_1.27mm", dimensions=(6.35, 3.81, 5.0))
 def fp_pin_header_2x5_127mm() -> BuildFootprint:
-    """2x5 1.27mm pitch through-hole SWD header (Samtec FTSH-105-01-L-D, 0.80mm drill)."""
-    with BuildFootprint("pin_header_2x5_1.27mm", dimensions=(6.35, 3.81, 5.0), provenance=_SWD_HEADER_PROV) as fp:
-        with Locations([(-2.54, -0.635)]):
-            Pad(
-                name="1",
-                size=(1.05, 1.05),
-                shape=PadShape.ROUNDRECT,
-                pad_type=PadType.THRU_HOLE,
-                drill_dia_mm=0.80,
-                side=PinSide.LEFT,
-            )
-        left_locs = [(-2.54, 0.635), (-1.27, -0.635), (-1.27, 0.635), (0.0, -0.635)]
-        with Locations(left_locs):
-            Pad(
-                name=["2", "3", "4", "5"],
-                size=(1.05, 1.05),
-                shape=PadShape.CIRCLE,
-                pad_type=PadType.THRU_HOLE,
-                drill_dia_mm=0.80,
-                side=PinSide.LEFT,
-            )
-        right_locs = [(0.0, 0.635), (1.27, -0.635), (1.27, 0.635), (2.54, -0.635), (2.54, 0.635)]
-        with Locations(right_locs):
-            Pad(
-                name=["6", "7", "8", "9", "10"],
-                size=(1.05, 1.05),
-                shape=PadShape.CIRCLE,
-                pad_type=PadType.THRU_HOLE,
-                drill_dia_mm=0.80,
-                side=PinSide.RIGHT,
-            )
-        Box(6.35, 3.81, 5.0)
-    return fp
+    """2x5 1.27mm pitch through-hole SWD header imported from vendored KiCad 10 via manifest mirror_y."""
+    entry = load_manifest_entry("pin_header_2x5_1.27mm")
+    if entry.provenance is None or not entry.provenance.source_file:
+        raise ValueError("pin_header_2x5_1.27mm manifest entry must specify provenance.source_file.")
+    return build_footprint_from_kicad_mod(
+        entry.provenance.source_file,
+        name="pin_header_2x5_1.27mm",
+        dimensions=(6.35, 3.81, 5.0),
+        recenter=True,
+        rotate_deg=90.0,
+        mirror_x=entry.mirror_x,
+        mirror_y=entry.mirror_y,
+        package_code="PinHeader_2x05_P1.27mm",
+        datasheet_ref="Samtec FTSH-105-01-L-D / KiCad Connector_PinHeader_1.27mm (mirrored via manifest.yaml)",
+        pin_side_overrides={str(i): PinSide.LEFT if i <= 5 else PinSide.RIGHT for i in range(1, 11)},
+    )
 
 
-@footprint("JST-PH-2P", dimensions=(6.0, 5.0, 6.5), provenance=_JST_PH2_PROV)
+@footprint("JST-PH-2P", dimensions=(6.0, 5.0, 6.5))
 def fp_jst_ph_2p() -> BuildFootprint:
-    """JST PH 2-pin 2.0mm pitch wire-to-board battery connector."""
-    with BuildFootprint("JST-PH-2P", dimensions=(6.0, 5.0, 6.5), provenance=_JST_PH2_PROV) as fp:
-        with Locations([(-1.0, 0.0)]):
-            Pad(
-                name="1",
-                size=(1.6, 1.6),
-                shape=PadShape.ROUNDRECT,
-                pad_type=PadType.THRU_HOLE,
-                drill_dia_mm=0.80,
-                side=PinSide.LEFT,
-            )
-        with Locations([(1.0, 0.0)]):
-            Pad(
-                name="2",
-                size=(1.6, 1.6),
-                shape=PadShape.CIRCLE,
-                pad_type=PadType.THRU_HOLE,
-                drill_dia_mm=0.80,
-                side=PinSide.RIGHT,
-            )
-        Box(6.0, 5.0, 6.5)
-    return fp
+    """JST PH 2-pin 2.0mm pitch vertical header imported from vendored KiCad 10."""
+    return build_footprint_from_kicad_mod(
+        "Connector_JST.pretty/JST_PH_B2B-PH-K_1x02_P2.00mm_Vertical.kicad_mod",
+        name="JST-PH-2P",
+        dimensions=(6.0, 5.0, 6.5),
+        recenter=True,
+        package_code="B2B-PH-K-S",
+        datasheet_ref="JST B2B-PH-K-S / KiCad Connector_JST",
+        pin_side_overrides={"1": PinSide.LEFT, "2": PinSide.RIGHT},
+    )
 
 
-@footprint("JST-PH-6P", dimensions=(14.0, 5.0, 6.5), provenance=_JST_PH6_PROV)
+@footprint("JST-PH-6P", dimensions=(14.0, 5.0, 6.5))
 def fp_jst_ph_6p() -> BuildFootprint:
-    """JST PH 6-pin 2.0mm pitch wire-to-board connector."""
-    with BuildFootprint("JST-PH-6P", dimensions=(14.0, 5.0, 6.5), provenance=_JST_PH6_PROV) as fp:
-        with Locations([(-5.0, 0.0)]):
-            Pad(
-                name="1",
-                size=(1.6, 1.6),
-                shape=PadShape.ROUNDRECT,
-                pad_type=PadType.THRU_HOLE,
-                drill_dia_mm=0.80,
-                side=PinSide.LEFT,
-            )
-        with Locations([(-3.0, 0.0), (-1.0, 0.0)]):
-            Pad(
-                name=["2", "3"],
-                size=(1.6, 1.6),
-                shape=PadShape.CIRCLE,
-                pad_type=PadType.THRU_HOLE,
-                drill_dia_mm=0.80,
-                side=PinSide.LEFT,
-            )
-        with Locations([(1.0, 0.0), (3.0, 0.0), (5.0, 0.0)]):
-            Pad(
-                name=["4", "5", "6"],
-                size=(1.6, 1.6),
-                shape=PadShape.CIRCLE,
-                pad_type=PadType.THRU_HOLE,
-                drill_dia_mm=0.80,
-                side=PinSide.RIGHT,
-            )
-        Box(14.0, 5.0, 6.5)
-    return fp
+    """JST PH 6-pin 2.0mm pitch vertical header imported from vendored KiCad 10."""
+    return build_footprint_from_kicad_mod(
+        "Connector_JST.pretty/JST_PH_B6B-PH-K_1x06_P2.00mm_Vertical.kicad_mod",
+        name="JST-PH-6P",
+        dimensions=(14.0, 5.0, 6.5),
+        recenter=True,
+        package_code="B6B-PH-K-S",
+        datasheet_ref="JST B6B-PH-K-S / KiCad Connector_JST",
+        pin_side_overrides={str(i): PinSide.LEFT if i <= 3 else PinSide.RIGHT for i in range(1, 7)},
+    )
 
 
-@footprint("JST-PH-7P", dimensions=(16.0, 5.0, 6.5), provenance=_JST_PH7_PROV)
+@footprint("JST-PH-7P", dimensions=(16.0, 5.0, 6.5))
 def fp_jst_ph_7p() -> BuildFootprint:
-    """JST PH 7-pin 2.0mm pitch wire-to-board connector."""
-    with BuildFootprint("JST-PH-7P", dimensions=(16.0, 5.0, 6.5), provenance=_JST_PH7_PROV) as fp:
-        with Locations([(-6.0, 0.0)]):
-            Pad(
-                name="1",
-                size=(1.6, 1.6),
-                shape=PadShape.ROUNDRECT,
-                pad_type=PadType.THRU_HOLE,
-                drill_dia_mm=0.80,
-                side=PinSide.LEFT,
-            )
-        with Locations([(-4.0, 0.0), (-2.0, 0.0), (0.0, 0.0)]):
-            Pad(
-                name=["2", "3", "4"],
-                size=(1.6, 1.6),
-                shape=PadShape.CIRCLE,
-                pad_type=PadType.THRU_HOLE,
-                drill_dia_mm=0.80,
-                side=PinSide.LEFT,
-            )
-        with Locations([(2.0, 0.0), (4.0, 0.0), (6.0, 0.0)]):
-            Pad(
-                name=["5", "6", "7"],
-                size=(1.6, 1.6),
-                shape=PadShape.CIRCLE,
-                pad_type=PadType.THRU_HOLE,
-                drill_dia_mm=0.80,
-                side=PinSide.RIGHT,
-            )
-        Box(16.0, 5.0, 6.5)
-    return fp
+    """JST PH 7-pin 2.0mm pitch vertical header imported from vendored KiCad 10."""
+    return build_footprint_from_kicad_mod(
+        "Connector_JST.pretty/JST_PH_B7B-PH-K_1x07_P2.00mm_Vertical.kicad_mod",
+        name="JST-PH-7P",
+        dimensions=(16.0, 5.0, 6.5),
+        recenter=True,
+        package_code="B7B-PH-K-S",
+        datasheet_ref="JST B7B-PH-K-S / KiCad Connector_JST",
+        pin_side_overrides={str(i): PinSide.LEFT if i <= 4 else PinSide.RIGHT for i in range(1, 8)},
+    )
 
 
 THRU_HOLE_FOOTPRINTS: Dict[str, BuildFootprint] = {
