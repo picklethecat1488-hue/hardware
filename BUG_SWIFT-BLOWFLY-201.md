@@ -6,7 +6,7 @@
 - **Severity**: `HIGH`
 - **Category**: `INFRASTRUCTURE`
 - **Component**: `tools/smoke.py`
-- **Resolved**: `2026-12-14 12:08:54 UTC`
+- **Resolved**: `2026-12-25 04:15:16 UTC`
 
 #### Description
 
