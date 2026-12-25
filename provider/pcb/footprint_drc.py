@@ -236,6 +236,7 @@ def _check_package_provenance_and_drift(
             source_library=prov.source_library,
             recenter=bool(prov.transforms.get("recenter", False)),
             rotate_deg=float(prov.transforms.get("rotate_deg", 0.0)),
+            mirror_x=bool(prov.transforms.get("mirror_x", False)),
             mirror_y=bool(prov.transforms.get("mirror_y", False)),
         )
         if len(parsed.pads) != len(lib_fp.pins):

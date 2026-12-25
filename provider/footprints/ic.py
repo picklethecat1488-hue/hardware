@@ -5,7 +5,7 @@ from build123d import Box, Locations
 from model.footprint_library import FootprintSourceKind, LibraryProvenanceModel, VerificationStatus
 from model.wiring import PinSide
 from provider.pcb.footprint import BuildFootprint, Pad, PadShape, PadType, footprint
-from .importer import build_footprint_from_kicad_mod
+from .importer import build_footprint_from_kicad_mod, load_manifest_entry
 
 
 def _manual_ic_prov(
@@ -50,12 +50,6 @@ _M2_PROV = _manual_ic_prov(
     "M.2-KEY-M",
     "Legacy 10-pin M.2 Key-M test fixture (BUG-156)",
     notes="Retained as test fixture footprint.",
-)
-_FPC30_TAB_PROV = _manual_ic_prov(
-    "FPC-30P-0.5MM-TAB",
-    "Hirose FH12-30S-0.5SH(55) X-mirrored flex mating contact fingers",
-    mpn="FH12-30S-0.5SH(55)",
-    notes="Bare polyimide stiffened finger pattern mirroring J2 pin 1 (+7.25mm) to (-7.25mm) on insertion.",
 )
 _WSON8_PROV = _manual_ic_prov(
     "WSON-8-8x6mm",
@@ -412,41 +406,30 @@ def fp_fpc_30p_05mm() -> BuildFootprint:
     )
 
 
-@footprint("FPC-30P-0.5MM-TAB", dimensions=(18.1, 5.6, 0.2), provenance=_FPC30_TAB_PROV)
+@footprint("FPC-30P-0.5MM-TAB", dimensions=(18.1, 5.6, 0.2))
 def fp_fpc_30p_05mm_tab() -> BuildFootprint:
-    """X-mirrored FPC-30P contact fingers for bottom-contact Hirose FH12-30S-0.5SH(55) mating."""
-    with BuildFootprint("FPC-30P-0.5MM-TAB", dimensions=(18.1, 5.6, 0.2), provenance=_FPC30_TAB_PROV) as fp:
-        signal_locs = [(round(7.25 - i * 0.5, 4), -1.85) for i in range(30)]
-        with Locations(signal_locs):
-            Pad(
-                name=FPC30_PIN_NAMES,
-                number=[str(i + 1) for i in range(30)],
-                label=FPC30_PIN_NAMES,
-                size=(0.30, 1.30),
-                shape=PadShape.RECT,
-                pad_type=PadType.SMD,
-                side=PinSide.BOTTOM,
-            )
-        with Locations([(9.15, 1.40)]):
-            Pad(
-                name="MP1",
-                number="MP",
-                size=(1.80, 2.20),
-                shape=PadShape.RECT,
-                pad_type=PadType.SMD,
-                side=PinSide.RIGHT,
-            )
-        with Locations([(-9.15, 1.40)]):
-            Pad(
-                name="MP2",
-                number="MP",
-                size=(1.80, 2.20),
-                shape=PadShape.RECT,
-                pad_type=PadType.SMD,
-                side=PinSide.LEFT,
-            )
-        Box(18.1, 5.6, 0.2)
-    return fp
+    """Hirose FH12-30S-0.5SH(55) mirrored via manifest.yaml mirror_x/mirror_y for bottom-contact J4 mating."""
+    entry = load_manifest_entry("FPC-30P-0.5MM-TAB")
+    if entry.provenance is None or not entry.provenance.source_file:
+        raise ValueError("FPC-30P-0.5MM-TAB manifest entry must specify provenance.source_file.")
+    return build_footprint_from_kicad_mod(
+        entry.provenance.source_file,
+        name="FPC-30P-0.5MM-TAB",
+        dimensions=(18.1, 5.6, 0.2),
+        package_code="FH12-30S-0.5SH(55)",
+        datasheet_ref="Hirose FH12-30S-0.5SH(55) / KiCad Connector_FFC-FPC (mirrored via manifest.yaml)",
+        mirror_x=entry.mirror_x,
+        mirror_y=entry.mirror_y,
+        pin_name_map={str(i + 1): n for i, n in enumerate(FPC30_PIN_NAMES)},
+        duplicate_pad_name_map={"MP": ["MP1", "MP2"]},
+        pin_label_map={n: n for n in FPC30_PIN_NAMES},
+        pin_side_overrides={
+            **{str(i + 1): PinSide.BOTTOM for i in range(30)},
+            "MP1": PinSide.RIGHT if entry.mirror_x else PinSide.LEFT,
+            "MP2": PinSide.LEFT if entry.mirror_x else PinSide.RIGHT,
+        },
+        notes="X-mirrored flex mating contact fingers derived from vendored KiCad stdlib footprint via manifest.yaml.",
+    )
 
 
 @footprint("WSON-8", dimensions=(8.0, 6.0, 0.8), provenance=_WSON8_PROV)

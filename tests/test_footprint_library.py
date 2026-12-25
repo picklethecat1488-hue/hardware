@@ -89,6 +89,23 @@ def test_parse_vendored_kicad_mod_filters_paste_only_pads_and_transforms() -> No
     assert fpc_mir.pads[0].position_mm == (-7.25, 1.85)
     assert [p.name for p in fpc_raw.pads if p.number == "MP"] == ["MP1", "MP2"]
 
+    # Mirror X driven by manifest.yaml keeps J4 FPC-30P-0.5MM-TAB backed by vendored KiCad stdlib
+    from provider.footprints import load_manifest_entry
+
+    tab_entry = load_manifest_entry("FPC-30P-0.5MM-TAB")
+    assert tab_entry.mirror_x is True
+    assert tab_entry.mirror_y is False
+    assert tab_entry.provenance is not None
+    assert tab_entry.provenance.source_kind == FootprintSourceKind.KICAD_STDLIB
+    j2_fp = FOOTPRINT_REGISTRY["FPC-30P-0.5MM"]()
+    j4_fp = FOOTPRINT_REGISTRY["FPC-30P-0.5MM-TAB"]()
+    assert len(j4_fp.pins) == len(j2_fp.pins) == 32
+    for p2, p4 in zip(j2_fp.pins, j4_fp.pins):
+        assert p4.name == p2.name
+        assert p4.position[0] == pytest.approx(-p2.position[0])
+        assert p4.position[1] == pytest.approx(p2.position[1])
+        assert p4.pad_size_mm == p2.pad_size_mm
+
 
 def test_parse_ultra_librarian_kicad_mod_and_sym_with_extends() -> None:
     """Verify Ultra Librarian .kicad_mod and .kicad_sym fixtures parse pins, extends, and NC flags."""

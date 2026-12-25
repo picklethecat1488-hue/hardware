@@ -137,12 +137,15 @@ FPC-30P-0.5MM-TAB:
   - 0.2
   - 0.2
   - 1.0
+  mirror_x: true
+  mirror_y: false
   provenance:
-    source_kind: manual_fallback
-    source_library: hand_authored
-    source_file: null
-    verification_status: fallback_signed_off
-    datasheet_ref: Hirose FH12-30S-0.5SH(55) X-mirrored flex mating contact fingers
+    source_kind: kicad_stdlib
+    source_library: Connector_FFC-FPC.pretty
+    source_file: Connector_FFC-FPC.pretty/Hirose_FH12-30S-0.5SH_1x30-1MP_P0.50mm_Horizontal.kicad_mod
+    verification_status: verified
+    sha256: baa644f6ca36da5ddabb5d6c43aaf235da8452b75f7a5ff381d81f13e4ac7a72
+    datasheet_ref: Hirose FH12-30S-0.5SH(55) / KiCad Connector_FFC-FPC (mirrored via manifest.yaml)
 JST-PH-2P:
   part:
     modes:
