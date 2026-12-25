@@ -2,12 +2,13 @@
 
 - **UUID**: `797abb27-14b1-470d-8c58-75df42d844a6`
 - **ID**: `BUG-SEGMENTED-CRICKET-513`
-- **Status**: `RESOLVED`
+- **Status**: `CLOSED`
 - **Severity**: `MEDIUM`
 - **Category**: `SIMULATION`
 - **Component**: `cat_fountain`
 - **Created**: `2026-11-16 03:04:18 UTC`
 - **Resolved**: `2026-12-25 05:51:07 UTC`
+- **Accepted**: `2026-12-25 05:51:19 UTC`
 
 #### Description
 
