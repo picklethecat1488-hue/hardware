@@ -7,6 +7,7 @@ from typing import Any, Callable, Dict, List, Optional, Sequence, Tuple, TypeVar
 
 from build123d import BuildPart, LocationList
 
+from model.footprint_library import LibraryProvenanceModel
 from model.wiring import PinModel, PinSide
 
 BOTTOM_LAYER_NAME: str = "B.Cu"
@@ -78,6 +79,7 @@ class BuildFootprint(BuildPart):
         radius_mm: Optional[float] = None,
         mounting_holes: Optional[Tuple[float, float]] = None,
         slots_per_side: Optional[int] = None,
+        provenance: Optional[LibraryProvenanceModel] = None,
         **kwargs: Any,
     ) -> None:
         """Initialize footprint context.
@@ -89,6 +91,7 @@ class BuildFootprint(BuildPart):
             radius_mm: Optional radius for circular component packages.
             mounting_holes: Optional (x, y) spacing for mechanical mounting holes.
             slots_per_side: Optional DIP or header slot count per side.
+            provenance: Optional authoritative library/datasheet provenance metadata.
             kwargs: Additional build123d BuildPart arguments.
         """
         super().__init__(**kwargs)
@@ -98,6 +101,7 @@ class BuildFootprint(BuildPart):
         self.radius_mm = radius_mm
         self.mounting_holes = mounting_holes
         self.slots_per_side = slots_per_side
+        self.provenance = provenance
         self.pins: List[PinModel] = []
         self._token: Optional[Token] = None
 
@@ -157,6 +161,8 @@ class BuildFootprint(BuildPart):
             d["mounting_holes"] = list(self.mounting_holes)
         if self.slots_per_side is not None:
             d["slots_per_side"] = self.slots_per_side
+        if self.provenance is not None:
+            d["provenance"] = self.provenance.model_dump(mode="json")
         return d
 
 
@@ -302,12 +308,18 @@ F = TypeVar("F", bound=Callable[..., BuildFootprint])
 FOOTPRINT_REGISTRY: Dict[str, Callable[[], BuildFootprint]] = {}
 
 
-def footprint(name: str, dimensions: Tuple[float, float, float], **meta: Any) -> Callable[[F], F]:
-    """Register a declarative footprint factory function.
+def footprint(
+    name: str,
+    dimensions: Tuple[float, float, float],
+    provenance: Optional[LibraryProvenanceModel] = None,
+    **meta: Any,
+) -> Callable[[F], F]:
+    """Register a declarative footprint factory function with provenance metadata.
 
     Args:
         name: Unique footprint package name (e.g. '0402', 'SOIC-8').
         dimensions: 3D bounding dimensions (w, l, h) in mm.
+        provenance: Optional LibraryProvenanceModel describing library/datasheet origin.
         meta: Optional metadata attributes.
 
     Returns:
@@ -315,11 +327,20 @@ def footprint(name: str, dimensions: Tuple[float, float, float], **meta: Any) ->
     """
 
     def decorator(func: F) -> F:
-        FOOTPRINT_REGISTRY[name] = func
-        setattr(func, "_footprint_name", name)
-        setattr(func, "_footprint_dimensions", dimensions)
+        def wrapped() -> BuildFootprint:
+            fp = func()
+            if fp.provenance is None and provenance is not None:
+                fp.provenance = provenance
+            return fp
+
+        wrapped.__name__ = getattr(func, "__name__", name)
+        wrapped.__doc__ = func.__doc__
+        FOOTPRINT_REGISTRY[name] = wrapped
+        setattr(wrapped, "_footprint_name", name)
+        setattr(wrapped, "_footprint_dimensions", dimensions)
+        setattr(wrapped, "_footprint_provenance", provenance)
         for k, v in meta.items():
-            setattr(func, f"_footprint_{k}", v)
-        return func
+            setattr(wrapped, f"_footprint_{k}", v)
+        return wrapped  # type: ignore[return-value]
 
     return decorator

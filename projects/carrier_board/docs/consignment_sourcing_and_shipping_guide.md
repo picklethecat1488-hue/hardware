@@ -1,3 +1,4 @@
+<!-- bot-review: ignore-doc reason="Logistics, customs, and consignment shipping guide" -->
 # Carrier Board Consignment Assembly Documents & Customs Declaration
 
 **Order Reference**: PCBWay Order `#T-E68W908185A`  
@@ -218,3 +219,14 @@ Quantity:         [     ] PCS
 Customer Name:    [Customer Name]
 =====================================================
 ```
+
+---
+
+## Rev 4 Pilot-Build Reuse of Procured Rev 2 Parts
+
+The Rev 4 BOM retains `NINA-B416-01B` (`U11`) as the default for future orders because `NINA-B312-02B` is EOL. For the Rev 4 pilot build using already-procured Rev 2 stock (non-returnable), PCBWay may apply the following reuse policy:
+
+- **Direct Drop-In Reuse:** `U1` (`MCXN947VDF`), `U2` (`IQS7222C101QNR`), **`U11` (`NINA-B312-02B`, pin- and footprint-compatible with `NINA-B416-01B`; leave `RSVD_11`/`RSVD_15` NC)**, `U3`, `U4`, `U6` (`LP5009PWR` on corrected `TSSOP-24`), `U7`, `U8`, `U9` (`FT232RNQ-REEL` on corrected `QFN-32`), `D1`, `SW1`/`SW2`, `J2`, `J6–J10`, `J14`, `JP1–JP4`, `J16`, `D2–D7`, `R1–R12`, `C3–C8`, `C11`, `C13`, `C18–C19`.
+- **Repurpose Spare Passives:** Apply removed Rev 2 `C15`/`C16` (`10 µF 0603`) and `C17`/`C1` (`0.1 µF 0402`) toward Rev 4 decoupling positions `C21–C37`. Leave `D8` (`SMF05CT1G`) unmounted / return as spare.
+- **New Turnkey Parts Required:** `U12` (`BQ25185DLHR`, `WSON-10-DLH`), `U10` (`TPS22918DBVR`, `SOT-23-6` replacing `TLV62568DBVR`), `U5` (`CDS-13138-SMT-TR` 8 Ω dynamic speaker replacing piezo `PKM13EPYH4000-B0`), plus extra `0402`/`0603` passives (`R14–R25`, `C1=10 µF 0603`, `C9`/`C10=10 pF 0402`, `C12`/`C14=4.7 µF 0603`, remaining `C21–C37`).
+- **Verify Before Stuffing:** Confirm `J3` (`C2765186`) shield-tab locations match `UJ20-C-H-G-SMT-P16-TR`; note `J5` is now through-hole `FTSH-105-01-L-D` (`0.80 mm` drills), `J13` is top-entry `B2B-PH-K-S`, and `Y1` is `3225` (`ECS-240-8-33B2-CKM-TR3`).

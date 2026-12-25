@@ -6,7 +6,7 @@ import shutil
 import subprocess
 import sys
 import threading
-from typing import List, Sequence
+from typing import List, Sequence, Tuple
 import urllib.request
 
 from model.bot_review import (
@@ -17,6 +17,8 @@ from model.bot_review import (
 )
 from model.code_review import CommentModel, CommentStatus, ReviewSeverity, SuppressScope
 from provider.code_review.bot_reviewer import (
+    DEFAULT_LLM_CONTEXT_TOKENS,
+    DEFAULT_LLM_MAX_OUTPUT_TOKENS,
     MAX_CONTEXT_CHARS_PER_CALL,
     MAX_HUNK_ADDED_LINES_PER_CHUNK,
     MAX_RULES_CHARS_PER_BATCH,
@@ -29,6 +31,7 @@ from provider.code_review.bot_reviewer import (
     _build_review_messages,
     _parse_llm_findings_json,
     _partition_rule_batches,
+    is_path_excluded_from_bot_review,
 )
 from provider.code_review.markdown_exporter import MarkdownReviewExporter
 from provider.code_review.server import ReviewServer
@@ -715,3 +718,79 @@ def test_generated_files_and_prose_template_routing_skip_redundant_batches(tmp_p
     assert res.llm_calls == 0
     assert backend.calls == 0
     assert res.suppressed_count == 1
+
+
+def test_shub_excludes_cad_and_binary_assets_and_sorts_shared_rule_prefixes(tmp_path: Path) -> None:
+    """Verify non-code CAD/PDF assets are excluded, token budgets stay tight, and shared prefixes run adjacently."""
+    for rel in (
+        "provider/footprints/vendor/kicad_stdlib/Resistor_SMD.pretty/R_0402.kicad_mod",
+        "provider/footprints/vendor/ultra_librarian/DEMO.kicad_sym",
+        "projects/carrier_board/docs/datasheets/part.pdf",
+        "build/board/carrier_board/carrier_board.kicad_pcb",
+        "build/board/carrier_board/gerbers.zip",
+    ):
+        assert is_path_excluded_from_bot_review(rel), f"Expected {rel} to be excluded from SHUB review"
+
+    assert DEFAULT_LLM_CONTEXT_TOKENS <= 12288
+    assert DEFAULT_LLM_MAX_OUTPUT_TOKENS <= 768
+    assert MAX_CONTEXT_CHARS_PER_CALL <= 4000
+
+    repo_dir = tmp_path / "repo"
+    repo_dir.mkdir(parents=True, exist_ok=True)
+    _init_temp_git_repo(repo_dir)
+    call_order: List[Tuple[str, Tuple[str, ...]]] = []
+
+    class _PrefixOrderBackend:
+        @property
+        def backend_id(self) -> str:
+            return "prefix-order-mock"
+
+        def evaluate_chunk(
+            self,
+            *,
+            bot_name: str,
+            repo_name: str,
+            chunk: DiffChunkModel,
+            rules: Sequence[DocRuleSectionModel],
+        ) -> List[RawBotFindingModel]:
+            call_order.append((chunk.file_path, tuple(r.rule_id for r in rules)))
+            return []
+
+    reviewer = BotDiffReviewer(
+        repo_root=repo_dir,
+        backend=_PrefixOrderBackend(),
+        cache=BotReviewCache(tmp_path / "cache.sqlite"),
+        review_store=SQLiteReviewStore(tmp_path / "review.sqlite"),
+        feedback_dir=tmp_path / "feedback",
+        use_cache=False,
+    )
+    chunks = [
+        DiffChunkModel(
+            file_path="README.md",
+            diff_text="@@ -0,0 +1,1 @@\n+# Docs",
+            numbered_context="L1: # Docs",
+            added_lines=[1],
+            start_line=1,
+            end_line=1,
+        ),
+        DiffChunkModel(
+            file_path="provider/a.py",
+            diff_text="@@ -0,0 +1,1 @@\n+VAL_A: int = 1",
+            numbered_context="L1: VAL_A: int = 1",
+            added_lines=[1],
+            start_line=1,
+            end_line=1,
+        ),
+        DiffChunkModel(
+            file_path="provider/b.py",
+            diff_text="@@ -0,0 +1,1 @@\n+VAL_B: int = 2",
+            numbered_context="L1: VAL_B: int = 2",
+            added_lines=[1],
+            start_line=1,
+            end_line=1,
+        ),
+    ]
+    file_map = {"README.md": ["# Docs"], "provider/a.py": ["VAL_A: int = 1"], "provider/b.py": ["VAL_B: int = 2"]}
+    reviewer.evaluate_chunks(revision="working", file_lines_map=file_map, chunks=chunks)
+    rule_tuples = [rt for _fp, rt in call_order]
+    assert rule_tuples == sorted(rule_tuples)

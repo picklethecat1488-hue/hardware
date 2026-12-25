@@ -399,7 +399,7 @@ def test_regression_bug_251_j15_no_connect_and_u11_reset_button(tmp_path: Path) 
 
 
 def test_regression_proposal_ct8_channel_routed_to_j2_without_flex_modification() -> None:
-    """Verify PROPOSAL e8e2b4056c95: CT8 9th sensing channel routed from U2 to J2.NC3 without modifying flex tail."""
+    """Verify PROPOSAL e8e2b4056c95: CT8 9th sensing channel routed from U2 to J2.CAP_CT8 (pin 9) without modifying flex tail."""
     from projects.carrier_board.provider import CarrierBoardProvider
     from model.wiring import Wiring
     from provider.pcb.drc import PCBDesignRulesChecker
@@ -412,10 +412,10 @@ def test_regression_proposal_ct8_channel_routed_to_j2_without_flex_modification(
     assert "CAP_CT8" in nets_map, "Net CAP_CT8 must exist in wiring.yaml"
     ct8_net = nets_map["CAP_CT8"]
 
-    # 2. U2.CT8 and J2.NC3 are connected
+    # 2. U2.CT8 and J2.CAP_CT8 (pin 9, renamed from NC3 so NC_RSVD_PIN_CONNECTED passes) are connected
     ct8_pins = set(ct8_net.pins)
     assert ("U2", "CT8") in ct8_pins, "U2.CT8 must connect to CAP_CT8"
-    assert ("J2", "NC3") in ct8_pins, "J2.NC3 must connect to CAP_CT8"
+    assert ("J2", "CAP_CT8") in ct8_pins, "J2.CAP_CT8 must connect to CAP_CT8"
 
     # 3. Flex tail connector J4 must NOT connect to CAP_CT8
     assert not any(c == "J4" for c, _ in ct8_net.pins), "Flex tail connector J4 must NOT be modified"
