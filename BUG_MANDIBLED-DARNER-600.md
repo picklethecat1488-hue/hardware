@@ -1,12 +1,13 @@
-# 🔴 `[BUG-MANDIBLED-DARNER-600]` [scope] Spout laminar lip splash at 3400 RPM
+# 🟢 `[BUG-MANDIBLED-DARNER-600]` [scope] Spout laminar lip splash at 3400 RPM
 
 - **UUID**: `a454bd8c-72ce-40bb-889a-7ba5b217a0e6`
 - **ID**: `BUG-MANDIBLED-DARNER-600`
-- **Status**: `OPEN`
+- **Status**: `RESOLVED`
 - **Severity**: `MEDIUM`
 - **Category**: `SIMULATION`
 - **Component**: `cat_fountain`
 - **Created**: `2026-11-16 02:24:14 UTC`
+- **Resolved**: `2026-12-25 05:50:47 UTC`
 
 #### Description
 
@@ -520,3 +521,7 @@ face 46 ignored
 2026-11-15 18:23:50 [INFO] scope: 127.0.0.1 - - [15/Nov/2026 18:23:50] "GET /api/scope/load?project=cat_fountain&target=product&mode=SIMULATE HTTP/1.1" 200 -
 2026-11-15 18:23:53 [INFO] scope: 127.0.0.1 - - [15/Nov/2026 18:23:53] "GET /api/scope/simulation_telemetry?project=cat_fountain&target=product HTTP/1.1" 200 -
 ```
+
+#### Resolution Notes
+
+Closed as synthetic/duplicate scope UI test bug: no 3400 RPM parameter exists in cat_fountain and screenshot is an unannotated nominal simulation frame.
