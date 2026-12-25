@@ -15,6 +15,7 @@ Add pull-ups on I2C0, I2C2, FUEL_ALRT, CAP_INT; place local decoupling caps at U
 #### Review Tasks & Functional Checklist
 
 - [ ] <!-- task:0011ca6d --> Inspect carrier_board inner-layer antenna keepout in KiCad PCB | `open build/board/carrier_board/carrier_board.kicad_pcb`
+- [ ] <!-- task:8d8fab64 --> Confirm 0 DRC errors and 0 unconnected pads in KiCad 10 | `kicad-cli pcb drc build/board/carrier_board/carrier_board.kicad_pcb`
 
 #### Resolution Notes
 
