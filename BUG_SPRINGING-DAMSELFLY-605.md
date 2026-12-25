@@ -12,6 +12,10 @@
 
 J2 (FH12-30S-0.5SH(55)) is bottom-contact on carrier_board F.Cu, while flex_tail J4 also places pads on F.Cu with pin 1 at x=-7.25; inserting copper-down flips X and misaligns pin 1 onto pin 30 (NC16). Move J4 contact fingers to B.Cu (with F.SilkS facing up), add 0.10mm PI stiffener spec (0.30mm total mating thickness), add pin numbers on J4 schematic symbol, and rename/clean legacy MIPI pin names and duplicate TOC title.
 
+#### Attached Commits
+
+- `740fd307`
+
 #### Review Tasks & Functional Checklist
 
 - [ ] <!-- task:5f4326e7 --> Inspect flex_tail geometry and Pin 1 marker in scope | `python tools/scope.py projects/carrier_board`
