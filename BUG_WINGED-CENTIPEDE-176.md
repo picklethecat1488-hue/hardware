@@ -2,11 +2,11 @@
 
 - **UUID**: `13572338-0473-4fef-928b-1287b98f05e8`
 - **ID**: `BUG-WINGED-CENTIPEDE-176`
-- **Status**: `CLOSED`
+- **Status**: `RESOLVED`
 - **Severity**: `CRITICAL`
 - **Category**: `PCB`
 - **Component**: `carrier_board`
-- **Resolved**: `2026-12-25 04:15:45 UTC`
+- **Resolved**: `2026-12-25 04:16:33 UTC`
 - **Accepted**: `2026-12-25 04:16:07 UTC`
 
 #### Description
