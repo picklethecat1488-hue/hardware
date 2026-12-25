@@ -15,6 +15,7 @@ carrier_board lacks a battery charger/power-path IC; U3 (AP2112K-3.3TRG1) has VB
 #### Review Tasks & Functional Checklist
 
 - [ ] <!-- task:16421c40 --> Inspect BQ25185 charger sheet in schematic PDF | `open build/schematics/carrier_board/carrier_board_schematic.pdf`
+- [ ] <!-- task:94c807cc --> Inspect WSON-10-DLH thermal pad & pins in scope | `python tools/scope.py footprints/WSON-10-DLH`
 
 #### Resolution Notes
 
