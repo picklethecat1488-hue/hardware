@@ -2,11 +2,12 @@
 
 - **UUID**: `bd29f89a-5558-4eba-a226-eac343e8556a`
 - **ID**: `BUG-FLYING-HORNET-856`
-- **Status**: `RESOLVED`
+- **Status**: `CLOSED`
 - **Severity**: `HIGH`
 - **Category**: `PCB`
 - **Component**: `carrier_board`
 - **Resolved**: `2026-12-25 04:03:12 UTC`
+- **Accepted**: `2026-12-25 04:03:36 UTC`
 
 #### Description
 
