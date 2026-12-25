@@ -12,6 +12,10 @@
 
 cm_jumper shorts INA219.VCC to VIN+ (charger SYS up to 4.2-5V alongside 3.3V I2C); pico.GND_L, charger S1/S2, and swd_adapter are unconnected; MAX17048.VIN is tied to 3.3V instead of VBAT.
 
+#### Attached Commits
+
+- `740fd307`
+
 #### Review Tasks & Functional Checklist
 
 - [ ] <!-- task:a46b5328 --> Inspect cat_fountain PCB wiring in scope | `python tools/scope.py projects/cat_fountain`
