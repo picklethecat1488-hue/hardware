@@ -15,6 +15,7 @@ MAX98357AETE+ (filterless Class-D PWM amp) drives capacitive piezo transducer CP
 #### Review Tasks & Functional Checklist
 
 - [ ] <!-- task:dd18bc8a --> Inspect SPK-CDS-13138-SMT footprint in scope | `python tools/scope.py footprints/SPK-CDS-13138-SMT`
+- [ ] <!-- task:e5b2a87d --> Review Audio Subsystem sheet in schematic PDF | `open build/schematics/carrier_board/carrier_board_schematic.pdf`
 
 #### Resolution Notes
 
