@@ -173,7 +173,9 @@ def test_regression_bug_272_supplier_feedback_carrier_board() -> None:
     assert imp_file.is_file(), "impedance_control_info.txt must exist in carrier_board submission directory"
     imp_text = imp_file.read_text(encoding="utf-8")
     assert "USB_DIFF_90" in imp_text and "90.0 Ohms" in imp_text and "0.140 mm" in imp_text
-    assert "Layer 6 (B.Cu)" in imp_text and "NON-CONTINUOUS" in imp_text
+    assert "skew=" in imp_text and "[OK]" in imp_text
+    assert "Layer 6 (B.Cu)" in imp_text and "Continuous GND Plane (0 routed traces)" in imp_text
+    assert "Stackup Thickness:     1.60 mm" in imp_text
 
     # Packaging in gerbers.zip
     names = None
@@ -1015,7 +1017,10 @@ def test_regression_bug_stridulating_mantis_544_eq2_single_ended_top_and_bottom_
     assert "Layer 1 (F.Cu)" in packaged_imp and "Layer 2 (In1.Cu)" in packaged_imp
     assert "Layer 6 (B.Cu)" in packaged_imp and "Layer 5 (In4.Cu)" in packaged_imp
     assert "USB_DIFF_90" in packaged_imp and "90.0 Ohms" in packaged_imp
-    assert "NON-CONTINUOUS" in packaged_imp
+    assert "Continuous GND Plane (0 routed traces)" in packaged_imp
+    assert "NON-CONTINUOUS" not in packaged_imp
+    assert "EXCEEDS LIMIT" not in packaged_imp
+    assert "Stackup Thickness:     1.60 mm" in packaged_imp
     assert len(packaged_dwgs) > 100
 
 

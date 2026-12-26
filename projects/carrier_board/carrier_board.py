@@ -636,14 +636,14 @@ class CarrierBoardPCBListing:
                 name="Prepreg1", thickness_mm=0.100, material="fr4_prepreg_2116", layer_type=LayerType.DIELECTRIC
             )
             StackupLayer(name="In1.Cu", thickness_mm=0.035, material="copper", layer_type=LayerType.GROUND)
-            StackupLayer(name="Core1", thickness_mm=0.450, material="fr4_core", layer_type=LayerType.DIELECTRIC)
+            StackupLayer(name="Core1", thickness_mm=0.495, material="fr4_core", layer_type=LayerType.DIELECTRIC)
             StackupLayer(name="In2.Cu", thickness_mm=0.035, material="copper", layer_type=LayerType.SIGNAL)
             StackupLayer(
                 name="FlexDielectric", thickness_mm=0.200, material="polyimide_flex", layer_type=LayerType.DIELECTRIC
             )
             StackupLayer(name="In3.Cu", thickness_mm=0.035, material="copper", layer_type=LayerType.POWER)
-            StackupLayer(name="Core2", thickness_mm=0.450, material="fr4_core", layer_type=LayerType.DIELECTRIC)
-            StackupLayer(name="In4.Cu", thickness_mm=0.035, material="copper", layer_type=LayerType.SIGNAL)
+            StackupLayer(name="Core2", thickness_mm=0.495, material="fr4_core", layer_type=LayerType.DIELECTRIC)
+            StackupLayer(name="In4.Cu", thickness_mm=0.035, material="copper", layer_type=LayerType.GROUND)
             StackupLayer(
                 name="Prepreg2", thickness_mm=0.100, material="fr4_prepreg_2116", layer_type=LayerType.DIELECTRIC
             )
