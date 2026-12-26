@@ -82,6 +82,12 @@ PATCH_APPLY_SEARCH_RADIUS: int = 6
 DEFAULT_LLM_CONTEXT_TOKENS: int = 12288
 DEFAULT_LLM_BATCH_TOKENS: int = 2048
 DEFAULT_LLM_MAX_OUTPUT_TOKENS: int = 640
+CHAT_TEMPLATE_OVERHEAD_TOKENS: int = 64
+CONTEXT_SAFETY_MARGIN_TOKENS: int = 256
+MAX_CHUNK_TRIM_ATTEMPTS: int = 4
+CHARS_PER_TOKEN_CONSERVATIVE: int = 3
+CHARS_PER_TOKEN_TRIM_STEP: int = 4
+MIN_TRIM_CHARS: int = 256
 DEFAULT_LLM_RAM_CACHE_BYTES: int = 512 * 1024 * 1024
 DEFAULT_LLM_SEED: int = 42
 MAX_DIFF_CHARS_PER_CALL: int = 6500
@@ -138,6 +144,10 @@ GENERATED_FILE_HEADER_RE: re.Pattern[str] = re.compile(
     re.IGNORECASE,
 )
 UNIFIED_HUNK_HEADER_RE: re.Pattern[str] = re.compile(r"^@@\s+-(\d+)(?:,(\d+))?\s+\+(\d+)(?:,(\d+))?\s+@@")
+GENERIC_UNGROUNDED_VIOLATION_RE: re.Pattern[str] = re.compile(
+    r"^Code violates repository rule\b",
+    re.IGNORECASE,
+)
 
 ALLOWED_DOC_FLAGS: Set[str] = {"ignore-doc", "disable", "draft", "workflow-only", "enforce"}
 ALLOWED_DOC_KEYS: Set[str] = {"id", "status", "severity", "paths", "exclude-paths", "reason"}
@@ -1150,8 +1160,8 @@ def _parse_llm_findings_json(raw_content: str) -> List[RawBotFindingModel]:
         rule_id = re.sub(r"^RULE\s*", "", str(item.get("rule_id", "")).strip().upper()).strip("[] ")
         rule_id = re.sub(r"[\s:]+L\d+(?:\s*[-–]\s*L?\d+)?$", "", rule_id).strip()
         msg = str(item.get("message") or item.get("reason") or item.get("description") or "").strip()
-        if not msg and rule_id:
-            msg = f"Code violates repository rule {rule_id}."
+        if not msg:
+            continue
         raw_s = item.get("start_line", 1)
         raw_e = item.get("end_line", raw_s)
         if isinstance(raw_s, str):
@@ -1253,6 +1263,43 @@ class LlamaCppBackend:
             _SHARED_LLAMA_INSTANCES[key] = llm
         return _SHARED_LLAMA_INSTANCES[key]
 
+    def _resolve_context_window(self, llm: Any) -> int:
+        """Return active `n_ctx` for `llm`, falling back to env config or `DEFAULT_LLM_CONTEXT_TOKENS`."""
+        n_ctx_fn = getattr(llm, "n_ctx", None)
+        if callable(n_ctx_fn):
+            return int(n_ctx_fn())
+        raw_ctx = os.environ.get("BOT_REVIEW_CONTEXT_TOKENS", "").strip()
+        return max(2048, int(raw_ctx)) if raw_ctx.isdigit() else DEFAULT_LLM_CONTEXT_TOKENS
+
+    @staticmethod
+    def _estimate_prompt_tokens(llm: Any, messages: Sequence[Dict[str, str]]) -> int:
+        """Estimate prompt tokens using `llm.tokenize` when available, else conservative chars/token."""
+        tokenize_fn = getattr(llm, "tokenize", None)
+        total = 0
+        for idx, msg in enumerate(messages):
+            content = msg.get("content", "")
+            if callable(tokenize_fn):
+                total += len(tokenize_fn(content.encode("utf-8"), add_bos=(idx == 0)))
+            else:
+                total += (len(content) + CHARS_PER_TOKEN_CONSERVATIVE - 1) // CHARS_PER_TOKEN_CONSERVATIVE
+            total += CHAT_TEMPLATE_OVERHEAD_TOKENS
+        return total
+
+    @staticmethod
+    def _trim_chunk_for_token_budget(chunk: DiffChunkModel, excess_tokens: int) -> DiffChunkModel:
+        """Return a copy of `chunk` with context (then diff) shortened to shed `excess_tokens`."""
+        remaining_chars = max(excess_tokens * CHARS_PER_TOKEN_TRIM_STEP, MIN_TRIM_CHARS)
+        new_context = chunk.numbered_context
+        new_diff = chunk.diff_text
+        if new_context:
+            cut = min(len(new_context), remaining_chars)
+            new_context = new_context[:-cut]
+            remaining_chars -= cut
+        if remaining_chars > 0 and new_diff:
+            cut = min(len(new_diff), remaining_chars)
+            new_diff = new_diff[:-cut]
+        return chunk.model_copy(update={"numbered_context": new_context, "diff_text": new_diff})
+
     def evaluate_chunk(
         self,
         *,
@@ -1261,32 +1308,61 @@ class LlamaCppBackend:
         chunk: DiffChunkModel,
         rules: Sequence[DocRuleSectionModel],
     ) -> List[RawBotFindingModel]:
-        """Run deterministic (`temperature=0.0`) GGUF inference on `chunk`."""
+        """Run deterministic (`temperature=0.0`) GGUF inference on `chunk`, splitting/trimming to fit `n_ctx`."""
         llm = self._get_llama()
-        messages = _build_review_messages(
-            bot_name=bot_name,
-            repo_name=repo_name,
-            chunk=chunk,
-            rules=rules,
-        )
         raw_max_out = os.environ.get("BOT_REVIEW_MAX_OUTPUT_TOKENS", "").strip()
         max_tokens = max(64, int(raw_max_out)) if raw_max_out.isdigit() else DEFAULT_LLM_MAX_OUTPUT_TOKENS
         disable_grammar = os.environ.get("BOT_REVIEW_DISABLE_GRAMMAR", "").strip().lower() in ("1", "true", "yes")
-        completion_kwargs: Dict[str, Any] = {
-            "messages": messages,
-            "temperature": 0.0,
-            "max_tokens": max_tokens,
-            "seed": DEFAULT_LLM_SEED,
-        }
-        if not disable_grammar:
-            completion_kwargs["response_format"] = {"type": "json_object"}
-        completion = llm.create_chat_completion(**completion_kwargs)
-        choices = completion.get("choices", []) if isinstance(completion, dict) else []
-        if not choices:
-            return []
-        msg_obj = choices[0].get("message", {})
-        content = str(msg_obj.get("content", ""))
-        return _parse_llm_findings_json(content)
+        n_ctx = self._resolve_context_window(llm)
+        max_prompt_tokens = max(512, n_ctx - max_tokens - CONTEXT_SAFETY_MARGIN_TOKENS)
+
+        pending_batches: List[Sequence[DocRuleSectionModel]] = [rules]
+        all_findings: List[RawBotFindingModel] = []
+        while pending_batches:
+            batch_rules = pending_batches.pop(0)
+            active_chunk = chunk
+            messages = _build_review_messages(
+                bot_name=bot_name,
+                repo_name=repo_name,
+                chunk=active_chunk,
+                rules=batch_rules,
+            )
+            prompt_tokens = self._estimate_prompt_tokens(llm, messages)
+            if prompt_tokens > max_prompt_tokens and len(batch_rules) > 1:
+                mid = len(batch_rules) // 2
+                pending_batches[0:0] = [batch_rules[:mid], batch_rules[mid:]]
+                continue
+
+            for _ in range(MAX_CHUNK_TRIM_ATTEMPTS):
+                if prompt_tokens <= max_prompt_tokens or (
+                    not active_chunk.numbered_context and not active_chunk.diff_text
+                ):
+                    break
+                active_chunk = self._trim_chunk_for_token_budget(active_chunk, prompt_tokens - max_prompt_tokens)
+                messages = _build_review_messages(
+                    bot_name=bot_name,
+                    repo_name=repo_name,
+                    chunk=active_chunk,
+                    rules=batch_rules,
+                )
+                prompt_tokens = self._estimate_prompt_tokens(llm, messages)
+
+            completion_kwargs: Dict[str, Any] = {
+                "messages": messages,
+                "temperature": 0.0,
+                "max_tokens": max_tokens,
+                "seed": DEFAULT_LLM_SEED,
+            }
+            if not disable_grammar:
+                completion_kwargs["response_format"] = {"type": "json_object"}
+            completion = llm.create_chat_completion(**completion_kwargs)
+            choices = completion.get("choices", []) if isinstance(completion, dict) else []
+            if not choices:
+                continue
+            msg_obj = choices[0].get("message", {})
+            content = str(msg_obj.get("content", ""))
+            all_findings.extend(_parse_llm_findings_json(content))
+        return all_findings
 
 
 class LocalHttpBackend:
@@ -1786,6 +1862,12 @@ class BotDiffReviewer:
                     continue
 
                 vc_clean = raw_f.violating_code.strip()
+                msg_clean = raw_f.message.strip()
+                has_patch_anchor = bool(raw_f.original_lines.strip() or raw_f.replacement_lines.strip())
+                if not msg_clean or (
+                    GENERIC_UNGROUNDED_VIOLATION_RE.match(msg_clean) and not vc_clean and not has_patch_anchor
+                ):
+                    continue
                 if vc_clean:
                     vc_first = re.sub(r"^L\d+:\s*", "", vc_clean.splitlines()[0].lstrip("+").strip())
                     if vc_first and vc_first not in full_file_text and vc_first not in chunk.diff_text:

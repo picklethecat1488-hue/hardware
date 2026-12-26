@@ -360,7 +360,9 @@ class PCB3DAssembler:
                 body.label = f"comp_{c.name}"
                 comp_solids.append(body)
 
-        # Include capacitive sensor electrodes in copper pads (scoped to target subassembly)
+        # Include capacitive sensor electrodes as true comb/loop copper segments (not solid bounding boxes)
+        from provider.pcb.capacitive import CapacitiveSensingGenerator
+
         for cap in self.pcb_config.capacitive_sensors:
             cap_shape = getattr(cap, "shape_ref", None)
             if target_ref:
@@ -370,11 +372,24 @@ class PCB3DAssembler:
                 continue
 
             center = cap.center_mm or (0.0, 0.0)
-            ex, ey = center[0], center[1]
-            ew, eh = cap.area_mm[0], cap.area_mm[1]
-            pad = Box(ew, eh, self.cu_thickness)
-            pad.locate(Location((ex, ey, self.z_top + self.cu_thickness / 2.0 + self.Z_PAD_OFFSET)))
-            pad_solids.append(pad)
+            cap_layer = getattr(cap, "layer", "F.Cu")
+            z_cu = (
+                (self.z_top + self.cu_thickness / 2.0 + self.Z_PAD_OFFSET)
+                if cap_layer != "B.Cu"
+                else (self.z_bottom - self.cu_thickness / 2.0 - self.Z_PAD_OFFSET)
+            )
+            for seg in CapacitiveSensingGenerator(cap, center=center).expand_copper_segments(layer=cap_layer):
+                if seg.is_hatch:
+                    continue
+                dx = seg.end[0] - seg.start[0]
+                dy = seg.end[1] - seg.start[1]
+                seg_len = math.hypot(dx, dy) + seg.width_mm
+                mx = (seg.start[0] + seg.end[0]) / 2.0
+                my = (seg.start[1] + seg.end[1]) / 2.0
+                ang_deg = math.degrees(math.atan2(dy, dx)) if (dx or dy) else 0.0
+                bar = Box(seg_len, seg.width_mm, self.cu_thickness)
+                bar.locate(Location((mx, my, z_cu), (0.0, 0.0, ang_deg)))
+                pad_solids.append(bar)
 
         # Include test points in copper pads (scoped to target subassembly)
         for tp in self.pcb_config.test_points:

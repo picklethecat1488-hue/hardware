@@ -128,3 +128,40 @@ Guidelines for schematic capture, routing engines, DRC checks, headless KiCad to
   - Public, non-confidential datasheet.
   - Comprehensive register maps documenting addresses, bit fields, reset defaults, and initialization sequences.
   - Zero binary blobs or closed-source NDA firmware.
+
+## 10. Offline Footprint CLI Reference
+<!-- bot-review: workflow-only -->
+Vendor KiCad standard-library footprints and Ultra Librarian exports directly into `provider/footprints/vendor/` with SHA-256 provenance recorded in `provider/footprints/manifest.yaml`:
+```bash
+# Import a KiCad stdlib footprint from the local KiCad installation
+python tools/scope.py footprints import TP_KEYSTONE_5000 \
+  --kicad TestPoint.pretty/TestPoint_Keystone_5000-5004_Miniature.kicad_mod \
+  --datasheet-ref "Keystone 5000-5004 / KiCad TestPoint.pretty"
+
+# Override KiCad library root/version, record mirror transforms, or emit Python factory boilerplate
+python tools/scope.py footprints import FPC-30P-0.5MM-TAB \
+  --kicad Connector_FFC-FPC.pretty/Hirose_FH12-30S-0.5SH_1x30-1MP_P0.50mm_Horizontal.kicad_mod \
+  --kicad-root /path/to/kicad/footprints \
+  --kicad-version 10.0.6 \
+  --mirror-x \
+  --emit-python
+
+# Import a local Ultra Librarian .kicad_mod (with optional .kicad_sym)
+python tools/scope.py footprints import QFN-16-TI-XYZ \
+  --mod path/to/export.kicad_mod \
+  --sym path/to/export.kicad_sym \
+  --mpn TPS63070RNMR \
+  --datasheet-ref "TI SLVSB00"
+
+# List registered footprints (default --source ultra_librarian)
+python tools/scope.py footprints list --source all
+python tools/scope.py footprints list --source kicad_stdlib --json
+
+# Verify offline presence, SHA-256 integrity, and .kicad_mod parsing
+python tools/scope.py footprints verify
+python tools/scope.py footprints verify --package TP_KEYSTONE_5000
+
+# Remove an Ultra Librarian vendored package (kicad_stdlib entries are protected)
+python tools/scope.py footprints remove QFN-16-TI-XYZ
+```
+After importing, register the Python factory in `provider/footprints/smd.py`, `thru_hole.py`, or `ic.py` using `build_footprint_from_kicad_mod(...)` and `@footprint(...)`, then inspect it with `python tools/scope.py footprints/<package_name>`.

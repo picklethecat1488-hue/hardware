@@ -153,6 +153,100 @@ def test_regression_capsense_proximity_loop_clearance_and_drc() -> None:
     assert not cap_errors, f"Expected 0 capacitive sensor DRC violations on flex_tail, found: {cap_errors}"
     assert report.error_count == 0, f"Expected 0 errors on flex_tail DRC, found: {report.violations}"
 
+    # Verify BUG-WINGED-TICK-559: >=0.25mm feed-trace gap to PROXIMITY_SENSOR and F.SilkS clear of copper & edge
+    from provider.pcb.capacitive import CapacitiveSensingGenerator
+    from provider.pcb.drc import _dist_segment_to_polygon
+
+    prox = next(s for s in flex_config.capacitive_sensors if s.name == "PROXIMITY_SENSOR")
+    prox_geom = CapacitiveSensingGenerator(prox, center=prox.center_mm).generate()
+    for tr in flex_config.traces:
+        if tr.net in ("CAP_TX2", "CAP_RX2"):
+            for poly in prox_geom.rx_fingers:
+                edge_gap = _dist_segment_to_polygon(tr.start_mm, tr.end_mm, poly) - tr.width_mm / 2.0
+                assert edge_gap >= 0.25, f"{tr.net} {tr.start_mm}->{tr.end_mm} too close to prox loop: {edge_gap:.3f}mm"
+
+    for sg in flex_config.silkscreen_graphics:
+        if sg.layer != "F.SilkS" or not sg.points:
+            continue
+        xs = [p[0] for p in sg.points]
+        half_th = sg.thickness / 2.0
+        max_abs_x = max(abs(x) for x in xs)
+        if xs[0] == xs[1]:  # vertical outline line
+            assert (7.5 - (max_abs_x + half_th)) >= 0.20, f"F.SilkS line too close to board edge: x={max_abs_x}"
+            # Must not overlap PROXIMITY_SENSOR copper legs at [+-6.80, +-7.10]
+            assert (max_abs_x + half_th) < 6.80 or (max_abs_x - half_th) > 7.10, (
+                f"F.SilkS line overlaps PROXIMITY_SENSOR copper: x={max_abs_x}"
+            )
+
+
+def test_regression_bug_scaled_horsefly_343_usb_differential_pair() -> None:
+    """Verify BUG-SCALED-HORSEFLY-343: USB D+/D- use 90-ohm diff pair net class and coupled F.Cu routing."""
+    import math
+    from provider.pcb.drc import PCBDesignRulesChecker
+
+    provider = CarrierBoardProvider()
+    cfg = provider.carrier_board("carrier_board", None, None).to_pcb_config()
+    usb_nc = next(nc for nc in cfg.net_classes if nc.name == "USB_DIFF_90")
+    pair = next(dp for dp in usb_nc.diff_pairs if dp.name == "USB_DP_DM")
+    assert (pair.pos_net, pair.neg_net) == ("USB_DP", "USB_DM")
+    assert pair.target_impedance_ohms == 90.0
+
+    _ref, h_mm, er = cfg.stackup.get_reference_plane("F.Cu")
+    t_mm = cfg.stackup.copper_layers[0].thickness_mm
+    z_diff = cfg.stackup.calculate_differential_microstrip_impedance(
+        width_mm=usb_nc.trace_width_mm,
+        spacing_mm=usb_nc.clearance_mm,
+        copper_thickness_mm=t_mm,
+        height_mm=h_mm,
+        dielectric_er=er,
+    )
+    assert 85.0 <= z_diff <= 95.0, f"USB Z_diff={z_diff:.2f} ohm outside 90 +/-5 ohm window"
+
+    dp_segs = [t for t in cfg.traces if t.net == "USB_DP"]
+    dm_segs = [t for t in cfg.traces if t.net == "USB_DM"]
+    assert dp_segs and dm_segs
+    assert all(math.isclose(t.width_mm, 0.14, abs_tol=1e-4) for t in dp_segs + dm_segs)
+
+    # Verify a >=25mm coupled parallel vertical trunk at 0.28mm center-to-center pitch on F.Cu
+    dp_vert = [
+        t
+        for t in dp_segs
+        if t.layer == "F.Cu" and abs(t.start_mm[0] - t.end_mm[0]) < 1e-3 and abs(t.end_mm[1] - t.start_mm[1]) > 25.0
+    ]
+    dm_vert = [
+        t
+        for t in dm_segs
+        if t.layer == "F.Cu" and abs(t.start_mm[0] - t.end_mm[0]) < 1e-3 and abs(t.end_mm[1] - t.start_mm[1]) > 25.0
+    ]
+    assert len(dp_vert) == 1 and len(dm_vert) == 1
+    assert math.isclose(abs(dm_vert[0].start_mm[0] - dp_vert[0].start_mm[0]), 0.28, abs_tol=1e-3)
+
+    drc = PCBDesignRulesChecker(cfg)
+    assert drc.check_impedances() == []
+    via_locs: dict[str, list[tuple[float, float, str, str]]] = {}
+    gnd_vias: list[tuple[float, float]] = []
+    for v in cfg.vias:
+        via_locs.setdefault(v.net, []).append((v.position_mm[0], v.position_mm[1], v.layer_start, v.layer_end))
+        if v.net == "GND":
+            gnd_vias.append((v.position_mm[0], v.position_mm[1]))
+    assert len(via_locs["USB_DP"]) <= 2
+    assert len(via_locs["USB_DM"]) <= 2
+    assert drc.check_via_rules(via_locs, gnd_vias) == []
+
+    # Verify intra-pair skew <= 0.15 mm along the main U9->J3 trunk
+    def _trunk_len(segs: list) -> float:
+        return sum(
+            math.hypot(s.end_mm[0] - s.start_mm[0], s.end_mm[1] - s.start_mm[1])
+            for s in segs
+            if s.layer == "F.Cu" and abs(s.start_mm[0] - (-22.45)) > 1e-3
+        )
+
+    skew_vs = drc.check_differential_skews({"USB_DP": _trunk_len(dp_segs), "USB_DM": _trunk_len(dm_segs)})
+    assert [v for v in skew_vs if v.severity.value == "error"] == []
+    assert any(v.rule_name == "DIFFERENTIAL_SKEW_COMPLIANT" for v in skew_vs)
+    report = drc.check_all(wiring=provider.wiring)
+    assert report.error_count == 0, f"carrier_board DRC errors: {report.violations}"
+
 
 def test_regression_bug_161_board_texture_transparency_mask() -> None:
     """Verify BUG-161: KiCad texture rendering applies geometric transparency mask to corners and mounting holes."""

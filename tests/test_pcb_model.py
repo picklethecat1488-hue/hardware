@@ -357,7 +357,7 @@ footprints:
 
     # R_TEST inherited dimensions and 2 pins from 0402
     r_test = next(fp for fp in fps if fp.name == "R_TEST")
-    assert r_test.dimensions == (1.0, 0.5, 0.35)
+    assert r_test.dimensions == (1.05, 0.54, 0.35)
     assert len(r_test.pins) == 2
     assert r_test.pins[0].name == "1"
     assert r_test.pins[0].pad_type == "smd"

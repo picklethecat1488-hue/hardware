@@ -12,6 +12,7 @@ from build123d import Box, Cylinder, Locations
 import yaml
 
 from model.footprint_library import (
+    FootprintManifestEntryModel,
     FootprintSourceKind,
     LibraryProvenanceModel,
     LibraryResolutionResult,
@@ -257,6 +258,7 @@ def parse_kicad_mod(
     source_library: str = "",
     recenter: bool = False,
     rotate_deg: float = 0.0,
+    mirror_x: bool = False,
     mirror_y: bool = False,
     include_np_thru_hole: bool = False,
     pin_name_map: Optional[Dict[str, str]] = None,
@@ -273,6 +275,7 @@ def parse_kicad_mod(
         source_library: Library name (e.g. 'Resistor_SMD.pretty').
         recenter: Translate all pads so their bounding-box center sits at (0, 0).
         rotate_deg: Optional rotation in degrees (KiCad Y-down CCW) applied to pads and body.
+        mirror_x: Mirror X coordinates after optional rotation (e.g. bottom-contact FPC mating tab).
         mirror_y: Mirror Y coordinates after optional rotation (e.g. aligning FPC entry edge).
         include_np_thru_hole: Include non-plated mounting holes as thru-hole pads.
         pin_name_map: Optional mapping from physical pad number to logical pin name.
@@ -344,6 +347,8 @@ def parse_kicad_mod(
             eff_w, eff_h = sw, sh
 
         tx, ty = _rotate_xy_ydown(px, py, rotate_deg)
+        if mirror_x:
+            tx = -tx
         if mirror_y:
             ty = -ty
 
@@ -747,6 +752,7 @@ def build_footprint_from_kicad_mod(
     datasheet_url: Optional[str] = None,
     recenter: bool = False,
     rotate_deg: float = 0.0,
+    mirror_x: bool = False,
     mirror_y: bool = False,
     include_np_thru_hole: bool = False,
     pin_name_map: Optional[Dict[str, str]] = None,
@@ -780,6 +786,7 @@ def build_footprint_from_kicad_mod(
         source_library=source_lib,
         recenter=recenter,
         rotate_deg=rotate_deg,
+        mirror_x=mirror_x,
         mirror_y=mirror_y,
         include_np_thru_hole=include_np_thru_hole,
         pin_name_map=pin_name_map,
@@ -791,6 +798,8 @@ def build_footprint_from_kicad_mod(
         transforms["recenter"] = True
     if abs(rotate_deg) > ROTATION_SNAP_EPSILON:
         transforms["rotate_deg"] = rotate_deg
+    if mirror_x:
+        transforms["mirror_x"] = True
     if mirror_y:
         transforms["mirror_y"] = True
 
@@ -898,10 +907,67 @@ def vendor_ultra_librarian_package(
     return provenance
 
 
+def load_footprint_manifest(manifest_path: Path = MANIFEST_PATH) -> Dict[str, FootprintManifestEntryModel]:
+    """Load and validate provider/footprints/manifest.yaml into typed Pydantic models."""
+    if not manifest_path.is_file():
+        return {}
+    raw = yaml.safe_load(manifest_path.read_text(encoding="utf-8"))
+    if not isinstance(raw, dict):
+        return {}
+    entries: Dict[str, FootprintManifestEntryModel] = {}
+    for pkg_name, payload in raw.items():
+        if not isinstance(payload, dict):
+            continue
+        prov_raw = payload.get("provenance")
+        prov = (
+            LibraryProvenanceModel(
+                source_kind=FootprintSourceKind(prov_raw["source_kind"]),
+                source_library=prov_raw["source_library"],
+                source_file=prov_raw.get("source_file"),
+                source_version=prov_raw.get("source_version"),
+                sha256=prov_raw.get("sha256"),
+                mpn=prov_raw.get("mpn"),
+                package_code=prov_raw.get("package_code"),
+                datasheet_url=prov_raw.get("datasheet_url"),
+                datasheet_ref=prov_raw.get("datasheet_ref"),
+                verification_status=VerificationStatus(prov_raw.get("verification_status", "unverified")),
+                notes=prov_raw.get("notes"),
+                transforms=prov_raw.get("transforms") or {},
+            )
+            if isinstance(prov_raw, dict)
+            else None
+        )
+        raw_color = payload.get("color") or [0.2, 0.2, 0.2, 1.0]
+        color = (float(raw_color[0]), float(raw_color[1]), float(raw_color[2]), float(raw_color[3]))
+        entries[str(pkg_name)] = FootprintManifestEntryModel(
+            part=payload.get("part") or {"modes": ["default"]},
+            view=payload.get("view") or {"modes": ["default"]},
+            color=color,
+            mirror_x=bool(payload.get("mirror_x", False)),
+            mirror_y=bool(payload.get("mirror_y", False)),
+            provenance=prov,
+        )
+    return entries
+
+
+def load_manifest_entry(
+    package_name: str,
+    *,
+    manifest_path: Path = MANIFEST_PATH,
+) -> FootprintManifestEntryModel:
+    """Return a single validated manifest entry by package name."""
+    entries = load_footprint_manifest(manifest_path=manifest_path)
+    if package_name not in entries:
+        raise KeyError(f"Package '{package_name}' not found in {manifest_path}")
+    return entries[package_name]
+
+
 def register_manifest_entry(
     package_name: str,
     provenance: LibraryProvenanceModel,
     *,
+    mirror_x: bool = False,
+    mirror_y: bool = False,
     manifest_path: Path = MANIFEST_PATH,
 ) -> None:
     """Add or update a footprint entry and its provenance block in manifest.yaml."""
@@ -915,6 +981,14 @@ def register_manifest_entry(
         "view": {"modes": ["default"]},
         "color": [0.2, 0.2, 0.2, 1.0],
     }
+    if mirror_x:
+        entry["mirror_x"] = True
+    else:
+        entry.pop("mirror_x", None)
+    if mirror_y:
+        entry["mirror_y"] = True
+    else:
+        entry.pop("mirror_y", None)
     entry["provenance"] = {
         "source_kind": provenance.source_kind.value,
         "source_library": provenance.source_library,
@@ -925,8 +999,30 @@ def register_manifest_entry(
         entry["provenance"]["sha256"] = provenance.sha256
     if provenance.datasheet_ref:
         entry["provenance"]["datasheet_ref"] = provenance.datasheet_ref
+    if provenance.mpn:
+        entry["provenance"]["mpn"] = provenance.mpn
+    if provenance.datasheet_url:
+        entry["provenance"]["datasheet_url"] = provenance.datasheet_url
+    if provenance.notes:
+        entry["provenance"]["notes"] = provenance.notes
     data[package_name] = entry
     manifest_path.write_text(yaml.safe_dump(data, sort_keys=False), encoding="utf-8")
+
+
+def remove_manifest_entry(
+    package_name: str,
+    *,
+    manifest_path: Path = MANIFEST_PATH,
+) -> bool:
+    """Remove a footprint entry from manifest.yaml; return True if removed."""
+    if not manifest_path.is_file():
+        return False
+    loaded = yaml.safe_load(manifest_path.read_text(encoding="utf-8"))
+    if not isinstance(loaded, dict) or package_name not in loaded:
+        return False
+    del loaded[package_name]
+    manifest_path.write_text(yaml.safe_dump(loaded, sort_keys=False), encoding="utf-8")
+    return True
 
 
 def export_declarative_footprint_python(

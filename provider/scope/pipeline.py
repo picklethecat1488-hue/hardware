@@ -683,6 +683,8 @@ class ScopeGeometryPipeline:
                                 }
                             )
 
+                from provider.pcb.capacitive import CapacitiveSensingGenerator
+
                 for cap in getattr(pcb_cfg, "capacitive_sensors", []):
                     cap_shape = getattr(cap, "shape_ref", None)
                     if target_ref:
@@ -691,24 +693,21 @@ class ScopeGeometryPipeline:
                     elif is_flex and not cap_shape:
                         continue
                     center = cap.center_mm or (0.0, 0.0)
-                    pads_data.append(
-                        {
-                            "x": round(float(center[0]), 3),
-                            "y": round(float(center[1]), 3),
-                            "w": round(float(cap.area_mm[0]), 3),
-                            "h": round(float(cap.area_mm[1]), 3),
-                            "rot_deg": 0.0,
-                            "shape": "rect",
-                            "pad_type": "smd",
-                            "drill": 0.0,
-                            "comp": getattr(cap, "name", "CAP"),
-                            "pin": "1",
-                            "number": "1",
-                            "net": getattr(cap, "net", ""),
-                            "layer": getattr(cap, "layer", "F.Cu"),
-                            "is_sensor": True,
-                        }
-                    )
+                    cap_layer = getattr(cap, "layer", "F.Cu")
+                    cap_name = getattr(cap, "name", "CAP")
+                    gen = CapacitiveSensingGenerator(cap, center=center)
+                    for seg in gen.expand_copper_segments(layer=cap_layer):
+                        traces_data.append(
+                            {
+                                "start": [round(float(seg.start[0]), 3), round(float(seg.start[1]), 3)],
+                                "end": [round(float(seg.end[0]), 3), round(float(seg.end[1]), 3)],
+                                "width": round(float(seg.width_mm), 3),
+                                "layer": seg.layer,
+                                "net": seg.net,
+                                "is_sensor": True,
+                                "sensor_name": cap_name,
+                            }
+                        )
 
                 for tp in test_points_data:
                     pads_data.append(

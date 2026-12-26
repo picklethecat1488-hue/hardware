@@ -624,6 +624,7 @@ class BuildTestPoints:
         default_layer: str = "F.Cu",
         default_diameter_mm: float = 1.40,
         default_drill_diameter_mm: float = 0.80,
+        default_footprint: Optional[str] = None,
     ) -> None:
         """Initialize test point builder context.
 
@@ -631,10 +632,12 @@ class BuildTestPoints:
             default_layer: Default copper layer ('F.Cu' or 'B.Cu').
             default_diameter_mm: Default outer pad annular ring diameter in mm.
             default_drill_diameter_mm: Default plated through-hole drill diameter in mm for probe / fly wire insertion.
+            default_footprint: Optional registered footprint name (e.g. 'TP_KEYSTONE_5000').
         """
         self.default_layer = default_layer
         self.default_diameter_mm = default_diameter_mm
         self.default_drill_diameter_mm = default_drill_diameter_mm
+        self.default_footprint = default_footprint
         self.test_points: List[TestPointModel] = []
         self._token: Optional[Token] = None
 
@@ -698,6 +701,7 @@ class TestPoint:
         drill_diameter_mm: Optional[float] = None,
         plated: bool = True,
         layer: Optional[str] = None,
+        footprint: Optional[str] = None,
         label: Optional[str] = None,
     ) -> None:
         """Place an exposed copper / through-hole test point for probing or wire soldering.
@@ -710,9 +714,11 @@ class TestPoint:
             drill_diameter_mm: Hole drill diameter in mm for probe / fly wire insertion.
             plated: Whether test point through-hole is copper plated.
             layer: Copper layer ('F.Cu' or 'B.Cu').
+            footprint: Optional registered footprint name (e.g. 'TP_KEYSTONE_5000').
             label: Optional silkscreen text annotation.
         """
         ctx = BuildTestPoints._get_context()
+        resolved_footprint = footprint if footprint is not None else (ctx.default_footprint if ctx else None)
         resolved_dia = diameter_mm or (ctx.default_diameter_mm if ctx else 1.40)
         resolved_drill = drill_diameter_mm or (ctx.default_drill_diameter_mm if ctx else 0.80)
         resolved_layer = layer or (ctx.default_layer if ctx else "F.Cu")
@@ -725,6 +731,7 @@ class TestPoint:
             drill_diameter_mm=resolved_drill,
             plated=plated,
             layer=resolved_layer,
+            footprint=resolved_footprint,
             label=label or name,
         )
         if ctx:

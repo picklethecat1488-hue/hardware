@@ -42,6 +42,7 @@ from model.pcb import (
     PCBDesignRulesModel,
     RuleSeverity,
     RuleSeveritiesModel,
+    DifferentialPairModel,
     NetClassModel,
     FlexZoneModel,
     PCBObstacleModel,
@@ -311,6 +312,26 @@ def build_carrier_board_net_classes() -> List[NetClassModel]:
             via_drill_mm=0.16,
             interface_type="digital",
             single_nets=["I2C_SDA", "I2C_SCL"],
+        ),
+        NetClassModel(
+            name="USB_DIFF_90",
+            trace_width_mm=0.14,
+            clearance_mm=0.14,
+            via_dia_mm=0.36,
+            via_drill_mm=0.16,
+            interface_type="usb",
+            description="90-ohm differential microstrip USB 2.0 pair (W=0.14mm, S=0.14mm over In1.Cu)",
+            diff_pairs=[
+                DifferentialPairModel(
+                    name="USB_DP_DM",
+                    pos_net="USB_DP",
+                    neg_net="USB_DM",
+                    target_impedance_ohms=90.0,
+                    impedance_tolerance_percent=10.0,
+                    max_intra_pair_skew_mm=0.15,
+                    max_via_count=2,
+                )
+            ],
         ),
         NetClassModel(
             name="PWR_3V3",
@@ -784,8 +805,16 @@ class CarrierBoardPCBListing:
 
     @property
     def test_points(self) -> BuildTestPoints:
-        """Define drilled through-hole test points for GND, I2C, PCIe, and MIPI using BuildTestPoints."""
-        with BuildTestPoints(default_layer="F.Cu", default_diameter_mm=1.40, default_drill_diameter_mm=0.80) as tp:
+        """Define Keystone 5000-5004 miniature mini-grabber loop test points using BuildTestPoints."""
+        from provider.footprints import FOOTPRINT_REGISTRY
+
+        tp_pad = FOOTPRINT_REGISTRY["TP_KEYSTONE_5000"]().pins[0]
+        with BuildTestPoints(
+            default_layer="F.Cu",
+            default_diameter_mm=tp_pad.pad_size_mm[0],
+            default_drill_diameter_mm=tp_pad.drill_dia_mm or 0.0,
+            default_footprint="TP_KEYSTONE_5000",
+        ) as tp:
             # GND through-hole probe test point
             TestPoint("TP1", net="GND", at=(-18.0, -22.0))
 
@@ -803,12 +832,6 @@ class CarrierBoardPCBListing:
             # I2C test points (through-hole, accessible from both sides, routed on B.Cu)
             TestPoint("TP9", net="I2C_SDA", at=(14.0, -4.0), layer="B.Cu")
             TestPoint("TP10", net="I2C_SCL", at=(18.0, -4.0), layer="B.Cu")
-
-            # Reserved test points (spaced with 4mm pitch on left half of board) (BUG-146)
-            TestPoint("TP11", net="RESERVED", at=(-14.0, 22.0))
-            TestPoint("TP12", net="RESERVED", at=(-10.0, 22.0))
-            TestPoint("TP13", net="RESERVED", at=(-6.0, 22.0))
-            TestPoint("TP14", net="RESERVED", at=(-2.0, 22.0))
         return tp
 
     @cached_property
@@ -935,7 +958,7 @@ class CarrierBoardPCBListing:
             with Locations((-6.5, -5.8)):
                 SilkscreenText("• Pin 1", layer="F.SilkS", font_size=0.8, thickness=0.12)
             # U2 QFN pin-1 indicator
-            with Locations((15.0, -6.5)):
+            with Locations((15.0, -7.1)):
                 SilkscreenText("• Pin 1", layer="B.SilkS", font_size=0.8, thickness=0.12, mirror=True)
             # U11 BTLE module alignment markers and antenna keepout outline (BUG-214)
             with Locations((-5.0, -41.0), (5.0, -41.0)):
@@ -955,9 +978,9 @@ class CarrierBoardPCBListing:
                 SilkscreenText("•", layer="F.SilkS", font_size=0.8, thickness=0.12)
             with Locations((20.8, -39.5), (12.2, -37.8)):
                 SilkscreenText("•", layer="F.SilkS", font_size=0.8, thickness=0.12)
-            # D2-D7 cathode polarity bars (pin 2 is +X side at x=4.80; offset +0.75mm in Y for >=0.70mm pad clearance)
+            # D2-D7 cathode polarity bars (pin 2 at x=4.83; offset +0.90mm in Y to clear KiCad 0603 pad height)
             for led_y in (-24.0, -22.0, -20.0, -18.0, -16.0, -14.0):
-                SilkscreenLine((4.65, led_y + 0.75), (5.05, led_y + 0.75), layer="F.SilkS", thickness=0.12)
+                SilkscreenLine((4.65, led_y + 0.90), (5.05, led_y + 0.90), layer="F.SilkS", thickness=0.12)
 
             # Component Reference Designators (BUG-066)
             # Active ICs and Primary Modules
@@ -979,7 +1002,7 @@ class CarrierBoardPCBListing:
                 SilkscreenText("J13", layer="F.SilkS", font_size=0.8, thickness=0.12)
             with Locations((-19.0, 12.5)):
                 SilkscreenText("U3", layer="F.SilkS", font_size=0.8, thickness=0.12)
-            with Locations((-9.0, 22.8)):
+            with Locations((-12.2, 25.0)):
                 SilkscreenText("U4", layer="F.SilkS", font_size=0.8, thickness=0.12)
             with Locations((-18.0, 38.0)):
                 SilkscreenText("SPK1", layer="F.SilkS", font_size=0.8, thickness=0.12)

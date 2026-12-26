@@ -61,6 +61,17 @@ class LibraryProvenanceModel(BaseModel):
     transforms: Dict[str, object] = Field(default_factory=dict)
 
 
+class FootprintManifestEntryModel(BaseModel):
+    """Schema for a single entry in provider/footprints/manifest.yaml."""
+
+    part: Dict[str, object] = Field(default_factory=lambda: {"modes": ["default"]})
+    view: Dict[str, object] = Field(default_factory=lambda: {"modes": ["default"]})
+    color: Tuple[float, float, float, float] = (0.2, 0.2, 0.2, 1.0)
+    mirror_x: bool = False
+    mirror_y: bool = False
+    provenance: Optional[LibraryProvenanceModel] = None
+
+
 class ParsedPadModel(BaseModel):
     """Normalized copper pad extracted from a KiCad or Ultra Librarian .kicad_mod file."""
 

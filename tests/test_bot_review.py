@@ -880,3 +880,181 @@ def test_ci_cpu_preset_and_max_llm_calls_bound_shub_review(tmp_path: Path, monke
     res = reviewer.evaluate_chunks(revision="working", file_lines_map=file_map, chunks=cap_chunks)
     assert res.llm_calls == 2
     assert calls == 2
+
+
+def test_llama_backend_splits_rules_and_trims_chunk_to_fit_context_window(tmp_path: Path, monkeypatch) -> None:
+    """Verify LlamaCppBackend keeps 12288 default ctx and splits/trims oversized prompts to fit n_ctx."""
+    from provider.code_review.bot_reviewer import (
+        DEFAULT_LLM_CONTEXT_TOKENS,
+        LlamaCppBackend,
+    )
+
+    assert DEFAULT_LLM_CONTEXT_TOKENS == 12288
+
+    call_prompts: list[int] = []
+    token_limit = 4096
+    max_out = 256
+
+    class _TokenCountingLlama:
+        def n_ctx(self) -> int:
+            return token_limit
+
+        def tokenize(self, data: bytes, add_bos: bool = False) -> list[int]:
+            return [1] * (len(data) // 2 + (1 if add_bos else 0))
+
+        def create_chat_completion(self, **kwargs):
+            toks = sum(len(m["content"].encode("utf-8")) // 2 + 1 for m in kwargs["messages"])
+            assert toks + max_out <= token_limit, f"Requested tokens ({toks + max_out}) exceed {token_limit}"
+            call_prompts.append(toks)
+            idx = len(call_prompts)
+            return {
+                "choices": [
+                    {
+                        "message": {
+                            "content": (
+                                '{"findings": [{"rule_id": "R'
+                                f"{idx}"
+                                '", "severity": "NIT", "start_line": 1, "end_line": 1, '
+                                '"violating_code": "VAL = 1", "message": "ok", '
+                                '"original_lines": ["VAL = 1"], "replacement_lines": ["VAL = 2"]}]}'
+                            )
+                        }
+                    }
+                ]
+            }
+
+    monkeypatch.setenv("BOT_REVIEW_MAX_OUTPUT_TOKENS", str(max_out))
+    backend = LlamaCppBackend(model_path=tmp_path / "dummy.gguf", auto_prefetch=False)
+    monkeypatch.setattr(backend, "_get_llama", lambda: _TokenCountingLlama())
+
+    big_rules = [
+        DocRuleSectionModel(
+            doc_path="AGENTS.md",
+            rule_id=f"R{i}",
+            heading=f"Rule {i}",
+            heading_line=i,
+            content="X" * 1600,
+            sha256=f"sha-{i}",
+        )
+        for i in range(1, 5)
+    ]
+    sample_chunk = DiffChunkModel(
+        file_path="provider/a.py",
+        diff_text="@@ -0,0 +1,1 @@\n+VAL = 1",
+        numbered_context="L1: VAL = 1",
+        added_lines=[1],
+        start_line=1,
+        end_line=1,
+    )
+    findings = backend.evaluate_chunk(bot_name="SHUB", repo_name="hardware", chunk=sample_chunk, rules=big_rules)
+    assert len(call_prompts) >= 2
+    assert len(findings) == len(call_prompts)
+
+    # Single rule with oversized context+diff trims without mutating caller's chunk
+    call_prompts.clear()
+    huge_chunk = DiffChunkModel(
+        file_path="provider/a.py",
+        diff_text="D" * 5000,
+        numbered_context="C" * 5000,
+        added_lines=[1],
+        start_line=1,
+        end_line=1,
+    )
+    backend.evaluate_chunk(bot_name="SHUB", repo_name="hardware", chunk=huge_chunk, rules=big_rules[:1])
+    assert len(call_prompts) == 1
+    assert len(huge_chunk.numbered_context) == 5000
+    assert len(huge_chunk.diff_text) == 5000
+
+
+def test_drops_ungrounded_empty_and_generic_placeholder_findings(tmp_path: Path) -> None:
+    """Verify empty-message stubs are not fabricated and ungrounded generic boilerplate findings are dropped."""
+    raw_json = json.dumps(
+        {
+            "findings": [
+                {"rule_id": "AGENTS.CONFIGURATION_DATA_MODEL", "severity": "MUST_FIX", "start_line": 1, "end_line": 1},
+                {
+                    "rule_id": "AGENTS.GEOMETRY_PROVIDERS",
+                    "severity": "MUST_FIX",
+                    "start_line": 1,
+                    "end_line": 1,
+                    "message": "   ",
+                },
+                {
+                    "rule_id": "AGENTS.CLEAN_CODE",
+                    "severity": "MUST_FIX",
+                    "start_line": 1,
+                    "end_line": 1,
+                    "reason": "Avoid silent exception swallowing.",
+                    "violating_code": "pass",
+                },
+            ]
+        }
+    )
+    parsed = _parse_llm_findings_json(raw_json)
+    assert len(parsed) == 1
+    assert parsed[0].rule_id == "AGENTS.CLEAN_CODE"
+    assert parsed[0].message == "Avoid silent exception swallowing."
+
+    repo_root = tmp_path / "repo"
+    _init_temp_git_repo(repo_root)
+
+    class _MixedStubBackend:
+        @property
+        def backend_id(self) -> str:
+            return "mock-stub-filter-v1"
+
+        def evaluate_chunk(
+            self,
+            *,
+            bot_name: str,
+            repo_name: str,
+            chunk: DiffChunkModel,
+            rules: Sequence[DocRuleSectionModel],
+        ) -> List[RawBotFindingModel]:
+            return [
+                RawBotFindingModel(
+                    rule_id="AGENTS.CLEAN_CODE",
+                    severity=ReviewSeverity.MUST_FIX,
+                    start_line=1,
+                    end_line=1,
+                    message="",
+                ),
+                RawBotFindingModel(
+                    rule_id="AGENTS.CLEAN_CODE",
+                    severity=ReviewSeverity.MUST_FIX,
+                    start_line=1,
+                    end_line=1,
+                    message="Code violates repository rule AGENTS.CLEAN_CODE.",
+                ),
+                RawBotFindingModel(
+                    rule_id="AGENTS.CLEAN_CODE",
+                    severity=ReviewSeverity.MUST_FIX,
+                    start_line=1,
+                    end_line=1,
+                    violating_code="pass",
+                    message="Replace bare pass with explicit error handling.",
+                ),
+            ]
+
+    reviewer = BotDiffReviewer(repo_root=repo_root, backend=_MixedStubBackend(), use_cache=True)
+    file_map = {"calc.py": ["pass"]}
+    chunks = [
+        DiffChunkModel(
+            file_path="calc.py",
+            diff_text="@@ -0,0 +1,1 @@\n+pass",
+            numbered_context="L1: pass",
+            added_lines=[1],
+            start_line=1,
+            end_line=1,
+        )
+    ]
+    result = reviewer.evaluate_chunks(revision="working", file_lines_map=file_map, chunks=chunks)
+    assert len(result.findings) == 1
+    assert result.open_must_fix_count == 1
+    assert "Replace bare pass with explicit error handling." in result.findings[0].body
+
+    # Cached replay containing legacy boilerplate rows must remain filtered
+    cached_result = reviewer.evaluate_chunks(revision="working", file_lines_map=file_map, chunks=chunks)
+    assert cached_result.cache_hits == 1
+    assert len(cached_result.findings) == 1
+    assert cached_result.open_must_fix_count == 1

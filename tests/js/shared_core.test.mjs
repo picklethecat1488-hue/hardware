@@ -102,6 +102,78 @@ describe("Shared Core Modules (Sanitize, ANSI, Fuzzy, UI Scale, Progress, DOM)",
     assert.equal(overlay.style.display, "none");
   });
 
+  it("reference-counts overlapping and nested performActionWithProgress calls without locking the overlay", async () => {
+    const ctx = createMockRuntimeContext();
+    const doc = ctx.getDocument();
+    const overlay = createEl(ctx, "div", { id: "actionProgressModalOverlay", style: { display: "none" } });
+    const bar = createEl(ctx, "div", { id: "actionProgressBar" });
+    const pct = createEl(ctx, "span", { id: "actionProgressPercent" });
+    const status = createEl(ctx, "div", { id: "actionProgressStatus" });
+    doc.body.appendChild(overlay);
+    doc.body.appendChild(bar);
+    doc.body.appendChild(pct);
+    doc.body.appendChild(status);
+
+    let resolveFirst;
+    let resolveSecond;
+    const p1 = performActionWithProgress(
+      ctx,
+      async () => {
+        await new Promise((r) => {
+          resolveFirst = r;
+        });
+        return performActionWithProgress(ctx, async () => "inner-ok", {
+          title: "INNER SAVE",
+          delayMs: 100,
+        });
+      },
+      { title: "ACCEPT BUG-1", delayMs: 200 },
+    );
+    const p2 = performActionWithProgress(
+      ctx,
+      () =>
+        new Promise((_, reject) => {
+          resolveSecond = () => reject(new Error("boom"));
+        }),
+      { title: "ACCEPT BUG-2", delayMs: 200 },
+    );
+
+    ctx.advanceTime(250);
+    assert.equal(overlay.style.display, "flex");
+
+    // Completing the first (including its nested call) must keep the overlay open for the second
+    resolveFirst();
+    assert.equal(await p1, "inner-ok");
+    ctx.advanceTime(400);
+    assert.equal(overlay.style.display, "flex");
+
+    // Rejecting the final active call must release and hide the overlay cleanly
+    resolveSecond();
+    await assert.rejects(p2, /boom/);
+    ctx.advanceTime(700);
+    assert.equal(overlay.style.display, "none");
+
+    // A quick action starting inside the hold window of a finished action must cancel the old hide timer
+    let resolveThird;
+    const p3 = performActionWithProgress(ctx, async () => "done-3", { title: "SAVE BUG-3", delayMs: 50 });
+    await p3;
+    ctx.advanceTime(100);
+    const p4 = performActionWithProgress(
+      ctx,
+      () =>
+        new Promise((r) => {
+          resolveThird = r;
+        }),
+      { title: "SAVE BUG-4", delayMs: 50 },
+    );
+    ctx.advanceTime(300);
+    assert.equal(overlay.style.display, "flex");
+    resolveThird("done-4");
+    assert.equal(await p4, "done-4");
+    ctx.advanceTime(400);
+    assert.equal(overlay.style.display, "none");
+  });
+
   it("handles delegated events, panel resizing, toasts, clipboard, and confirm modals", async () => {
     const ctx = createMockRuntimeContext({ inIframe: true });
     const doc = ctx.getDocument();
