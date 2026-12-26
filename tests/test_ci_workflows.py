@@ -305,12 +305,54 @@ def test_regression_bug_swift_blowfly_201_ci_gate_fast_smoke_excludes_slow_sph_t
     nightly_data = yaml.safe_load(
         (WORKSPACE_ROOT / ".github" / "workflows" / "nightly.yml").read_text(encoding="utf-8")
     )
-    nightly_steps = nightly_data.get("jobs", {}).get("test", {}).get("steps", [])
+    nightly_steps = nightly_data.get("jobs", {}).get("smoke", {}).get("steps", [])
     nightly_smoke_step = next((s for s in nightly_steps if "tools/smoke.py" in s.get("run", "")), None)
     assert nightly_smoke_step is not None
     assert "--fast" not in nightly_smoke_step.get("run", ""), (
         "nightly.yml must run full tools/smoke.py including slow tests"
     )
+
+    # Verify nightly.yml and release.yml shard fast/slow tests without duplicate or omitted explicit files
+    for wf_name in ("nightly.yml", "release.yml"):
+        wf_jobs = yaml.safe_load((WORKSPACE_ROOT / ".github" / "workflows" / wf_name).read_text(encoding="utf-8")).get(
+            "jobs", {}
+        )
+        for req_job in (
+            "test-fast-pcb-advanced",
+            "test-fast-pcb",
+            "test-fast-cad-sim",
+            "test-fast-core-ui",
+            "test-slow-pcb",
+            "test-slow-other",
+            "smoke",
+        ):
+            assert req_job in wf_jobs, f"{wf_name} must define sharded job '{req_job}'"
+            assert wf_jobs[req_job].get("timeout-minutes", 0) > 0, f"{wf_name} {req_job} must define timeout-minutes"
+
+        fast_explicit: list[str] = []
+        for s_job in ("test-fast-pcb-advanced", "test-fast-pcb", "test-fast-cad-sim"):
+            run_cmd = "\n".join(s.get("run", "") for s in wf_jobs[s_job].get("steps", []))
+            fast_explicit.extend(re.findall(r"tests/test_[a-zA-Z0-9_]+\.py", run_cmd))
+        assert len(fast_explicit) == len(set(fast_explicit)), f"{wf_name} has duplicate fast shard files"
+        core_run = "\n".join(s.get("run", "") for s in wf_jobs["test-fast-core-ui"].get("steps", []))
+        assert set(re.findall(r"--ignore=(tests/test_[a-zA-Z0-9_]+\.py)", core_run)) == set(fast_explicit)
+
+        slow_pcb_run = "\n".join(s.get("run", "") for s in wf_jobs["test-slow-pcb"].get("steps", []))
+        slow_pcb_files = re.findall(r"tests/test_[a-zA-Z0-9_]+\.py", slow_pcb_run)
+        slow_other_run = "\n".join(s.get("run", "") for s in wf_jobs["test-slow-other"].get("steps", []))
+        slow_other_ignores = set(re.findall(r"--ignore=(tests/test_[a-zA-Z0-9_]+\.py)", slow_other_run))
+        assert set(slow_pcb_files).issubset(slow_other_ignores)
+        assert "tests/test_bot_review_rules_slow.py" in slow_other_ignores
+
+        artifact_names = [
+            s.get("with", {}).get("name")
+            for j in wf_jobs.values()
+            for s in j.get("steps", [])
+            if s.get("uses", "").startswith("actions/upload-artifact")
+        ]
+        assert len(artifact_names) == len(set(artifact_names)), (
+            f"{wf_name} has duplicate upload-artifact names: {artifact_names}"
+        )
 
     # 2. Verify build_smoke_pytest_args translates --fast into -m 'not slow'
     assert hasattr(smoke_mod, "build_smoke_pytest_args"), "smoke.py must expose build_smoke_pytest_args(argv)"
