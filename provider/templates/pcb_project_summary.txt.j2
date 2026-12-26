@@ -2,7 +2,7 @@
 PCB MANUFACTURING & ORDER SPECIFICATION SUMMARY
 ================================================================================
 Project:               {{ provider_name }}
-Subassembly / Board:   {{ name }}
+Subassembly / Board:   {{ name }} ({{ revision_label }})
 Order Category:        {{ order_category }}
 Base Material:         {{ base_material }}
 Layer Count:           {{ layer_count }} Layers
@@ -23,19 +23,26 @@ Panelization:          {{ panel_spec }}
 
 
 {% if has_impedance_control %}
+{% set w_nc = impedance_col_widths.net_class %}
+{% set w_tp = impedance_col_widths.topology %}
+{% set w_tz = impedance_col_widths.target_z %}
+{% set w_ly = impedance_col_widths.layer %}
+{% set w_wd = impedance_col_widths.width %}
+{% set w_sp = impedance_col_widths.spacing %}
+{% set sep = "+-" ~ ("-" * w_nc) ~ "-+-" ~ ("-" * w_tp) ~ "-+-" ~ ("-" * w_tz) ~ "-+-" ~ ("-" * w_ly) ~ "-+-" ~ ("-" * w_wd) ~ "-+-" ~ ("-" * w_sp) ~ "-+" %}
 CONTROLLED IMPEDANCE SPECIFICATION:
 --------------------------------------------------------------------------------
 Impedance Control:     Required (100% TDR coupon testing per lot, tolerance +/- 10%)
-Stackup Reference:     L1 Microstrip referenced to unbroken L2 GND plane (H=0.100 mm, Er=4.2)
+Stackup Reference:     {{ stackup_reference_summary }}
 
 Target Impedance Table:
-+----------------------------+-----------------------------+--------------+------------------+---------------------+-----------------------+
-| Net / Bus Class            | Structure / Topology        | Target Z     | Layer / Position | Trace Width (mm/mil)| Trace Spacing (mm/mil)|
-+----------------------------+-----------------------------+--------------+------------------+---------------------+-----------------------+
+{{ sep }}
+| {{ "Net / Bus Class".ljust(w_nc) }} | {{ "Structure / Topology".ljust(w_tp) }} | {{ "Target / Calc Z".ljust(w_tz) }} | {{ "Layer / Ref".ljust(w_ly) }} | {{ "Trace Width (mm/mil)".ljust(w_wd) }} | {{ "Trace Spacing (mm/mil)".ljust(w_sp) }} |
+{{ sep }}
 {% for entry in impedance_entries %}
-| {{ entry.net_class.ljust(26) }} | {{ entry.topology.ljust(27) }} | {{ entry.target_z.ljust(12) }} | {{ entry.layer.ljust(16) }} | {{ entry.width.ljust(19) }} | {{ entry.spacing.ljust(21) }} |
+| {{ entry.net_class.ljust(w_nc) }} | {{ entry.topology.ljust(w_tp) }} | {{ entry.target_z.ljust(w_tz) }} | {{ entry.layer.ljust(w_ly) }} | {{ entry.width.ljust(w_wd) }} | {{ entry.spacing.ljust(w_sp) }} |
 {% endfor %}
-+----------------------------+-----------------------------+--------------+------------------+---------------------+-----------------------+
+{{ sep }}
 {% endif %}
 
 SMT ASSEMBLY SPECIFICATIONS:
@@ -47,8 +54,8 @@ Solder Paste / Alloy:  Lead-free SAC305 (Sn96.5 / Ag3.0 / Cu0.5), RoHS 3 complia
 Stencil Foil:          0.10 mm (4.0 mil) laser-cut electro-polished stainless steel with nano-coating
 Reflow Profile:        Peak 240-245 C (Max 250 C), Time above liquidus (217 C): 60-90 sec
 Inspection:            100% 3D AOI for SMT, 100% AXI for BGA and QFN thermal ground pads
-{% if has_impedance_control %}
-BGA / SMD Via Process: 100% Resin filled and capped / planarized copper plated-over (VIPPO / IPC-4761 Type VII)
+{% if vippo_required %}
+BGA / SMD Via Process: 100% Resin filled and capped / planarized copper plated-over (VIPPO / IPC-4761 Type VII) on {{ vippo_scope_text }}
 {% endif %}
 
 SUPPLIER SPECIAL REQUIREMENTS / ORDER REMARKS (<= 600 CHARS):

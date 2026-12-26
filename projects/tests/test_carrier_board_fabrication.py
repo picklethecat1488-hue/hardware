@@ -150,13 +150,15 @@ def test_regression_bug_272_supplier_feedback_carrier_board() -> None:
     assert "Matte Black" in c_summary_txt, "project_summary.txt must specify Matte Black mask"
     assert "Matte Black" in c_summary_md, "project_summary.md must specify Matte Black mask"
 
-    # Impedance control specifications in summary (BUG-STRIDULATING-MANTIS-544: 50Ω SE on L1 & L6, zero diff pairs)
+    # Impedance control specifications in summary (dynamic from PCBConfig: USB_DIFF_90 + outer-layer SE microstrip)
     assert "CONTROLLED IMPEDANCE" in c_summary_txt, "project_summary.txt must have CONTROLLED IMPEDANCE section"
-    assert "50" in c_summary_txt and "0.12" in c_summary_txt, "50 Ohm SE track (0.12mm) must be specified"
-    assert "Layer 1 (F.Cu)" in c_summary_txt and "Layer 6 (B.Cu)" in c_summary_txt, (
-        "Symmetric L1 (F.Cu) and L6 (B.Cu) 50 Ohm SE impedance control must be specified"
+    assert "USB_DIFF_90" in c_summary_txt and "90.0 Ohm" in c_summary_txt and "0.140 mm" in c_summary_txt, (
+        "USB_DIFF_90 90 Ohm differential pair must be reflected dynamically in project_summary.txt"
     )
-    assert "90 Ohm" not in c_summary_txt, "project_summary.txt must not claim 90 Ohm differential pairs"
+    assert "50" in c_summary_txt and "0.120 mm" in c_summary_txt, "50 Ohm SE nominal track (0.120mm) must be specified"
+    assert "Layer 1 (F.Cu)" in c_summary_txt and "Layer 6 (B.Cu)" in c_summary_txt, (
+        "Symmetric L1 (F.Cu) and L6 (B.Cu) microstrip specs must be specified"
+    )
 
     # Via plugging confirmation (resin fill and cap / VIPPO)
     assert "Resin" in c_summary_txt or "resin" in c_summary_txt, (
@@ -170,7 +172,8 @@ def test_regression_bug_272_supplier_feedback_carrier_board() -> None:
     imp_file = carrier_dir / "impedance_control_info.txt"
     assert imp_file.is_file(), "impedance_control_info.txt must exist in carrier_board submission directory"
     imp_text = imp_file.read_text(encoding="utf-8")
-    assert "50.0 Ohms" in imp_text and "Layer 6 (B.Cu" in imp_text and "90.0 Ohms" not in imp_text
+    assert "USB_DIFF_90" in imp_text and "90.0 Ohms" in imp_text and "0.140 mm" in imp_text
+    assert "Layer 6 (B.Cu)" in imp_text and "NON-CONTINUOUS" in imp_text
 
     # Packaging in gerbers.zip
     names = None
@@ -998,19 +1001,21 @@ def test_regression_bug_stridulating_mantis_544_eq2_single_ended_top_and_bottom_
 
     provider = CarrierBoardProvider()
     dwgs_texts = [t.text for t in provider.silkscreen if t.layer == "Dwgs.User"]
-    assert any("50 OHM SE" in t and "L1" in t and "L6" in t and "NO DIFF PAIRS" in t for t in dwgs_texts), (
-        f"Dwgs.User must specify symmetric L1/L6 50 OHM SE and NO DIFF PAIRS, got: {dwgs_texts}"
+    assert any(
+        "90 OHM DIFF USB_DP_DM" in t and "W=0.14mm" in t and "S=0.14mm" in t and "REF In1.Cu" in t for t in dwgs_texts
+    ), f"Dwgs.User must dynamically specify 90 OHM DIFF USB_DP_DM over In1.Cu, got: {dwgs_texts}"
+    assert any("SE L1 W=0.12mm REF L2" in t and "L6 W=0.12mm REF L5" in t for t in dwgs_texts), (
+        f"Dwgs.User must specify L1/L6 SE microstrip widths and refs, got: {dwgs_texts}"
     )
-    assert not any("90 OHM DIFF" in t for t in dwgs_texts), f"Dwgs.User must not contain 90 OHM DIFF: {dwgs_texts}"
 
     carrier_dir = Path("build/board/carrier_board/carrier_board")
     with zipfile.ZipFile(carrier_dir / "gerbers.zip", "r") as zf:
         packaged_imp = zf.read("impedance_control_info.txt").decode("utf-8")
         packaged_dwgs = zf.read("carrier_board-User_Drawings.gbr").decode("utf-8")
-    assert "Layer 1 (F.Cu" in packaged_imp and "Layer 2 (In1.Cu" in packaged_imp
-    assert "Layer 6 (B.Cu" in packaged_imp and "Layer 5 (In4.Cu" in packaged_imp
-    assert "NO differential" in packaged_imp
-    assert "90.0 Ohms" not in packaged_imp
+    assert "Layer 1 (F.Cu)" in packaged_imp and "Layer 2 (In1.Cu)" in packaged_imp
+    assert "Layer 6 (B.Cu)" in packaged_imp and "Layer 5 (In4.Cu)" in packaged_imp
+    assert "USB_DIFF_90" in packaged_imp and "90.0 Ohms" in packaged_imp
+    assert "NON-CONTINUOUS" in packaged_imp
     assert len(packaged_dwgs) > 100
 
 
