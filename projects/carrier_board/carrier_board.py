@@ -819,23 +819,29 @@ class CarrierBoardPCBListing:
             default_drill_diameter_mm=tp_pad.drill_dia_mm or 0.0,
             default_footprint="TP_KEYSTONE_5000",
         ) as tp:
-            # GND through-hole probe test point
-            TestPoint("TP1", net="GND", at=(-18.0, -22.0))
+            # GND through-hole probe test point (top-center near U4/J2)
+            TestPoint("TP1", net="GND", at=(-6.0, 31.0))
 
-            # Power test points (BUG-087)
-            TestPoint("TP2", net="VBAT", at=(-18.0, -26.0))
-            TestPoint("TP3", net="VBUS", at=(-14.0, -26.0))
-            TestPoint("TP4", net="3V3", at=(-10.0, -26.0))
+            # Power test points distributed near each rail's functional domain
+            TestPoint("TP2", net="VBAT", at=(-13.0, 20.5))
+            TestPoint("TP3", net="VBUS", at=(-24.5, 7.0))
+            TestPoint("TP4", net="3V3", at=(15.5, 31.5))
 
-            # High-speed BTLE UART test points (spaced with 4mm pitch)
+            # High-speed BTLE UART test points staggered along the U1<->U11 corridor
             TestPoint("TP5", net="BLE_RTS", at=(-14.0, -22.0))
-            TestPoint("TP6", net="BLE_RX", at=(-10.0, -22.0))
-            TestPoint("TP7", net="BLE_TX", at=(-6.0, -22.0))
-            TestPoint("TP8", net="BLE_CTS", at=(-2.0, -22.0))
+            TestPoint("TP6", net="BLE_RX", at=(-10.0, -15.0))
+            TestPoint("TP7", net="BLE_TX", at=(-6.0, -26.0))
+            TestPoint("TP8", net="BLE_CTS", at=(1.5, -26.5))
 
-            # I2C test points (through-hole, accessible from both sides, routed on B.Cu)
+            # I2C test points (mid-right near U2/R1/R2, accessible from both sides)
             TestPoint("TP9", net="I2C_SDA", at=(14.0, -4.0), layer="B.Cu")
             TestPoint("TP10", net="I2C_SCL", at=(18.0, -4.0), layer="B.Cu")
+
+            # Internal digital audio / PDM bus test points (upper-left corridor between U1 and U4)
+            TestPoint("TP11", net="PDM_CLK", at=(-12.0, 11.0))
+            TestPoint("TP12", net="PDM_DAT", at=(-9.5, 17.5))
+            TestPoint("TP13", net="PDM_LRCLK", at=(-6.0, 22.0))
+            TestPoint("TP14", net="AUDIO_EN", at=(-6.5, 14.5))
         return tp
 
     @cached_property

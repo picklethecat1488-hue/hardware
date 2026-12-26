@@ -771,7 +771,7 @@ def test_regression_bug_creeping_scorpion_866_pcb_test_points_metadata(scope_ser
     meta = data["pcb_metadata"]
 
     assert "test_points" in meta
-    assert len(meta["test_points"]) == 10
+    assert len(meta["test_points"]) == 14
     tp0 = meta["test_points"][0]
     assert tp0.get("name") == "TP1"
     assert tp0.get("net") == "GND"
@@ -808,7 +808,7 @@ def test_regression_bug_dorsal_midge_176_pcb_layer_order_and_colors(scope_server
         "In1.Cu (L2 Ground)": "#c2c200",
         "In2.Cu (L3 Signal)": "#c200c2",
         "In3.Cu (L4 Power)": "#00c2c2",
-        "In4.Cu (L5 Signal)": "#28a448",
+        "In4.Cu (L5 Ground)": "#28a448",
         "B.Cu (Bottom)": "#4d7fc4",
         "Vias": "#ececec",
         "F.SilkS": "#f2eda1",

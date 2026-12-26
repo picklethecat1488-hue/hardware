@@ -1083,12 +1083,16 @@ def test_carrier_board_test_points_and_zero_drc_errors():
     cfg = provider.pcb_config
     assert cfg is not None
 
-    # Check test points (TP11-TP14 RESERVED removed; TP1-TP10 cover power, BLE UART, and I2C)
+    # Check test points (TP1-TP10 power/BLE/I2C, TP11-TP14 internal audio/PDM bus; distributed across board)
     tps = {tp.name: tp for tp in cfg.test_points}
-    assert len(tps) == 10
+    assert len(tps) == 14
+    assert tps["TP11"].net == "PDM_CLK"
+    assert tps["TP12"].net == "PDM_DAT"
+    assert tps["TP13"].net == "PDM_LRCLK"
+    assert tps["TP14"].net == "AUDIO_EN"
     assert "TP1" in tps
     assert tps["TP1"].net == "GND"
-    assert tps["TP1"].position_mm == (-18.0, -22.0)
+    assert tps["TP1"].position_mm == (-6.0, 31.0)
     assert not any(tp.net == "RESERVED" for tp in cfg.test_points)
 
     # All test points must use KiCad Keystone 5000-5004 mini-grabber loop plated through-holes
@@ -1098,13 +1102,20 @@ def test_carrier_board_test_points_and_zero_drc_errors():
         assert tp.footprint == "TP_KEYSTONE_5000"
         assert tp.plated is True
 
-    # 4mm pitch verification on paired test points
+    # Verify distributed spread and >= 4.0mm spacing between every test point pair
     def point_dist(name1: str, name2: str) -> float:
         p1 = tps[name1].position_mm
         p2 = tps[name2].position_mm
         return math.hypot(p1[0] - p2[0], p1[1] - p2[1])
 
-    assert abs(point_dist("TP6", "TP5") - 4.0) < 1e-3
+    tp_xs = [tp.position_mm[0] for tp in cfg.test_points]
+    tp_ys = [tp.position_mm[1] for tp in cfg.test_points]
+    assert max(tp_xs) - min(tp_xs) >= 35.0
+    assert max(tp_ys) - min(tp_ys) >= 50.0
+    tp_names = sorted(tps)
+    for idx, n1 in enumerate(tp_names):
+        for n2 in tp_names[idx + 1 :]:
+            assert point_dist(n1, n2) >= 4.0 - 1e-3, f"{n1} and {n2} too close: {point_dist(n1, n2):.2f} mm"
     assert abs(point_dist("TP9", "TP10") - 4.0) < 1e-3
 
     # DRC check: 0 errors on carrier_board
@@ -2368,10 +2379,10 @@ def test_regression_bug_087_power_test_points():
     assert tps["TP4"].net == "3V3"
     assert tps["TP1"].net == "GND"
 
-    assert tps["TP2"].position_mm == (-18.0, -26.0)
-    assert tps["TP3"].position_mm == (-14.0, -26.0)
-    assert tps["TP4"].position_mm == (-10.0, -26.0)
-    assert tps["TP1"].position_mm == (-18.0, -22.0)
+    assert tps["TP2"].position_mm == (-13.0, 20.5)
+    assert tps["TP3"].position_mm == (-24.5, 7.0)
+    assert tps["TP4"].position_mm == (15.5, 31.5)
+    assert tps["TP1"].position_mm == (-6.0, 31.0)
 
     for tp_name in ("TP2", "TP3", "TP4", "TP1"):
         tp = tps[tp_name]
@@ -2380,14 +2391,15 @@ def test_regression_bug_087_power_test_points():
         assert tp.footprint == "TP_KEYSTONE_5000"
         assert tp.plated is True
 
-    # 4mm pitch between consecutive power test points
+    # Minimum 4mm clearance between distributed power test points
     def point_dist(name1: str, name2: str) -> float:
         p1 = tps[name1].position_mm
         p2 = tps[name2].position_mm
         return math.hypot(p1[0] - p2[0], p1[1] - p2[1])
 
-    assert abs(point_dist("TP2", "TP3") - 4.0) < 1e-3
-    assert abs(point_dist("TP3", "TP4") - 4.0) < 1e-3
+    assert point_dist("TP2", "TP3") >= 4.0
+    assert point_dist("TP3", "TP4") >= 4.0
+    assert point_dist("TP2", "TP4") >= 4.0
 
     # Schematic & boundary DRC check
     wiring = provider.wiring
