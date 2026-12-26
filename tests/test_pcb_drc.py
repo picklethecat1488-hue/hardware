@@ -1306,3 +1306,44 @@ def test_drc_through_hole_via_bridges_inner_layers(base_pcb_config: PCBConfig) -
     assert continuity_or_antenna == [], (
         f"Expected inner-layer trace bridged by F.Cu..B.Cu vias, got {continuity_or_antenna}"
     )
+
+
+def test_drc_via_connectivity_checks_all_matching_copper_regions(base_pcb_config: PCBConfig) -> None:
+    """Verify check_via_connectivity counts every containing CopperRegion plane layer for a stitching via."""
+    from model.pcb import CopperRegionModel
+
+    base_pcb_config.copper_regions = [
+        CopperRegionModel(
+            net="GND",
+            layer="In1.Cu",
+            polygon_points_mm=[(-20.0, -20.0), (20.0, -20.0), (20.0, 20.0), (-20.0, 20.0)],
+        ),
+        CopperRegionModel(
+            net="GND",
+            layer="In4.Cu",
+            polygon_points_mm=[(-5.0, -5.0), (5.0, -5.0), (5.0, 5.0), (-5.0, 5.0)],
+        ),
+    ]
+    base_pcb_config.traces = []
+    base_pcb_config.vias = [
+        ViaModel(
+            net="GND",
+            position_mm=(0.0, 0.0),
+            pad_diameter_mm=0.36,
+            drill_diameter_mm=0.16,
+            layer_start="F.Cu",
+            layer_end="B.Cu",
+        ),
+        ViaModel(
+            net="GND",
+            position_mm=(10.0, 10.0),
+            pad_diameter_mm=0.36,
+            drill_diameter_mm=0.16,
+            layer_start="F.Cu",
+            layer_end="B.Cu",
+        ),
+    ]
+    violations = PCBDesignRulesChecker(base_pcb_config).check_via_connectivity()
+    disconnected = [v for v in violations if v.rule_name == DRCRuleName.DISCONNECTED_VIA]
+    assert len(disconnected) == 1
+    assert disconnected[0].location[:2] == (10.0, 10.0)
