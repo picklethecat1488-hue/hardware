@@ -19,6 +19,7 @@ from model.pcb import (
     TraceSegmentModel,
     ViaModel,
     FlexType,
+    LayerType,
     CapacitiveElectrodeModel,
     ElectrodeType,
     ElectrodeShape,
@@ -27,6 +28,8 @@ from model.pcb import (
 from provider.pcb import (
     BuildFlexPCB,
     BuildSilkscreen,
+    BuildStackup,
+    StackupLayer,
     SilkscreenText,
     SilkscreenLine,
     BuildTraces,
@@ -435,6 +438,15 @@ class FlexTailPCBListing:
             coverlay_color="black",
         ) as tail:
             tail.outline_polygon = pts
+            with BuildStackup(finish="ENIG", soldermask_color="matte_black", silkscreen_color="white"):
+                StackupLayer(name="F.Cu", thickness_mm=0.035, material="copper", layer_type=LayerType.SIGNAL)
+                StackupLayer(
+                    name="PolyimideCore",
+                    thickness_mm=max(0.01, t_tail - 0.070),
+                    material="polyimide_flex",
+                    layer_type=LayerType.DIELECTRIC,
+                )
+                StackupLayer(name="B.Cu", thickness_mm=0.035, material="copper", layer_type=LayerType.SIGNAL)
             with BuildCapacitiveSensors() as bcs:
                 bcs.add(cap_sensors)
             with BuildObstacles() as bo:

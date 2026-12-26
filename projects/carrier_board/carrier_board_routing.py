@@ -1301,7 +1301,7 @@ def get_carrier_board_traces() -> List[TraceSegmentModel]:
             )
             make_trace("CBUS4")
 
-        # Net CC1 [In4.Cu] (routed beneath USB_DIFF_90 F.Cu trunk and B.Cu power/status nets)
+        # Net CC1 [In2.Cu] (moved off In4.Cu so L5 GND reference plane remains continuous)
         with BuildLine():
             Polyline(
                 (-21.8, -1.25),
@@ -1310,7 +1310,7 @@ def get_carrier_board_traces() -> List[TraceSegmentModel]:
                 (-17.625, -4.5),
                 (-17.625, -3.75),
             )
-            make_trace("CC1", layer="In4.Cu")
+            make_trace("CC1", layer="In2.Cu")
 
         # Net CC1 [F.Cu]
         with BuildLine():
@@ -2287,11 +2287,6 @@ def get_carrier_board_traces() -> List[TraceSegmentModel]:
         with BuildLine():
             Line((0.0, 2.5), (0.0, 1.5))
             make_trace("GND", width_mm=0.08)
-
-        # Net GND [In4.Cu] (USB_DIFF_90 return stitch ties)
-        with BuildLine():
-            Polyline((-21.0, -1.15), (-20.4, -1.15), (-20.4, 1.15), (-21.3, 1.15), (-22.0, 3.25))
-            make_trace("GND", layer="In4.Cu")
 
         # Net GND [F.Cu]
         with BuildLine():
@@ -4668,8 +4663,8 @@ def get_carrier_board_traces() -> List[TraceSegmentModel]:
                 (-20.14, -28.01),
                 (-20.14, -0.25),
                 (-20.4, -0.25),
-                (-20.4, -0.68),
-                (-21.0, -0.68),
+                (-20.4, -0.41),
+                (-21.0, -0.41),
                 (-21.0, -0.25),
                 (-22.45, -0.25),
             )

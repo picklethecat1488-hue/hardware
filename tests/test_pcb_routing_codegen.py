@@ -163,9 +163,9 @@ def test_carrier_board_persisted_routing_module() -> None:
     vias = get_carrier_board_vias()
     r_traces, r_vias = get_carrier_board_routing()
 
-    assert len(traces) == 2733
+    assert len(traces) == 2729
     assert len(vias) == 452
-    assert len(r_traces) == 2733
+    assert len(r_traces) == 2729
     assert len(r_vias) == 452
     assert {round(t.width_mm, 2) for t in traces} == {0.08, 0.12, 0.14, 0.15, 0.2}
 

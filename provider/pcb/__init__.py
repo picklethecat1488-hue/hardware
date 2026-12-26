@@ -56,7 +56,13 @@ from .footprint import (
     footprint,
     FOOTPRINT_REGISTRY,
 )
-from .supplier import package_supplier_pcb_files, generate_pcb_project_summary
+from .supplier import (
+    build_fabrication_drawing_notes,
+    build_impedance_control_spec,
+    generate_impedance_control_info,
+    generate_pcb_project_summary,
+    package_supplier_pcb_files,
+)
 
 __all__ = [
     "PCBDesignRulesChecker",
@@ -102,6 +108,9 @@ __all__ = [
     "ElectrodeShape",
     "find_empty_space_for_label",
     "JaxPCBRouter",
+    "build_fabrication_drawing_notes",
+    "build_impedance_control_spec",
+    "generate_impedance_control_info",
     "package_supplier_pcb_files",
     "generate_pcb_project_summary",
     "BuildAssemblyTests",

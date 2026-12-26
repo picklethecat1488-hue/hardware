@@ -735,9 +735,23 @@ def test_export_kicad_pcb_silkscreen_parity_and_mirroring(
 
 
 def test_generate_pcb_project_summary_jinja2_templates(tmp_path: Path) -> None:
-    """Verify generate_pcb_project_summary renders plain text and markdown forms via Jinja2."""
-    from provider.pcb.supplier import generate_pcb_project_summary
+    """Verify summary and impedance generators compute specs dynamically from PCBConfig and gbrjob."""
     from unittest.mock import MagicMock
+
+    from model.pcb import (
+        BoardType,
+        CopperRegionModel,
+        DifferentialPairModel,
+        LayerType,
+        NetClassModel,
+        PCBConfig,
+        PCBDesignRulesModel,
+        StackupLayerModel,
+        StackupModel,
+        TraceSegmentModel,
+        ViaModel,
+    )
+    from provider.pcb.supplier import generate_impedance_control_info, generate_pcb_project_summary
 
     board_dir = tmp_path / "board" / "carrier_board"
     bom_dir = tmp_path / "bom" / "carrier_board"
@@ -746,7 +760,7 @@ def test_generate_pcb_project_summary_jinja2_templates(tmp_path: Path) -> None:
 
     # 1. Create mock gbrjob and POS files for rigid carrier board
     (board_dir / "carrier_board-job.gbrjob").write_text(
-        '{"GeneralSpecs": {"Size": {"X": 60.0, "Y": 90.0}, "LayerNumber": 6, "BoardThickness": 1.60, "Finish": "ENIG"}}',
+        '{"GeneralSpecs": {"Size": {"X": 60.0, "Y": 90.0}, "LayerNumber": 6, "BoardThickness": 1.51, "Finish": "ENIG"}}',
         encoding="utf-8",
     )
     (bom_dir / "carrier_board_pos.csv").write_text(
@@ -761,31 +775,138 @@ def test_generate_pcb_project_summary_jinja2_templates(tmp_path: Path) -> None:
     mock_provider.manifest = {"carrier_board": {"material": "fr4_core"}}
     mock_provider.settings = None
 
-    txt, md = generate_pcb_project_summary(
+    # 1a. Without PCBConfig: must NOT fabricate impedance or VIPPO claims
+    bare_txt, bare_md = generate_pcb_project_summary(
         board_dir=board_dir,
         bom_dir=bom_dir,
         name="carrier_board",
         provider=mock_provider,
     )
+    assert "Standard FR4 Rigid Board" in bare_txt
+    assert "6 Layers" in bare_txt
+    assert "60.00 mm x 90.00 mm" in bare_txt
+    assert "Double-sided SMT assembly" in bare_txt
+    assert "U1 (VFBGA-184)" in bare_txt
+    assert "ENIG" in bare_txt
+    assert "CONTROLLED IMPEDANCE" not in bare_txt
+    assert "50 Ohm" not in bare_txt
+    assert "90 Ohm" not in bare_txt
+    assert "VIPPO" not in bare_txt
+    assert "# PCB Manufacturing & Order Specification: carrier_board" in bare_md
 
-    assert "PCB MANUFACTURING & ORDER SPECIFICATION SUMMARY" in txt
-    assert "Standard FR4 Rigid Board" in txt
-    assert "6 Layers" in txt
-    assert "60.00 mm x 90.00 mm" in txt
-    assert "Double-sided SMT assembly" in txt
-    assert "U1 (VFBGA-184)" in txt
-    assert "ENIG" in txt
+    # 1b. With explicit PCBConfig: must reflect dynamic stackup, diff pairs, In4.Cu pour traces, and VIPPO
+    dyn_cfg = PCBConfig(
+        name="sample_board",
+        board_type=BoardType.RIGID,
+        revision="4.2",
+        dimensions_mm=(60.0, 90.0, 1.60),
+        stackup=StackupModel(
+            finish="ENIG",
+            soldermask_color="matte_black",
+            silkscreen_color="white",
+            layers=[
+                StackupLayerModel(name="F.Cu", thickness_mm=0.035, material="copper", layer_type=LayerType.SIGNAL),
+                StackupLayerModel(
+                    name="Prepreg1",
+                    thickness_mm=0.100,
+                    material="fr4_prepreg_2116",
+                    layer_type=LayerType.DIELECTRIC,
+                    dielectric_constant=4.2,
+                ),
+                StackupLayerModel(name="In1.Cu", thickness_mm=0.035, material="copper", layer_type=LayerType.GROUND),
+                StackupLayerModel(
+                    name="Core1",
+                    thickness_mm=0.900,
+                    material="fr4_core",
+                    layer_type=LayerType.DIELECTRIC,
+                    dielectric_constant=4.4,
+                ),
+                StackupLayerModel(name="In4.Cu", thickness_mm=0.035, material="copper", layer_type=LayerType.SIGNAL),
+                StackupLayerModel(
+                    name="Prepreg2",
+                    thickness_mm=0.100,
+                    material="fr4_prepreg_2116",
+                    layer_type=LayerType.DIELECTRIC,
+                    dielectric_constant=4.2,
+                ),
+                StackupLayerModel(name="B.Cu", thickness_mm=0.035, material="copper", layer_type=LayerType.SIGNAL),
+            ],
+        ),
+        design_rules=PCBDesignRulesModel(
+            min_track_width_mm=0.08,
+            default_track_width_mm=0.12,
+            min_clearance_mm=0.08,
+            base_material="TG150 FR-4",
+            outer_copper_finish_um=(28, 32),
+            hole_copper_plating_um=(15, 20),
+            vippo_required=True,
+        ),
+        net_classes=[
+            NetClassModel(
+                name="ETH_DIFF_100",
+                trace_width_mm=0.11,
+                clearance_mm=0.16,
+                interface_type="ethernet",
+                diff_pairs=[
+                    DifferentialPairModel(
+                        name="ETH_PAIR",
+                        pos_net="ETH_P",
+                        neg_net="ETH_N",
+                        target_impedance_ohms=100.0,
+                        impedance_tolerance_percent=10.0,
+                        max_intra_pair_skew_mm=0.15,
+                        max_via_count=2,
+                    )
+                ],
+            )
+        ],
+        copper_regions=[
+            CopperRegionModel(net="GND", layer="In1.Cu", polygon_points_mm=[(-5, -5), (5, -5), (5, 5), (-5, 5)]),
+            CopperRegionModel(net="GND", layer="In4.Cu", polygon_points_mm=[(-5, -5), (5, -5), (5, 5), (-5, 5)]),
+        ],
+        traces=[
+            TraceSegmentModel(net="ETH_P", layer="F.Cu", width_mm=0.11, start_mm=(0.0, 0.0), end_mm=(0.0, 10.0)),
+            TraceSegmentModel(net="ETH_N", layer="F.Cu", width_mm=0.11, start_mm=(0.27, 0.0), end_mm=(0.27, 10.8)),
+            TraceSegmentModel(net="SIG_A", layer="F.Cu", width_mm=0.12, start_mm=(2.0, 0.0), end_mm=(2.0, 5.0)),
+            TraceSegmentModel(net="SIG_B", layer="In4.Cu", width_mm=0.12, start_mm=(3.0, 0.0), end_mm=(3.0, 4.0)),
+        ],
+        vias=[
+            ViaModel(
+                net="ETH_P",
+                position_mm=(0.0, 10.0),
+                pad_diameter_mm=0.36,
+                drill_diameter_mm=0.16,
+                layer_start="F.Cu",
+                layer_end="B.Cu",
+            )
+        ],
+    )
+    txt, md = generate_pcb_project_summary(
+        board_dir=board_dir,
+        bom_dir=bom_dir,
+        name="carrier_board",
+        provider=mock_provider,
+        pcb_config=dyn_cfg,
+    )
+    imp_txt = generate_impedance_control_info(
+        provider_name="sample_proj",
+        name="sample_board",
+        pcb_config=dyn_cfg,
+        board_dir=board_dir,
+    )
+    assert "4 Layers" in txt
+    assert "Rev 4.2" in txt
+    assert "ETH_DIFF_100" in txt and "100.0 Ohm" in txt
     assert "CONTROLLED IMPEDANCE" in txt
-    assert "50 Ohm" in txt
-    assert "Layer 1 (F.Cu)" in txt and "Layer 6 (B.Cu)" in txt
-    assert "90 Ohm" not in txt
-    assert "VIPPO" in txt or "Resin" in txt
-
-    assert "# PCB Manufacturing & Order Specification: carrier_board" in md
-    assert "**`Standard FR4 Rigid Board`**" in md
-    assert "**6 Layers**" in md
+    assert "Layer 1 (F.Cu)" in txt and "Layer 4 (B.Cu)" in txt
+    assert "VIPPO" in txt
     assert "Controlled Impedance Specifications" in md
     assert "Via Process & Hole Plugging Specifications" in md
+    assert "Rev 4.2" in md
+    assert "ETH_PAIR" in imp_txt and "EXCEEDS LIMIT" in imp_txt and "0.800 mm" in imp_txt
+    assert "NON-CONTINUOUS: 1 routed traces on SIG_B" in imp_txt
+    assert "0.160 mm" in imp_txt
+    assert "USB_DIFF_90" not in imp_txt
 
     # 2. Test flex tail rendering
     (board_dir / "flex_tail-job.gbrjob").write_text(

@@ -266,6 +266,10 @@ def build_carrier_board_design_rules() -> PCBDesignRulesModel:
         default_via_drill_mm=0.16,
         via_penalty=2.0,
         pad_to_mask_clearance_mm=0.05,
+        base_material="TG150 FR-4",
+        outer_copper_finish_um=(28, 32),
+        hole_copper_plating_um=(15, 20),
+        vippo_required=True,
         rule_severities=RuleSeveritiesModel(
             hole_to_hole=RuleSeverity.ERROR,
             hole_near_hole=RuleSeverity.ERROR,
@@ -632,14 +636,14 @@ class CarrierBoardPCBListing:
                 name="Prepreg1", thickness_mm=0.100, material="fr4_prepreg_2116", layer_type=LayerType.DIELECTRIC
             )
             StackupLayer(name="In1.Cu", thickness_mm=0.035, material="copper", layer_type=LayerType.GROUND)
-            StackupLayer(name="Core1", thickness_mm=0.450, material="fr4_core", layer_type=LayerType.DIELECTRIC)
+            StackupLayer(name="Core1", thickness_mm=0.495, material="fr4_core", layer_type=LayerType.DIELECTRIC)
             StackupLayer(name="In2.Cu", thickness_mm=0.035, material="copper", layer_type=LayerType.SIGNAL)
             StackupLayer(
                 name="FlexDielectric", thickness_mm=0.200, material="polyimide_flex", layer_type=LayerType.DIELECTRIC
             )
             StackupLayer(name="In3.Cu", thickness_mm=0.035, material="copper", layer_type=LayerType.POWER)
-            StackupLayer(name="Core2", thickness_mm=0.450, material="fr4_core", layer_type=LayerType.DIELECTRIC)
-            StackupLayer(name="In4.Cu", thickness_mm=0.035, material="copper", layer_type=LayerType.SIGNAL)
+            StackupLayer(name="Core2", thickness_mm=0.495, material="fr4_core", layer_type=LayerType.DIELECTRIC)
+            StackupLayer(name="In4.Cu", thickness_mm=0.035, material="copper", layer_type=LayerType.GROUND)
             StackupLayer(
                 name="Prepreg2", thickness_mm=0.100, material="fr4_prepreg_2116", layer_type=LayerType.DIELECTRIC
             )
@@ -893,28 +897,39 @@ class CarrierBoardPCBListing:
                     "BOTTOM SHIELD / GROUND REF", layer="B.SilkS", font_size=1.0, thickness=0.15, mirror=True
                 )
 
-            # BUG-272, BUG-OPEN-003, BUG-AGILE-FLEA-161: Fabrication notes and controlled impedance table on Dwgs.User
-            with Locations((0.0, 42.0)):
-                SilkscreenText(
-                    "FAB NOTES: 6-LAYER TG150 ENIG | OUTER CU: 28-32um, HOLE CU: 15-20um | SOLDERMASK: MATTE BLACK | SILK: WHITE",
-                    layer="Dwgs.User",
-                    font_size=0.7,
-                    thickness=0.1,
-                )
-            with Locations((0.0, 40.5)):
-                SilkscreenText(
-                    "IMPEDANCE: 50 OHM SE ONLY (L1 W=0.12mm REF L2 GND & L6 W=0.12mm REF L5 GND; 0.08mm U1 BGA ESCAPE; NO DIFF PAIRS)",
-                    layer="Dwgs.User",
-                    font_size=0.55,
-                    thickness=0.08,
-                )
-            with Locations((0.0, -43.5)):
-                SilkscreenText(
-                    "VIA PROCESS: RESIN FILL & CAP (VIPPO / IPC-4761 TYPE VII) FOR BGA (0.25mm PADS) & SMD PADS",
-                    layer="Dwgs.User",
-                    font_size=0.55,
-                    thickness=0.08,
-                )
+            # BUG-272, BUG-OPEN-003, BUG-AGILE-FLEA-161: Dynamic fabrication notes and controlled impedance on Dwgs.User
+            from provider.pcb.supplier import build_fabrication_drawing_notes
+
+            fab_pcb_meta = PCBConfig(
+                name="carrier_board",
+                board_type=BoardType.RIGID,
+                revision="4.0",
+                dimensions_mm=(
+                    self.settings.board_width,
+                    self.settings.board_length,
+                    self.settings.board_thickness,
+                ),
+                stackup=self.stackup.to_model(),
+                design_rules=self.design_rules,
+                net_classes=self.net_classes,
+                copper_regions=self.copper_regions.regions,
+                traces=self.traces,
+                vias=self.vias,
+            )
+            dwgs_notes = build_fabrication_drawing_notes(fab_pcb_meta, wiring=self.wiring)
+            dwgs_specs = (
+                ((0.0, 42.0), 0.7),
+                ((0.0, 40.5), 0.55),
+                ((0.0, -43.5), 0.55),
+            )
+            for note_text, (note_pos, note_font_size) in zip(dwgs_notes, dwgs_specs):
+                with Locations(note_pos):
+                    SilkscreenText(
+                        note_text,
+                        layer="Dwgs.User",
+                        font_size=note_font_size,
+                        thickness=0.1 if note_font_size >= 0.7 else 0.08,
+                    )
 
             # BUG-183, BUG-209, BUG-219, BUG-231: Silkscreen labels for Status and Overrides
             with Locations((10.5, -13.5)):
