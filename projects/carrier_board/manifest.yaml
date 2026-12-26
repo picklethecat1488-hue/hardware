@@ -26,6 +26,7 @@ flex_tail:
   color: [0.12, 0.12, 0.12, 1.0]
   coverlay_color: black
   coverlay: "Matte Black Polyimide Coverlay (Both Sides)"
+  stiffener: "0.10 mm PI stiffener on B-side of J4 contact tab (0.30 mm total mating thickness)"
   panel: "1*2 panel in 64*64mm, accept x-out board in panel"
 
 enclosure_bottom:

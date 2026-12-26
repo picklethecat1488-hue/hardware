@@ -551,6 +551,7 @@ class Builder:
             return
 
         processed_providers = set()
+        provider_pcb_configs: dict[str, dict[str, Any]] = {}
         for base_targets in target_lists:
             for target_name in base_targets:
                 p_name, subassembly = TargetParser.split_target(target_name)
@@ -579,6 +580,7 @@ class Builder:
                         sub_pcb_config = part_res.pcb_metadata
 
                 target_cfg = resolve_subassembly_pcb_config(sub_pcb_config, pcb_config, subassembly=subassembly)
+                provider_pcb_configs.setdefault(provider.name, {})[subassembly] = target_cfg
 
                 # Run DRC and routing connectivity checks
                 board_dir = Path(out_dir) / "board" / provider.name
@@ -681,13 +683,27 @@ class Builder:
 
         # Package supplier manufacturing files under build/board (BUG-262)
         for p in processed_providers:
-            self.package_supplier_pcb_files(out_dir=out_dir, provider=p)
+            self.package_supplier_pcb_files(
+                out_dir=out_dir,
+                provider=p,
+                pcb_configs=provider_pcb_configs.get(p.name),
+            )
 
-    def package_supplier_pcb_files(self, out_dir: str | Path, provider) -> dict[str, Path]:
+    def package_supplier_pcb_files(
+        self,
+        out_dir: str | Path,
+        provider,
+        pcb_configs: dict[str, Any] | None = None,
+    ) -> dict[str, Path]:
         """Package supplier manufacturing zip files under build/board/<provider.name> per BUG-262 and BUG-271."""
         from provider.pcb import package_supplier_pcb_files
 
-        return package_supplier_pcb_files(out_dir=out_dir, provider=provider, logger=self.logger)
+        return package_supplier_pcb_files(
+            out_dir=out_dir,
+            provider=provider,
+            logger=self.logger,
+            pcb_configs=pcb_configs,
+        )
 
     def generate_all(self, out_dir, names: list[str] | None = None, zip_name="build.zip"):
         """Generate diagrams, parts, and package them."""

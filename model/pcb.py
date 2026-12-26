@@ -669,6 +669,22 @@ class PCBDesignRulesModel(BaseModel):
     pad_to_mask_clearance_mm: float = Field(
         default=0.0, ge=0.0, description="Solder mask expansion clearance in millimeters"
     )
+    base_material: Optional[str] = Field(
+        default=None,
+        description="Base laminate specification for fabrication drawings (e.g. 'TG150 FR-4')",
+    )
+    outer_copper_finish_um: Optional[Tuple[int, int]] = Field(
+        default=None,
+        description="Target finished outer-layer copper plating thickness range in micrometers (min, max)",
+    )
+    hole_copper_plating_um: Optional[Tuple[int, int]] = Field(
+        default=None,
+        description="Target plated through-hole wall copper thickness range in micrometers (min, max)",
+    )
+    vippo_required: bool = Field(
+        default=False,
+        description="Whether resin-filled and capped via-in-pad (IPC-4761 Type VII / VIPPO) is required",
+    )
     rule_severities: Optional[Union[RuleSeveritiesModel, Dict[str, str]]] = Field(
         default=None,
         description="KiCad DRC rule severity overrides (e.g. {'track_dangling': 'ignore', 'text_height': 'ignore'})",

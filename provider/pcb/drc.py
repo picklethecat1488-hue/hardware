@@ -836,11 +836,11 @@ class PCBDesignRulesChecker:
                 )
                 continue
 
-            # 3. Check connectivity across layers
-            is_plane = v.net in plane_nets
+            # 3. Check connectivity across layers (including all matching copper pour planes)
             connected_layers = set()
-            if is_plane:
-                connected_layers.add("In1.Cu")  # Inner copper plane
+            for cr in self.config.copper_regions:
+                if cr.net == v.net and _point_in_polygon(vx, vy, cr.polygon_points_mm):
+                    connected_layers.add(cr.layer)
 
             v_pad_r = v.pad_diameter_mm / 2.0
             for tr in traces:

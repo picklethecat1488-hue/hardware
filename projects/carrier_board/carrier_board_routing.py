@@ -41,6 +41,7 @@ def get_carrier_board_traces() -> List[TraceSegmentModel]:
             Line((9.0, 9.0), (9.25, 8.75))
             Line((11.5, 9.0), (11.75, 8.75))
             Line((17.5, 31.0), (17.75, 30.75))
+            Polyline((17.5, 31.0), (15.5, 31.0), (15.5, 31.5))
             Line((17.5, 33.0), (17.75, 32.75))
             Line((-13.8, -8.0), (-13.5, -8.0))
             Line((8.5, 13.5), (8.75, 13.25))
@@ -103,6 +104,7 @@ def get_carrier_board_traces() -> List[TraceSegmentModel]:
                 (-11.25, 25.75),
                 (-10.45, 25.75),
             )
+            Polyline((-8.25, 15.75), (-6.5, 15.75), (-6.5, 14.5))
             make_trace("AUDIO_EN")
 
         # Net BLE_CTS [B.Cu]
@@ -127,8 +129,8 @@ def get_carrier_board_traces() -> List[TraceSegmentModel]:
                 (-1.5, -8.5),
                 (-1.75, -8.5),
                 (-1.75, -21.25),
-                (-2.0, -21.25),
-                (-2.0, -28.5),
+                (-2.15, -21.25),
+                (-2.15, -28.5),
                 (-4.5, -28.5),
                 (-4.5, -30.0),
                 (-6.5, -30.0),
@@ -139,6 +141,11 @@ def get_carrier_board_traces() -> List[TraceSegmentModel]:
                 (-9.0, -32.75),
             )
             make_trace("BLE_CTS", layer="B.Cu")
+
+        # Net BLE_CTS [In2.Cu] (tap to TP8 at (1.5, -26.5), clear of B.Cu VBUS_CHG)
+        with BuildLine():
+            Line((-2.15, -26.5), (1.5, -26.5))
+            make_trace("BLE_CTS", layer="In2.Cu")
 
         # Net BLE_CTS [F.Cu]
         with BuildLine():
@@ -297,7 +304,7 @@ def get_carrier_board_traces() -> List[TraceSegmentModel]:
                 (-10.5, -1.25),
                 (-10.5, -1.5),
             )
-            Line((-6.0, -14.5), (-6.0, -22.0))
+            Line((-6.0, -14.5), (-6.0, -26.0))
             Line((-7.75, -33.25), (-8.75, -33.25))
             make_trace("BLE_TX", layer="B.Cu")
 
@@ -328,7 +335,7 @@ def get_carrier_board_traces() -> List[TraceSegmentModel]:
                 (-8.5, -33.25),
                 (-8.5, -30.5),
                 (-6.0, -30.5),
-                (-6.0, -22.0),
+                (-6.0, -26.0),
             )
             make_trace("BLE_TX")
 
@@ -1301,7 +1308,7 @@ def get_carrier_board_traces() -> List[TraceSegmentModel]:
             )
             make_trace("CBUS4")
 
-        # Net CC1 [In4.Cu] (routed beneath USB_DIFF_90 F.Cu trunk and B.Cu power/status nets)
+        # Net CC1 [In2.Cu] (moved off In4.Cu so L5 GND reference plane remains continuous)
         with BuildLine():
             Polyline(
                 (-21.8, -1.25),
@@ -1310,7 +1317,7 @@ def get_carrier_board_traces() -> List[TraceSegmentModel]:
                 (-17.625, -4.5),
                 (-17.625, -3.75),
             )
-            make_trace("CC1", layer="In4.Cu")
+            make_trace("CC1", layer="In2.Cu")
 
         # Net CC1 [F.Cu]
         with BuildLine():
@@ -2288,11 +2295,6 @@ def get_carrier_board_traces() -> List[TraceSegmentModel]:
             Line((0.0, 2.5), (0.0, 1.5))
             make_trace("GND", width_mm=0.08)
 
-        # Net GND [In4.Cu] (USB_DIFF_90 return stitch ties)
-        with BuildLine():
-            Polyline((-21.0, -1.15), (-20.4, -1.15), (-20.4, 1.15), (-21.3, 1.15), (-22.0, 3.25))
-            make_trace("GND", layer="In4.Cu")
-
         # Net GND [F.Cu]
         with BuildLine():
             Line((-12.2, -8.0), (-11.75, -8.0))
@@ -2365,6 +2367,7 @@ def get_carrier_board_traces() -> List[TraceSegmentModel]:
             Line((19.1375, 24.0), (19.5, 24.0))
             Line((-10.45, 25.25), (-10.75, 25.25))
             Line((-7.55, 24.75), (-7.25, 24.75))
+            Polyline((-7.25, 24.75), (-6.0, 24.75), (-6.0, 31.0))
             Line((-9.25, 23.55), (-9.25, 23.25))
             Line((-10.45, 24.75), (-10.75, 24.75))
             Line((-7.48, -19.25), (-7.0, -19.25))
@@ -3741,6 +3744,7 @@ def get_carrier_board_traces() -> List[TraceSegmentModel]:
                 (-11.25, 22.75),
                 (-10.75, 23.25),
             )
+            Line((-11.0, 11.0), (-12.0, 11.0))
             make_trace("PDM_CLK", layer="B.Cu")
 
         # Net PDM_CLK [F.Cu]
@@ -3777,6 +3781,7 @@ def get_carrier_board_traces() -> List[TraceSegmentModel]:
                 (-8.75, 23.75),
                 (-10.5, 23.75),
             )
+            Line((-8.75, 17.5), (-9.5, 17.5))
             make_trace("PDM_DAT", layer="B.Cu")
 
         # Net PDM_DAT [F.Cu]
@@ -3841,6 +3846,7 @@ def get_carrier_board_traces() -> List[TraceSegmentModel]:
                 (-8.25, 16.25),
                 (-8.25, 22.75),
             )
+            Line((-8.25, 22.0), (-6.0, 22.0))
             make_trace("PDM_LRCLK", layer="In2.Cu")
 
         # Net PERIPH_3V3 [B.Cu]
@@ -4668,27 +4674,17 @@ def get_carrier_board_traces() -> List[TraceSegmentModel]:
                 (-20.14, -28.01),
                 (-20.14, -0.25),
                 (-20.4, -0.25),
-                (-20.4, -0.68),
-                (-21.0, -0.68),
+                (-20.4, -0.41),
+                (-21.0, -0.41),
                 (-21.0, -0.25),
                 (-22.45, -0.25),
             )
             Line((-22.45, 0.75), (-21.05, 0.75))
             make_trace("USB_DP", width_mm=0.14)
 
-        # Net VBAT [B.Cu]
+        # Net VBAT [F.Cu] (includes TP2 tap at (-13.0, 20.5))
         with BuildLine():
-            Polyline(
-                (-18.0, -26.0),
-                (-19.75, -26.0),
-                (-19.75, -11.5),
-                (-18.5, -11.5),
-                (-18.5, 12.75),
-            )
-            make_trace("VBAT", layer="B.Cu")
-
-        # Net VBAT [F.Cu]
-        with BuildLine():
+            Polyline((-14.0, 18.75), (-13.0, 18.75), (-13.0, 20.5))
             Polyline(
                 (-24.0, 16.0),
                 (-23.25, 16.0),
@@ -4703,8 +4699,6 @@ def get_carrier_board_traces() -> List[TraceSegmentModel]:
                 (-20.475, 20.6),
             )
             Polyline(
-                (-18.5, 12.75),
-                (-18.5, 13.25),
                 (-18.6, 13.5),
                 (-17.75, 13.5),
                 (-17.75, 14.25),
@@ -4836,6 +4830,7 @@ def get_carrier_board_traces() -> List[TraceSegmentModel]:
                 (-24.5, 2.5),
                 (-22.75, 2.5),
             )
+            Line((-24.5, 5.5), (-24.5, 7.0))
             Line((3.25, -23.25), (3.25, -23.75))
             make_trace("VBUS")
 
@@ -6837,12 +6832,21 @@ def get_carrier_board_vias() -> List[ViaModel]:
             "USB_DP",
             at=(-21.05, 0.75),
         )
-        # Net VBAT vias
+        # Net BLE_CTS vias (includes TP8 tap bridge at (-2.15, -26.5))
         Via(
-            "VBAT",
-            at=(-18.5, 12.75),
+            "BLE_CTS",
+            at=(-2.15, -26.5),
+        )
+        # Net BLE_RX vias (bridges B.Cu<->F.Cu at (-10.0, -22.0) after TP6 moved)
+        Via(
+            "BLE_RX",
+            at=(-10.0, -22.0),
         )
         # Net VBUS vias
+        Via(
+            "VBUS",
+            at=(-14.0, -26.0),
+        )
         Via(
             "VBUS",
             at=(-16.25, -31.25),
