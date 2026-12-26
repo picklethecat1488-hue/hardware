@@ -1,9 +1,11 @@
 """Vectorized 3D CAD synthesizer for PCB assemblies in CAD and viewer environments."""
 
 import math
-from typing import Any, Dict, List, Optional, Sequence, Tuple, Union
+from typing import Any, Dict, List, Optional, Set, Tuple, Union
 
-from build123d import Box, Compound, Cylinder, Location, Part, Polygon, Shape, Solid, Text, extrude
+from build123d import Compound, Location, Polygon, Shape, Solid, Text
+from OCP.BRepPrimAPI import BRepPrimAPI_MakeBox, BRepPrimAPI_MakeCylinder, BRepPrimAPI_MakePrism
+from OCP.gp import gp_Ax2, gp_Dir, gp_Pnt, gp_Vec
 
 from model.pcb import BoardType, PCBConfig, StackupModel
 from model.wiring import Wiring
@@ -176,6 +178,43 @@ class PCB3DAssembler:
             pcb_name=name,
         )
 
+    # Rounding precision (decimal places) for caching cylinder prototypes and deduplicating trace end caps
+    RADIUS_CACHE_DECIMALS = 5
+    CAP_COORD_DECIMALS = 4
+
+    @staticmethod
+    def _make_centered_box(length: float, width: float, height: float) -> Solid:
+        """Construct an origin-centered rectangular Solid via direct OCCT BRepPrimAPI_MakeBox."""
+        return Solid(
+            BRepPrimAPI_MakeBox(
+                gp_Pnt(-length / 2.0, -width / 2.0, -height / 2.0),
+                length,
+                width,
+                height,
+            ).Shape()
+        )
+
+    @classmethod
+    def _get_cylinder_prototype(
+        cls,
+        cache: Dict[Tuple[float, float], Solid],
+        radius: float,
+        height: float,
+    ) -> Solid:
+        """Return a cached origin-centered Z-axis cylinder Solid for shared radius/height pairs."""
+        key = (round(radius, cls.RADIUS_CACHE_DECIMALS), round(height, cls.RADIUS_CACHE_DECIMALS))
+        proto = cache.get(key)
+        if proto is None:
+            axis = gp_Ax2(gp_Pnt(0.0, 0.0, -height / 2.0), gp_Dir(0.0, 0.0, 1.0))
+            proto = Solid(BRepPrimAPI_MakeCylinder(axis, radius, height).Shape())
+            cache[key] = proto
+        return proto
+
+    @staticmethod
+    def _extrude_z(shape: Shape, height: float) -> Compound:
+        """Extrude a planar 2D build123d shape along +Z via direct OCCT BRepPrimAPI_MakePrism."""
+        return Compound(BRepPrimAPI_MakePrism(shape.wrapped, gp_Vec(0.0, 0.0, height)).Shape())
+
     def build_substrate(self) -> Optional[Union[Solid, Compound]]:
         """Construct the 3D substrate solid with drill holes subtracted."""
         if self.substrate is not None:
@@ -188,15 +227,16 @@ class PCB3DAssembler:
             return None
 
         w, length = self.pcb_config.dimensions_mm[0], self.pcb_config.dimensions_mm[1]
-        solid = Box(w, length, self.total_thickness)
+        solid = self._make_centered_box(w, length, self.total_thickness)
 
         # Subtract mounting holes if specified
         holes = []
+        cyl_cache: Dict[Tuple[float, float], Solid] = {}
+        hole_height = self.total_thickness + 1.0
         for mh in self.pcb_config.mounting_holes:
             hx, hy = mh.position_mm
             dia = getattr(mh, "drill_diameter_mm", None) or getattr(mh, "diameter_mm", 3.2)
-            drill = Cylinder(radius=dia / 2.0, height=self.total_thickness + 1.0)
-            drill.locate(Location((hx, hy, 0.0)))
+            drill = self._get_cylinder_prototype(cyl_cache, dia / 2.0, hole_height).moved(Location((hx, hy, 0.0)))
             holes.append(drill)
 
         if holes:
@@ -218,6 +258,8 @@ class PCB3DAssembler:
             z_pos = self.z_mid
 
         solids: List[Shape] = []
+        cyl_cache: Dict[Tuple[float, float], Solid] = {}
+        seen_caps: Set[Tuple[float, float, float]] = set()
         for t in matching_traces:
             x1, y1 = t.start_mm
             x2, y2 = t.end_mm
@@ -231,18 +273,20 @@ class PCB3DAssembler:
             mx = (x1 + x2) / 2.0
             my = (y1 + y2) / 2.0
 
-            b = Box(length, t.width_mm, self.cu_thickness)
+            b = self._make_centered_box(length, t.width_mm, self.cu_thickness)
             b.locate(Location((mx, my, z_pos), (0.0, 0.0, angle_deg)))
             b.label = f"trace_{t.net}"
             solids.append(b)
 
-            # Add round end caps to trace vertices for continuous, seamless KiCad-style trace routing
+            # Add deduplicated round end caps to trace vertices for seamless KiCad-style routing
             r = t.width_mm / 2.0
-            c1 = Cylinder(radius=r, height=self.cu_thickness)
-            c1.locate(Location((x1, y1, z_pos)))
-            c2 = Cylinder(radius=r, height=self.cu_thickness)
-            c2.locate(Location((x2, y2, z_pos)))
-            solids.extend([c1, c2])
+            r_key = round(r, self.RADIUS_CACHE_DECIMALS)
+            cap_proto = self._get_cylinder_prototype(cyl_cache, r, self.cu_thickness)
+            for px, py in ((x1, y1), (x2, y2)):
+                cap_key = (round(px, self.CAP_COORD_DECIMALS), round(py, self.CAP_COORD_DECIMALS), r_key)
+                if cap_key not in seen_caps:
+                    seen_caps.add(cap_key)
+                    solids.append(cap_proto.moved(Location((px, py, z_pos))))
 
         if not solids:
             return None
@@ -255,12 +299,12 @@ class PCB3DAssembler:
             return None
 
         via_height = self.total_thickness + 2.0 * self.cu_thickness
+        cyl_cache: Dict[Tuple[float, float], Solid] = {}
         cylinders = []
         for v in self.pcb_config.vias:
             vx, vy = v.position_mm
             dia = v.pad_diameter_mm
-            c = Cylinder(radius=dia / 2.0, height=via_height)
-            c.locate(Location((vx, vy, self.z_mid)))
+            c = self._get_cylinder_prototype(cyl_cache, dia / 2.0, via_height).moved(Location((vx, vy, self.z_mid)))
             c.label = f"via_{v.net}"
             cylinders.append(c)
 
@@ -297,6 +341,8 @@ class PCB3DAssembler:
 
         comp_solids: List[Shape] = []
         pad_solids: List[Shape] = []
+        fp_cache: Dict[str, Any] = {}
+        cyl_cache: Dict[Tuple[float, float], Solid] = {}
 
         for c in footprints:
             cx, cy, cz = c.position
@@ -309,12 +355,13 @@ class PCB3DAssembler:
                 else (self.z_bottom - self.cu_thickness / 2.0 - self.Z_PAD_OFFSET)
             )
 
-            fp_factory = FOOTPRINT_REGISTRY.get(c.package)
-            if fp_factory is not None:
-                fp_inst = fp_factory()
+            if c.package not in fp_cache:
+                fp_factory = FOOTPRINT_REGISTRY.get(c.package)
+                fp_cache[c.package] = fp_factory() if fp_factory is not None else None
+            fp_inst = fp_cache[c.package]
+            if fp_inst is not None:
                 if include_components and fp_inst.part is not None:
-                    body = fp_inst.part
-                    body_bb = body.bounding_box()
+                    body_bb = fp_inst.part.bounding_box()
                     z_mount = (
                         (self.z_top + self.cu_thickness + self.Z_PAD_OFFSET)
                         if not is_bottom
@@ -326,7 +373,7 @@ class PCB3DAssembler:
                     else:
                         comp_z = z_mount - body_bb.min.Z
                         loc = Location((cx, cy, comp_z), (0.0, 0.0, -yaw))
-                    body.locate(loc)
+                    body = fp_inst.part.moved(loc)
                     body.label = f"comp_{c.name}"
                     comp_solids.append(body)
 
@@ -339,10 +386,11 @@ class PCB3DAssembler:
                     pad_shape_str = str(getattr(p, "pad_shape", "rect")).lower()
 
                     if "circle" in pad_shape_str:
-                        pad = Cylinder(radius=pw / 2.0, height=self.cu_thickness)
-                        pad.locate(Location((wx, wy, pad_z)))
+                        pad = self._get_cylinder_prototype(cyl_cache, pw / 2.0, self.cu_thickness).moved(
+                            Location((wx, wy, pad_z))
+                        )
                     else:
-                        pad = Box(pw, ph, self.cu_thickness)
+                        pad = self._make_centered_box(pw, ph, self.cu_thickness)
                         pad.locate(Location((wx, wy, pad_z), (0.0, 0.0, -yaw)))
                     pad.label = f"pad_{c.name}_{p.name}"
                     pad_solids.append(pad)
@@ -355,7 +403,7 @@ class PCB3DAssembler:
                     else (self.z_bottom - self.cu_thickness - self.Z_PAD_OFFSET)
                 )
                 box_z = (z_mount + dz / 2.0) if not is_bottom else (z_mount - dz / 2.0)
-                body = Box(dx, dy, dz)
+                body = self._make_centered_box(dx, dy, dz)
                 body.locate(Location((cx, cy, box_z), (0.0, 0.0, -yaw)))
                 body.label = f"comp_{c.name}"
                 comp_solids.append(body)
@@ -387,7 +435,7 @@ class PCB3DAssembler:
                 mx = (seg.start[0] + seg.end[0]) / 2.0
                 my = (seg.start[1] + seg.end[1]) / 2.0
                 ang_deg = math.degrees(math.atan2(dy, dx)) if (dx or dy) else 0.0
-                bar = Box(seg_len, seg.width_mm, self.cu_thickness)
+                bar = self._make_centered_box(seg_len, seg.width_mm, self.cu_thickness)
                 bar.locate(Location((mx, my, z_cu), (0.0, 0.0, ang_deg)))
                 pad_solids.append(bar)
 
@@ -408,8 +456,9 @@ class PCB3DAssembler:
                 if not tp_is_bottom
                 else (self.z_bottom - self.cu_thickness / 2.0 - self.Z_PAD_OFFSET)
             )
-            pad = Cylinder(radius=dia / 2.0, height=self.cu_thickness)
-            pad.locate(Location((tpx, tpy, tp_z)))
+            pad = self._get_cylinder_prototype(cyl_cache, dia / 2.0, self.cu_thickness).moved(
+                Location((tpx, tpy, tp_z))
+            )
             pad_solids.append(pad)
 
         comps_cmp = Compound(children=comp_solids) if comp_solids else None
@@ -443,7 +492,7 @@ class PCB3DAssembler:
             if st.layer != layer:
                 continue
             txt = Text(st.text, font_size=st.font_size)
-            s = extrude(txt, t_silk)
+            s = self._extrude_z(txt, t_silk)
             yaw = st.rotation or 0.0
             if not is_bottom:
                 if st.mirror:
@@ -465,17 +514,17 @@ class PCB3DAssembler:
             match sg.shape:
                 case "rect":
                     if sg.fill:
-                        b = Box(w, h, t_silk)
+                        b = self._make_centered_box(w, h, t_silk)
                         b.locate(Location((cx, cy, z_center)))
                         solids.append(b)
                     else:
-                        b_top = Box(w, th, t_silk)
+                        b_top = self._make_centered_box(w, th, t_silk)
                         b_top.locate(Location((cx, cy + h / 2.0, z_center)))
-                        b_bot = Box(w, th, t_silk)
+                        b_bot = self._make_centered_box(w, th, t_silk)
                         b_bot.locate(Location((cx, cy - h / 2.0, z_center)))
-                        b_left = Box(th, h, t_silk)
+                        b_left = self._make_centered_box(th, h, t_silk)
                         b_left.locate(Location((cx - w / 2.0, cy, z_center)))
-                        b_right = Box(th, h, t_silk)
+                        b_right = self._make_centered_box(th, h, t_silk)
                         b_right.locate(Location((cx + w / 2.0, cy, z_center)))
                         solids.extend([b_top, b_bot, b_left, b_right])
                 case "line":
@@ -491,14 +540,14 @@ class PCB3DAssembler:
                     if length > 1e-4:
                         angle = math.degrees(math.atan2(dy, dx))
                         mx, my = (x1 + x2) / 2.0, (y1 + y2) / 2.0
-                        b = Box(length, th, t_silk)
+                        b = self._make_centered_box(length, th, t_silk)
                         b.locate(Location((mx, my, z_center), (0.0, 0.0, angle)))
                         solids.append(b)
                 case "polygon":
                     if sg.points and len(sg.points) >= 3:
                         pts = [(pt[0], pt[1]) for pt in sg.points]
                         poly = Polygon(*pts, align=None)
-                        s = extrude(poly, t_silk)
+                        s = self._extrude_z(poly, t_silk)
                         if not is_bottom:
                             s.locate(Location((0.0, 0.0, z_base)))
                         else:
@@ -537,7 +586,7 @@ class PCB3DAssembler:
 
             cx, cy, _ = fp.position
             txt = Text(fp_name, font_size=0.8)
-            s = extrude(txt, t_silk)
+            s = self._extrude_z(txt, t_silk)
             if not is_bottom:
                 s.locate(Location((cx, cy - 1.5, z_base), (0.0, 0.0, 0.0)))
             else:

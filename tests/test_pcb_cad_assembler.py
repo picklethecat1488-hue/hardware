@@ -379,3 +379,61 @@ def test_regression_cad_assembler_rotation_sign_and_bcu_mirror():
     vdd = pad_map["pad_U_BOT_VDD"]
     assert vdd.X == pytest.approx(10.0 + dx, abs=1e-3)
     assert vdd.Y == pytest.approx(0.0 + dy, abs=1e-3)
+
+
+def test_cad_assembler_prototype_reuse_and_cap_dedup():
+    """Verify cached prototypes keep distinct labels/positions and connected traces deduplicate shared end caps."""
+    cfg = PCBConfig(
+        name="reuse_test",
+        dimensions_mm=(40.0, 40.0, 1.6),
+        traces=[
+            TraceSegmentModel(start_mm=(0.0, 0.0), end_mm=(5.0, 0.0), width_mm=0.25, layer="F.Cu", net="NET_A"),
+            TraceSegmentModel(start_mm=(5.0, 0.0), end_mm=(5.0, 5.0), width_mm=0.25, layer="F.Cu", net="NET_A"),
+        ],
+        vias=[
+            ViaModel(position_mm=(-3.0, -3.0), drill_diameter_mm=0.2, pad_diameter_mm=0.45, net="GND"),
+            ViaModel(position_mm=(3.0, 3.0), drill_diameter_mm=0.2, pad_diameter_mm=0.45, net="VCC"),
+        ],
+    )
+    footprints = [
+        FootprintModel(
+            name="R1",
+            package="0402",
+            position=(-6.0, 0.0, 0.8),
+            rotation=(0.0, 0.0, 0.0),
+            dimensions=(1.0, 0.5, 0.35),
+            layer="F.Cu",
+        ),
+        FootprintModel(
+            name="R2",
+            package="0402",
+            position=(6.0, 0.0, 0.8),
+            rotation=(0.0, 0.0, 0.0),
+            dimensions=(1.0, 0.5, 0.35),
+            layer="F.Cu",
+        ),
+    ]
+    assembler = PCB3DAssembler(cfg, wiring=Wiring.from_models(footprints=footprints, nets=[]))
+
+    traces_top = assembler.build_traces("F.Cu")
+    assert traces_top is not None
+    # 2 trace segment boxes + 3 unique vertex caps (shared (5.0, 0.0) cap emitted once)
+    assert len(traces_top.children) == 5
+
+    vias = assembler.build_vias()
+    assert vias is not None
+    via_map = {child.label: child.center() for child in vias.children}
+    assert set(via_map) == {"via_GND", "via_VCC"}
+    assert via_map["via_GND"].X == pytest.approx(-3.0, abs=1e-3)
+    assert via_map["via_VCC"].X == pytest.approx(3.0, abs=1e-3)
+
+    comps, pads = assembler.build_components_and_pads()
+    assert comps is not None and pads is not None
+    comp_map = {child.label: child.center() for child in comps.children}
+    assert set(comp_map) == {"comp_R1", "comp_R2"}
+    assert comp_map["comp_R1"].X == pytest.approx(-6.0, abs=1e-3)
+    assert comp_map["comp_R2"].X == pytest.approx(6.0, abs=1e-3)
+    pad_labels = {child.label for child in pads.children}
+    assert len(pad_labels) == len(pads.children)
+    assert any(lbl.startswith("pad_R1_") for lbl in pad_labels)
+    assert any(lbl.startswith("pad_R2_") for lbl in pad_labels)
