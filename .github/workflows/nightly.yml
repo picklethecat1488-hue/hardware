@@ -7,10 +7,15 @@ on:
     - cron: '0 0 * * *'  # Runs at 00:00 UTC every day
   workflow_dispatch:      # Allows manual triggering
 
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
 jobs:
-  test:
-    name: Run Tests
+  lint:
+    name: Lint & JS Tests
     runs-on: ubuntu-latest
+    timeout-minutes: 15
     steps:
       - name: Checkout code
         uses: actions/checkout@v4
@@ -28,6 +33,13 @@ jobs:
         shell: bash -el {0}
         run: pip install ruff oxlint
 
+      - name: Check Python Syntax, Format & Lint
+        shell: bash -el {0}
+        run: |
+          python -m compileall -q .
+          ruff format --check .
+          ruff check .
+
       - name: Check JavaScript Syntax & Lint Rules
         shell: bash -el {0}
         run: python tools/validate_js.py
@@ -36,41 +48,305 @@ jobs:
         shell: bash -el {0}
         run: node --test --test-concurrency=2 tests/js/*.test.mjs
 
-      - name: Run Fast Tests
-        shell: bash -el {0}
-        env:
-          PYTHONPATH: .:tools
-        continue-on-error: true
-        run: |
-          set -o pipefail
-          pytest -n 2 tests/ -m "not slow" | tee pytest_report.txt
+  test-fast-pcb-advanced:
+    name: Fast Tests (PCB Advanced)
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    continue-on-error: true
+    steps:
+      - name: Checkout code
+        uses: actions/checkout@v4
 
-      - name: Run Slow Tests
+      - name: Setup Mambaforge & Cache Environment
+        uses: conda-incubator/setup-miniconda@v3
+        with:
+          mamba-version: "*"
+          channels: conda-forge
+          environment-file: environment.yml
+          use-mamba: true
+          activate-environment: cq
+
+      - name: Run Fast PCB Advanced Tests
         shell: bash -el {0}
         env:
           PYTHONPATH: .:tools
-        continue-on-error: true
         run: |
           set -o pipefail
-          pytest -n 1 --timeout=600 tests/ -m "slow" | tee -a pytest_report.txt
+          pytest -n 2 tests/test_pcb_advanced.py -m "not slow" | tee pytest_report_pcb_advanced.txt
+
+      - name: Upload Test Report
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: test-reports-fast-pcb-advanced
+          path: pytest_report_pcb_advanced.txt
+          if-no-files-found: ignore
+
+  test-fast-pcb:
+    name: Fast Tests (PCB & Footprints)
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    continue-on-error: true
+    steps:
+      - name: Checkout code
+        uses: actions/checkout@v4
+
+      - name: Setup Mambaforge & Cache Environment
+        uses: conda-incubator/setup-miniconda@v3
+        with:
+          mamba-version: "*"
+          channels: conda-forge
+          environment-file: environment.yml
+          use-mamba: true
+          activate-environment: cq
+
+      - name: Run Fast PCB & Footprint Tests
+        shell: bash -el {0}
+        env:
+          PYTHONPATH: .:tools
+        run: |
+          set -o pipefail
+          pytest -n 2 \
+            tests/test_pcb_bga.py \
+            tests/test_pcb_cad_assembler.py \
+            tests/test_pcb_capacitive.py \
+            tests/test_pcb_context_managers.py \
+            tests/test_pcb_drc.py \
+            tests/test_pcb_export.py \
+            tests/test_pcb_model.py \
+            tests/test_pcb_routing_codegen.py \
+            tests/test_footprint_library.py \
+            tests/test_jax_pcb_router.py \
+            -m "not slow" | tee pytest_report_pcb.txt
+
+      - name: Upload Test Report
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: test-reports-fast-pcb
+          path: pytest_report_pcb.txt
+          if-no-files-found: ignore
+
+  test-fast-cad-sim:
+    name: Fast Tests (CAD, Sim & Scope)
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    continue-on-error: true
+    steps:
+      - name: Checkout code
+        uses: actions/checkout@v4
+
+      - name: Setup Mambaforge & Cache Environment
+        uses: conda-incubator/setup-miniconda@v3
+        with:
+          mamba-version: "*"
+          channels: conda-forge
+          environment-file: environment.yml
+          use-mamba: true
+          activate-environment: cq
+
+      - name: Run Fast CAD, Sim & Scope Tests
+        shell: bash -el {0}
+        env:
+          PYTHONPATH: .:tools
+        run: |
+          set -o pipefail
+          pytest -n 2 \
+            tests/test_blender.py \
+            tests/test_bullet.py \
+            tests/test_bullet_fluid.py \
+            tests/test_cad_boundary.py \
+            tests/test_fluid.py \
+            tests/test_fluid_body.py \
+            tests/test_jax_env.py \
+            tests/test_room.py \
+            tests/test_scope_pipeline.py \
+            tests/test_scope_server.py \
+            tests/test_transforms.py \
+            -m "not slow" | tee pytest_report_cad_sim.txt
+
+      - name: Upload Test Report
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: test-reports-fast-cad-sim
+          path: pytest_report_cad_sim.txt
+          if-no-files-found: ignore
+
+  test-fast-core-ui:
+    name: Fast Tests (Core, Tools & UI)
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    continue-on-error: true
+    steps:
+      - name: Checkout code
+        uses: actions/checkout@v4
+
+      - name: Setup Mambaforge & Cache Environment
+        uses: conda-incubator/setup-miniconda@v3
+        with:
+          mamba-version: "*"
+          channels: conda-forge
+          environment-file: environment.yml
+          use-mamba: true
+          activate-environment: cq
+
+      - name: Run Remaining Fast Core, Tools & UI Tests
+        shell: bash -el {0}
+        env:
+          PYTHONPATH: .:tools
+        run: |
+          set -o pipefail
+          pytest -n 2 tests/ -m "not slow" \
+            --ignore=tests/test_pcb_advanced.py \
+            --ignore=tests/test_pcb_bga.py \
+            --ignore=tests/test_pcb_cad_assembler.py \
+            --ignore=tests/test_pcb_capacitive.py \
+            --ignore=tests/test_pcb_context_managers.py \
+            --ignore=tests/test_pcb_drc.py \
+            --ignore=tests/test_pcb_export.py \
+            --ignore=tests/test_pcb_model.py \
+            --ignore=tests/test_pcb_routing_codegen.py \
+            --ignore=tests/test_footprint_library.py \
+            --ignore=tests/test_jax_pcb_router.py \
+            --ignore=tests/test_blender.py \
+            --ignore=tests/test_bullet.py \
+            --ignore=tests/test_bullet_fluid.py \
+            --ignore=tests/test_cad_boundary.py \
+            --ignore=tests/test_fluid.py \
+            --ignore=tests/test_fluid_body.py \
+            --ignore=tests/test_jax_env.py \
+            --ignore=tests/test_room.py \
+            --ignore=tests/test_scope_pipeline.py \
+            --ignore=tests/test_scope_server.py \
+            --ignore=tests/test_transforms.py \
+            | tee pytest_report_core_ui.txt
+
+      - name: Upload Test Report
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: test-reports-fast-core-ui
+          path: pytest_report_core_ui.txt
+          if-no-files-found: ignore
+
+  test-slow-pcb:
+    name: Slow Tests (PCB)
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    continue-on-error: true
+    steps:
+      - name: Checkout code
+        uses: actions/checkout@v4
+
+      - name: Setup Mambaforge & Cache Environment
+        uses: conda-incubator/setup-miniconda@v3
+        with:
+          mamba-version: "*"
+          channels: conda-forge
+          environment-file: environment.yml
+          use-mamba: true
+          activate-environment: cq
+
+      - name: Run Slow PCB Tests
+        shell: bash -el {0}
+        env:
+          PYTHONPATH: .:tools
+        run: |
+          set -o pipefail
+          pytest -n 1 --timeout=600 -m "slow" \
+            tests/test_pcb_advanced.py \
+            tests/test_pcb_cad_assembler.py \
+            tests/test_pcb_drc.py \
+            tests/test_pcb_export.py \
+            | tee pytest_report_slow_pcb.txt
+
+      - name: Upload Test Report
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: test-reports-slow-pcb
+          path: pytest_report_slow_pcb.txt
+          if-no-files-found: ignore
+
+  test-slow-other:
+    name: Slow Tests (CAD, Sim & Core)
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    continue-on-error: true
+    steps:
+      - name: Checkout code
+        uses: actions/checkout@v4
+
+      - name: Setup Mambaforge & Cache Environment
+        uses: conda-incubator/setup-miniconda@v3
+        with:
+          mamba-version: "*"
+          channels: conda-forge
+          environment-file: environment.yml
+          use-mamba: true
+          activate-environment: cq
+
+      - name: Run Remaining Slow Tests
+        shell: bash -el {0}
+        env:
+          PYTHONPATH: .:tools
+        run: |
+          set -o pipefail
+          pytest -n 1 --timeout=600 tests/ -m "slow" \
+            --ignore=tests/test_pcb_advanced.py \
+            --ignore=tests/test_pcb_cad_assembler.py \
+            --ignore=tests/test_pcb_drc.py \
+            --ignore=tests/test_pcb_export.py \
+            --ignore=tests/test_bot_review_rules_slow.py \
+            | tee pytest_report_slow_other.txt
+
+      - name: Upload Test Report
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: test-reports-slow-other
+          path: pytest_report_slow_other.txt
+          if-no-files-found: ignore
+
+  smoke:
+    name: Full Smoke Tests
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    continue-on-error: true
+    steps:
+      - name: Checkout code
+        uses: actions/checkout@v4
+
+      - name: Setup Mambaforge & Cache Environment
+        uses: conda-incubator/setup-miniconda@v3
+        with:
+          mamba-version: "*"
+          channels: conda-forge
+          environment-file: environment.yml
+          use-mamba: true
+          activate-environment: cq
 
       - name: Run Smoke Tests
         shell: bash -el {0}
         env:
           PYTHONPATH: .:tools
-        continue-on-error: true
         run: |
           set -o pipefail
           python tools/smoke.py | tee smoke_report.txt
 
-      - name: Upload Test Reports
+      - name: Stop Build Daemon
+        if: always()
+        shell: bash -el {0}
+        run: python tools/daemon.py stop || true
+
+      - name: Upload Smoke Report
         if: always()
         uses: actions/upload-artifact@v4
         with:
-          name: test-reports
-          path: |
-            pytest_report.txt
-            smoke_report.txt
+          name: test-reports-smoke
+          path: smoke_report.txt
+          if-no-files-found: ignore
 
       - name: Upload Daemon Logs
         if: always()
@@ -79,6 +355,39 @@ jobs:
           name: daemon-logs-test
           path: build/daemon.log
           if-no-files-found: ignore
+
+  test:
+    name: Aggregate Nightly Test Status
+    needs:
+      [
+        lint,
+        test-fast-pcb-advanced,
+        test-fast-pcb,
+        test-fast-cad-sim,
+        test-fast-core-ui,
+        test-slow-pcb,
+        test-slow-other,
+        smoke,
+      ]
+    if: always()
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - name: Verify lint and all nightly test shards finished
+        shell: bash
+        run: |
+          echo "lint=${{ needs.lint.result }}"
+          echo "test-fast-pcb-advanced=${{ needs.test-fast-pcb-advanced.result }}"
+          echo "test-fast-pcb=${{ needs.test-fast-pcb.result }}"
+          echo "test-fast-cad-sim=${{ needs.test-fast-cad-sim.result }}"
+          echo "test-fast-core-ui=${{ needs.test-fast-core-ui.result }}"
+          echo "test-slow-pcb=${{ needs.test-slow-pcb.result }}"
+          echo "test-slow-other=${{ needs.test-slow-other.result }}"
+          echo "smoke=${{ needs.smoke.result }}"
+          if [ "${{ needs.lint.result }}" != "success" ]; then
+            echo "Nightly lint failed"
+            exit 1
+          fi
 
   bot-rule-compliance:
     name: SHUB Per-Rule Compliance Suite
@@ -124,6 +433,7 @@ jobs:
     name: Build Hardware
     needs: test
     runs-on: ubuntu-latest
+    timeout-minutes: 45
     steps:
       - name: Checkout code
         uses: actions/checkout@v4
