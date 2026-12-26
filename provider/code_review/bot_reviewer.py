@@ -144,6 +144,10 @@ GENERATED_FILE_HEADER_RE: re.Pattern[str] = re.compile(
     re.IGNORECASE,
 )
 UNIFIED_HUNK_HEADER_RE: re.Pattern[str] = re.compile(r"^@@\s+-(\d+)(?:,(\d+))?\s+\+(\d+)(?:,(\d+))?\s+@@")
+GENERIC_UNGROUNDED_VIOLATION_RE: re.Pattern[str] = re.compile(
+    r"^Code violates repository rule\b",
+    re.IGNORECASE,
+)
 
 ALLOWED_DOC_FLAGS: Set[str] = {"ignore-doc", "disable", "draft", "workflow-only", "enforce"}
 ALLOWED_DOC_KEYS: Set[str] = {"id", "status", "severity", "paths", "exclude-paths", "reason"}
@@ -1156,8 +1160,8 @@ def _parse_llm_findings_json(raw_content: str) -> List[RawBotFindingModel]:
         rule_id = re.sub(r"^RULE\s*", "", str(item.get("rule_id", "")).strip().upper()).strip("[] ")
         rule_id = re.sub(r"[\s:]+L\d+(?:\s*[-–]\s*L?\d+)?$", "", rule_id).strip()
         msg = str(item.get("message") or item.get("reason") or item.get("description") or "").strip()
-        if not msg and rule_id:
-            msg = f"Code violates repository rule {rule_id}."
+        if not msg:
+            continue
         raw_s = item.get("start_line", 1)
         raw_e = item.get("end_line", raw_s)
         if isinstance(raw_s, str):
@@ -1858,6 +1862,12 @@ class BotDiffReviewer:
                     continue
 
                 vc_clean = raw_f.violating_code.strip()
+                msg_clean = raw_f.message.strip()
+                has_patch_anchor = bool(raw_f.original_lines.strip() or raw_f.replacement_lines.strip())
+                if not msg_clean or (
+                    GENERIC_UNGROUNDED_VIOLATION_RE.match(msg_clean) and not vc_clean and not has_patch_anchor
+                ):
+                    continue
                 if vc_clean:
                     vc_first = re.sub(r"^L\d+:\s*", "", vc_clean.splitlines()[0].lstrip("+").strip())
                     if vc_first and vc_first not in full_file_text and vc_first not in chunk.diff_text:
