@@ -1232,12 +1232,12 @@ def test_regression_pcbway_eq_footprints_and_wiring(tmp_path: Path) -> None:
     assert ("U1", "T1") in nets["BLE_CTS"]
     assert ("U1", "U1") in nets["BLE_RTS"]
 
-    # U4 QFN-16-AMP (BUG-LEAPING-MOTH-9)
+    # U4 QFN-16-AMP (BUG-LEAPING-MOTH-9; migrated to KiCad 10 TQFN-16-1EP_3x3mm_P0.5mm_EP1.23x1.23mm in da7a0fc2)
     u4 = fps["U4"]
     assert u4.dimensions == (3.0, 3.0, 0.75)
     assert len(u4.pins) == 17
     u4_pins = {p.name: p for p in u4.pins}
-    assert u4_pins["EP"].pad_size_mm == (1.1, 1.1)
+    assert u4_pins["EP"].pad_size_mm == (1.23, 1.23)
     assert ("U4", "VDD_8") in nets["3V3"]
     assert {("U4", "GND_11"), ("U4", "GND_15"), ("U4", "EP")}.issubset(nets["GND"])
 
