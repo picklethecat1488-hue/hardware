@@ -251,6 +251,9 @@ export class ScopeWorkstationApp {
             this.inspector.toggleSoloPcbLayer(null);
           }
           this.cameraController.setPreset(preset, { fit: preset === "fit" });
+          if (this.currentMode === "PCB") {
+            this.pcbRenderer.syncActiveSide(this.cameraController.activeBoardSide);
+          }
           this.viewport.setCamera(this.cameraController.activeCamera);
         });
       }
@@ -795,6 +798,7 @@ export class ScopeWorkstationApp {
         ev.preventDefault();
         if (this.currentMode === "PCB") {
           this.cameraController.setPreset("flip", { fit: false });
+          this.pcbRenderer.syncActiveSide(this.cameraController.activeBoardSide);
         } else {
           this.cameraController.setPreset("fit", { fit: true });
         }
@@ -814,6 +818,7 @@ export class ScopeWorkstationApp {
         ev.preventDefault();
         if (this.currentMode === "PCB") {
           this.cameraController.setPreset("bottom", { fit: false });
+          this.pcbRenderer.syncActiveSide(this.cameraController.activeBoardSide);
         } else if (!this.cameraController.is2DMode) {
           this.cameraController.setPreset(ev.ctrlKey ? "rear" : "front", { fit: true });
         }
@@ -828,6 +833,7 @@ export class ScopeWorkstationApp {
         ev.preventDefault();
         if (this.currentMode === "PCB") {
           this.cameraController.setPreset("top", { fit: false });
+          this.pcbRenderer.syncActiveSide(this.cameraController.activeBoardSide);
         } else if (!this.cameraController.is2DMode) {
           this.cameraController.setPreset(ev.ctrlKey ? "bottom" : "top", { fit: true });
         }
@@ -1048,6 +1054,7 @@ export class ScopeWorkstationApp {
     let fitBounds = decoded.worldBounds;
     if (upperMode === "PCB" && payload.pcb_metadata) {
       this.pcbRenderer.loadMetadata(payload.pcb_metadata);
+      this.pcbRenderer.syncActiveSide(this.cameraController.activeBoardSide);
       this.inspector.populatePcbSidebar(payload.pcb_metadata);
       this.inspector.renderPcbInspection(null);
     } else {

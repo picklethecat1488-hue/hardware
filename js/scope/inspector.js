@@ -201,6 +201,7 @@ export class ScopeInspectorController {
     if (btnFlipPcb) {
       btnFlipPcb.addEventListener("click", () => {
         this.cameraController.setPreset("flip", { fit: false });
+        this.pcbRenderer.syncActiveSide(this.cameraController.activeBoardSide);
         this.viewport.requestRender();
       });
     }
