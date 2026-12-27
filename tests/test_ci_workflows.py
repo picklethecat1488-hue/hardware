@@ -358,6 +358,22 @@ def test_regression_bug_swift_blowfly_201_ci_gate_fast_smoke_excludes_slow_sph_t
         ):
             assert req_job in wf_jobs, f"{wf_name} must define sharded job '{req_job}'"
             assert wf_jobs[req_job].get("timeout-minutes", 0) > 0, f"{wf_name} {req_job} must define timeout-minutes"
+            assert not wf_jobs[req_job].get("continue-on-error"), (
+                f"{wf_name} {req_job} must not suppress failures with continue-on-error"
+            )
+
+        if wf_name == "release.yml":
+            assert {
+                "test-fast-pcb-advanced",
+                "test-fast-pcb",
+                "test-fast-cad-sim",
+                "test-fast-core-ui",
+                "test-slow-pcb",
+                "test-slow-other",
+                "smoke",
+            }.issubset(set(wf_jobs["build-and-release"].get("needs", []))), (
+                "release.yml build-and-release must wait on all test and smoke shards"
+            )
 
         fast_explicit: list[str] = []
         for s_job in ("test-fast-pcb-advanced", "test-fast-pcb", "test-fast-cad-sim"):
