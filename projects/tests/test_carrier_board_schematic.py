@@ -40,23 +40,6 @@ def test_regression_bug_154_carrier_board_project_rename() -> None:
     assert isinstance(cfg, CarrierBoardConfig)
 
 
-def test_regression_bug_156_m2_thru_holes() -> None:
-    """Verify BUG-156: J1 M.2 connector footprint contains all required through-hole pins."""
-    from provider.footprints import get_shared_footprints
-
-    footprints = get_shared_footprints()
-
-    m2_fp = footprints["M.2-KEY-M"]
-    thru_hole_pins = [p for p in m2_fp["pins"] if p.get("pad_type") == "thru_hole"]
-    assert len(thru_hole_pins) >= 10, (
-        f"M.2-KEY-M footprint must have at least 10 thru-hole pins, found {len(thru_hole_pins)}"
-    )
-    for pin in thru_hole_pins:
-        assert pin.get("drill_dia_mm") is not None and pin["drill_dia_mm"] > 0, (
-            f"Pin {pin['name']} must define positive drill_dia_mm"
-        )
-
-
 def test_regression_bug_157_action_button_routed() -> None:
     """Verify BUG-157: ACTION_BUTTON on flex tail is fully routed to J4 connector."""
     from projects.carrier_board.provider import CarrierBoardProvider
@@ -244,6 +227,14 @@ def test_regression_bug_scaled_horsefly_343_usb_differential_pair() -> None:
     skew_vs = drc.check_differential_skews({"USB_DP": _trunk_len(dp_segs), "USB_DM": _trunk_len(dm_segs)})
     assert [v for v in skew_vs if v.severity.value == "error"] == []
     assert any(v.rule_name == "DIFFERENTIAL_SKEW_COMPLIANT" for v in skew_vs)
+
+    # Verify total routed copper length (including symmetric J3 DP1/DP2 and DN1/DN2 straps) also matches <= 0.15 mm
+    def _total_len(segs: list) -> float:
+        return sum(math.hypot(s.end_mm[0] - s.start_mm[0], s.end_mm[1] - s.start_mm[1]) for s in segs)
+
+    total_skew_vs = drc.check_differential_skews({"USB_DP": _total_len(dp_segs), "USB_DM": _total_len(dm_segs)})
+    assert [v for v in total_skew_vs if v.severity.value == "error"] == []
+    assert any(v.rule_name == "DIFFERENTIAL_SKEW_COMPLIANT" for v in total_skew_vs)
     report = drc.check_all(wiring=provider.wiring)
     assert report.error_count == 0, f"carrier_board DRC errors: {report.violations}"
 

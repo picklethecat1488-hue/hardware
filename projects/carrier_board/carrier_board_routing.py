@@ -4644,9 +4644,14 @@ def get_carrier_board_traces() -> List[TraceSegmentModel]:
             )
             make_trace("UART0_TXD")
 
-        # Net USB_DM [B.Cu] (J3 DN2<->DN1 strap)
+        # Net USB_DM [B.Cu] (symmetric J3 DN2<->DN1 strap, 1.80mm matching USB_DP)
         with BuildLine():
-            Line((-21.6, -0.75), (-21.6, 0.25))
+            Polyline(
+                (-21.45, -0.75),
+                (-21.85, -0.75),
+                (-21.85, 0.25),
+                (-21.45, 0.25),
+            )
             make_trace("USB_DM", layer="B.Cu", width_mm=0.14)
 
         # Net USB_DM [F.Cu] (90-ohm differential pair trunk, W=0.14mm, S=0.14mm with USB_DP)
@@ -4658,12 +4663,17 @@ def get_carrier_board_traces() -> List[TraceSegmentModel]:
                 (-19.86, 0.25),
                 (-22.45, 0.25),
             )
-            Line((-22.45, -0.75), (-21.6, -0.75))
+            Line((-22.45, -0.75), (-21.45, -0.75))
             make_trace("USB_DM", width_mm=0.14)
 
-        # Net USB_DP [B.Cu] (J3 DP1<->DP2 strap)
+        # Net USB_DP [B.Cu] (symmetric J3 DP1<->DP2 strap, 1.80mm matching USB_DM)
         with BuildLine():
-            Line((-21.05, -0.25), (-21.05, 0.75))
+            Polyline(
+                (-21.45, -0.25),
+                (-21.05, -0.25),
+                (-21.05, 0.75),
+                (-21.45, 0.75),
+            )
             make_trace("USB_DP", layer="B.Cu", width_mm=0.14)
 
         # Net USB_DP [F.Cu] (90-ohm differential pair trunk, W=0.14mm, S=0.14mm with USB_DM; length-matched)
@@ -4674,12 +4684,12 @@ def get_carrier_board_traces() -> List[TraceSegmentModel]:
                 (-20.14, -28.01),
                 (-20.14, -0.25),
                 (-20.4, -0.25),
-                (-20.4, -0.41),
-                (-21.0, -0.41),
+                (-20.4, -0.68),
+                (-21.0, -0.68),
                 (-21.0, -0.25),
                 (-22.45, -0.25),
             )
-            Line((-22.45, 0.75), (-21.05, 0.75))
+            Line((-22.45, 0.75), (-21.45, 0.75))
             make_trace("USB_DP", width_mm=0.14)
 
         # Net VBAT [F.Cu] (includes TP2 tap at (-13.0, 20.5))
@@ -6007,11 +6017,11 @@ def get_carrier_board_vias() -> List[ViaModel]:
         )
         Via(
             "GND",
-            at=(-21.0, -1.15),
+            at=(-21.05, -1.15),
         )
         Via(
             "GND",
-            at=(-21.3, 1.15),
+            at=(-21.45, 1.22),
         )
         Via(
             "GND",
@@ -6817,20 +6827,20 @@ def get_carrier_board_vias() -> List[ViaModel]:
         # Net USB_DM vias
         Via(
             "USB_DM",
-            at=(-21.6, -0.75),
+            at=(-21.45, -0.75),
         )
         Via(
             "USB_DM",
-            at=(-21.6, 0.25),
+            at=(-21.45, 0.25),
         )
         # Net USB_DP vias
         Via(
             "USB_DP",
-            at=(-21.05, -0.25),
+            at=(-21.45, -0.25),
         )
         Via(
             "USB_DP",
-            at=(-21.05, 0.75),
+            at=(-21.45, 0.75),
         )
         # Net BLE_CTS vias (includes TP8 tap bridge at (-2.15, -26.5))
         Via(
