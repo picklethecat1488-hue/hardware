@@ -52,7 +52,6 @@ jobs:
     name: Fast Tests (PCB Advanced)
     runs-on: ubuntu-latest
     timeout-minutes: 25
-    continue-on-error: true
     steps:
       - name: Checkout code
         uses: actions/checkout@v4
@@ -86,7 +85,6 @@ jobs:
     name: Fast Tests (PCB & Footprints)
     runs-on: ubuntu-latest
     timeout-minutes: 25
-    continue-on-error: true
     steps:
       - name: Checkout code
         uses: actions/checkout@v4
@@ -131,7 +129,6 @@ jobs:
     name: Fast Tests (CAD, Sim & Scope)
     runs-on: ubuntu-latest
     timeout-minutes: 25
-    continue-on-error: true
     steps:
       - name: Checkout code
         uses: actions/checkout@v4
@@ -177,7 +174,6 @@ jobs:
     name: Fast Tests (Core, Tools & UI)
     runs-on: ubuntu-latest
     timeout-minutes: 25
-    continue-on-error: true
     steps:
       - name: Checkout code
         uses: actions/checkout@v4
@@ -234,7 +230,6 @@ jobs:
     name: Slow Tests (PCB)
     runs-on: ubuntu-latest
     timeout-minutes: 45
-    continue-on-error: true
     steps:
       - name: Checkout code
         uses: actions/checkout@v4
@@ -273,7 +268,6 @@ jobs:
     name: Slow Tests (CAD, Sim & Core)
     runs-on: ubuntu-latest
     timeout-minutes: 45
-    continue-on-error: true
     steps:
       - name: Checkout code
         uses: actions/checkout@v4
@@ -313,7 +307,6 @@ jobs:
     name: Full Smoke Tests
     runs-on: ubuntu-latest
     timeout-minutes: 45
-    continue-on-error: true
     steps:
       - name: Checkout code
         uses: actions/checkout@v4
@@ -384,10 +377,20 @@ jobs:
           echo "test-slow-pcb=${{ needs.test-slow-pcb.result }}"
           echo "test-slow-other=${{ needs.test-slow-other.result }}"
           echo "smoke=${{ needs.smoke.result }}"
-          if [ "${{ needs.lint.result }}" != "success" ]; then
-            echo "Nightly lint failed"
-            exit 1
-          fi
+          for r in \
+            "${{ needs.lint.result }}" \
+            "${{ needs.test-fast-pcb-advanced.result }}" \
+            "${{ needs.test-fast-pcb.result }}" \
+            "${{ needs.test-fast-cad-sim.result }}" \
+            "${{ needs.test-fast-core-ui.result }}" \
+            "${{ needs.test-slow-pcb.result }}" \
+            "${{ needs.test-slow-other.result }}" \
+            "${{ needs.smoke.result }}"; do
+            if [ "$r" != "success" ]; then
+              echo "Nightly validation failed (job status: $r)"
+              exit 1
+            fi
+          done
 
   bot-rule-compliance:
     name: SHUB Per-Rule Compliance Suite
