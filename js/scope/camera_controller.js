@@ -624,6 +624,7 @@ export class CadCameraController {
    */
   worldToCss(wx, wy, wz = 0) {
     const cam = this.activeCamera;
+    cam.updateMatrixWorld();
     SCRATCH_VEC_A.set(wx, wy, wz).project(cam);
     const x = (SCRATCH_VEC_A.x * 0.5 + 0.5) * this.width;
     const y = (-SCRATCH_VEC_A.y * 0.5 + 0.5) * this.height;

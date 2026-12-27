@@ -83,6 +83,16 @@ const PAD_SHAPE_OVAL = 3.0;
 const MAX_MM_PER_PX_PAD_LABELS = 0.095;
 const MAX_MM_PER_PX_TRACE_LABELS = 0.075;
 const MAX_MM_PER_PX_SILK_TEXT = 0.45;
+const MONO_FONT_FAMILY = 'ui-monospace, "SF Mono", Menlo, monospace';
+const BASE_GLYPH_RASTER_PX = 64;
+const MIN_SILK_FONT_PX = 3.5;
+const MIN_LABEL_FONT_PX = 4.0;
+const MIN_SILK_HALO_PX = 1.0;
+const SILK_HALO_RATIO = 0.22;
+const PAD_LABEL_HALO_PX = 2.2;
+const TRACE_LABEL_HALO_PX = 2.0;
+const PIN_NUM_FONT_RATIO = 0.72;
+const PIN_NUM_Y_OFFSET_RATIO = -0.32;
 
 const IDENTITY_MATRIX = new Matrix4();
 const SCRATCH_QUAT = new Quaternion();
@@ -709,28 +719,32 @@ export class PcbGpuRenderer {
       }
     }
 
-    // 2. Crisp Vector Silkscreen Typography (`U1`, `R12`, board title)
+    // 2. Crisp Vector Silkscreen Typography (`U1`, `R12`, board title) at exact sub-pixel world coordinates
     if (silkTexts.length > 0 && mmPerPx <= MAX_MM_PER_PX_SILK_TEXT) {
       ctx2d.textAlign = "center";
       ctx2d.textBaseline = "middle";
+      const safeMmPerPx = Math.max(1e-4, mmPerPx);
       for (const st of silkTexts) {
-        const fontPx = Math.min(28, Math.max(8.5, st.fontSize / Math.max(1e-4, mmPerPx)));
-        if (fontPx < 7.5) continue;
+        const fontPx = st.fontSize / safeMmPerPx;
+        if (fontPx < MIN_SILK_FONT_PX) continue;
         const sp = cameraController.worldToCss(st.x, st.y, zPlane);
         if (!sp.visible) continue;
 
         ctx2d.save();
-        ctx2d.translate(Math.round(sp.x) + 0.5, Math.round(sp.y) + 0.5);
+        ctx2d.translate(sp.x, sp.y);
         if (st.rotation) {
           const rotSign = activeSide === "B.Cu" ? 1 : -1;
           ctx2d.rotate(((st.rotation * rotSign) * Math.PI) / 180);
         }
-        ctx2d.font = `700 ${fontPx.toFixed(1)}px ui-monospace, "SF Mono", Menlo, monospace`;
-        ctx2d.lineWidth = Math.max(2, fontPx * 0.22);
-        ctx2d.strokeStyle = "rgba(4, 12, 24, 0.88)";
-        ctx2d.strokeText(st.text, 0, 0);
-        ctx2d.fillStyle = silkColor;
-        ctx2d.fillText(st.text, 0, 0);
+        this._drawScaledMonoText(
+          ctx2d,
+          st.text,
+          fontPx,
+          0,
+          "rgba(4, 12, 24, 0.88)",
+          Math.max(MIN_SILK_HALO_PX, fontPx * SILK_HALO_RATIO),
+          silkColor,
+        );
         ctx2d.restore();
       }
     }
@@ -739,10 +753,11 @@ export class PcbGpuRenderer {
     if (pads.length > 0 && mmPerPx <= MAX_MM_PER_PX_PAD_LABELS) {
       ctx2d.textAlign = "center";
       ctx2d.textBaseline = "middle";
+      const safeMmPerPx = Math.max(1e-4, mmPerPx);
 
       for (const pad of pads) {
-        const minPadPx = Math.min(pad.w, pad.h) / Math.max(1e-4, mmPerPx);
-        const maxPadPx = Math.max(pad.w, pad.h) / Math.max(1e-4, mmPerPx);
+        const minPadPx = Math.min(pad.w, pad.h) / safeMmPerPx;
+        const maxPadPx = Math.max(pad.w, pad.h) / safeMmPerPx;
         if (maxPadPx < 16) continue;
 
         const sp = cameraController.worldToCss(pad.x, pad.y, zPlane);
@@ -751,8 +766,8 @@ export class PcbGpuRenderer {
         const label = pad.net || pad.pin;
         if (!label) continue;
 
-        const fontPx = Math.min(13, Math.max(7.5, Math.min(minPadPx * 0.42, (maxPadPx / Math.max(2, label.length)) * 1.25)));
-        if (fontPx < 7.5) continue;
+        const fontPx = Math.min(minPadPx * 0.42, (maxPadPx / Math.max(2, label.length)) * 1.25);
+        if (fontPx < MIN_LABEL_FONT_PX) continue;
 
         ctx2d.save();
         ctx2d.translate(sp.x, sp.y);
@@ -760,17 +775,19 @@ export class PcbGpuRenderer {
         if (isTall) {
           ctx2d.rotate(-Math.PI * 0.5);
         }
-        ctx2d.font = `700 ${fontPx.toFixed(1)}px ui-monospace, "SF Mono", Menlo, monospace`;
-        ctx2d.strokeStyle = "rgba(5, 10, 18, 0.85)";
-        ctx2d.lineWidth = 2.2;
-        ctx2d.strokeText(label, 0, 0);
-        ctx2d.fillStyle = pad.net === this.highlightedNet && this.highlightedNet ? "#05080f" : "#ffffff";
-        ctx2d.fillText(label, 0, 0);
+        const labelFill = pad.net === this.highlightedNet && this.highlightedNet ? "#05080f" : "#ffffff";
+        this._drawScaledMonoText(ctx2d, label, fontPx, 0, "rgba(5, 10, 18, 0.85)", PAD_LABEL_HALO_PX, labelFill);
 
         if (minPadPx >= 28 && pad.number && pad.net) {
-          ctx2d.font = `700 ${Math.max(7, fontPx * 0.72).toFixed(1)}px ui-monospace, "SF Mono", Menlo, monospace`;
-          ctx2d.fillStyle = "#fde68a";
-          ctx2d.fillText(pad.number, 0, -minPadPx * 0.32);
+          this._drawScaledMonoText(
+            ctx2d,
+            pad.number,
+            fontPx * PIN_NUM_FONT_RATIO,
+            minPadPx * PIN_NUM_Y_OFFSET_RATIO,
+            "rgba(5, 10, 18, 0.85)",
+            PAD_LABEL_HALO_PX * PIN_NUM_FONT_RATIO,
+            "#fde68a",
+          );
         }
         ctx2d.restore();
       }
@@ -780,10 +797,11 @@ export class PcbGpuRenderer {
     if (traces.length > 0 && mmPerPx <= MAX_MM_PER_PX_TRACE_LABELS) {
       ctx2d.textAlign = "center";
       ctx2d.textBaseline = "middle";
+      const safeMmPerPx = Math.max(1e-4, mmPerPx);
 
       for (const trace of traces) {
-        const widthPx = trace.width / Math.max(1e-4, mmPerPx);
-        const lenPx = trace.length / Math.max(1e-4, mmPerPx);
+        const widthPx = trace.width / safeMmPerPx;
+        const lenPx = trace.length / safeMmPerPx;
         if (widthPx < 9.5 || lenPx < trace.net.length * 6.5 + 8) {
           continue;
         }
@@ -794,16 +812,20 @@ export class PcbGpuRenderer {
         while (screenAngle > Math.PI * 0.5) screenAngle -= Math.PI;
         while (screenAngle < -Math.PI * 0.5) screenAngle += Math.PI;
 
-        const fontPx = Math.min(11.5, Math.max(7.5, widthPx * 0.58));
+        const fontPx = Math.min(widthPx * 0.58, lenPx / Math.max(1, trace.net.length * 0.72));
+        if (fontPx < MIN_LABEL_FONT_PX) continue;
         ctx2d.save();
         ctx2d.translate(sp.x, sp.y);
         ctx2d.rotate(screenAngle);
-        ctx2d.font = `700 ${fontPx.toFixed(1)}px ui-monospace, "SF Mono", Menlo, monospace`;
-        ctx2d.strokeStyle = "rgba(4, 10, 20, 0.85)";
-        ctx2d.lineWidth = 2.0;
-        ctx2d.strokeText(trace.net, 0, 0);
-        ctx2d.fillStyle = "rgba(255, 255, 255, 0.94)";
-        ctx2d.fillText(trace.net, 0, 0);
+        this._drawScaledMonoText(
+          ctx2d,
+          trace.net,
+          fontPx,
+          0,
+          "rgba(4, 10, 20, 0.85)",
+          TRACE_LABEL_HALO_PX,
+          "rgba(255, 255, 255, 0.94)",
+        );
         ctx2d.restore();
       }
     }
@@ -813,6 +835,38 @@ export class PcbGpuRenderer {
     if (focusEntity) {
       this._drawEntityHighlight(ctx2d, viewportMetrics, cameraController, focusEntity, zPlane);
     }
+  }
+
+  /**
+   * Draw world-locked monospace text by scaling a fixed `BASE_GLYPH_RASTER_PX` font via the
+   * Canvas2D transform matrix, preventing glyph-grid hinting wobble and `.toFixed(1)` jitter on zoom.
+   *
+   * @param {CanvasRenderingContext2D} ctx2d - Active 2D overlay context positioned at label anchor.
+   * @param {string} text - Label text to render.
+   * @param {number} fontPx - Target font height in logical CSS pixels.
+   * @param {number} yOffsetPx - Vertical offset from anchor in logical CSS pixels.
+   * @param {string} strokeStyle - Outline halo color.
+   * @param {number} strokeWidthPx - Outline halo width in logical CSS pixels.
+   * @param {string} fillStyle - Text fill color.
+   */
+  _drawScaledMonoText(ctx2d, text, fontPx, yOffsetPx, strokeStyle, strokeWidthPx, fillStyle) {
+    const scale = fontPx / BASE_GLYPH_RASTER_PX;
+    if (!(scale > 0)) {
+      return;
+    }
+    ctx2d.save();
+    if (yOffsetPx !== 0) {
+      ctx2d.translate(0, yOffsetPx);
+    }
+    ctx2d.scale(scale, scale);
+    ctx2d.font = `700 ${BASE_GLYPH_RASTER_PX}px ${MONO_FONT_FAMILY}`;
+    ctx2d.lineJoin = "round";
+    ctx2d.strokeStyle = strokeStyle;
+    ctx2d.lineWidth = strokeWidthPx / scale;
+    ctx2d.strokeText(text, 0, 0);
+    ctx2d.fillStyle = fillStyle;
+    ctx2d.fillText(text, 0, 0);
+    ctx2d.restore();
   }
 
   /**
