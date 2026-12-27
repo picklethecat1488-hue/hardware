@@ -187,4 +187,42 @@ describe("scope/pcb_spatial_index & pcb_renderer", () => {
     assert.equal(renderer.spatialGrid.doesViaSpanLayer(renderer.spatialGrid.vias[1], "In1.Cu"), true);
     assert.equal(renderer.spatialGrid.doesViaSpanLayer(renderer.spatialGrid.vias[1], "In3.Cu"), false);
   });
+
+  it("renders opposite-side outer copper traces through the substrate without bleeding pads or hit-tests", () => {
+    const scene = new Scene();
+    const renderer = new PcbGpuRenderer({ scene });
+    renderer.loadMetadata(SAMPLE_PCB_METADATA);
+
+    const fcuBatch = renderer._traceBatches.find((b) => b.layerName === "F.Cu");
+    const bcuBatch = renderer._traceBatches.find((b) => b.layerName === "B.Cu");
+    assert.ok(fcuBatch && bcuBatch);
+
+    // From Top (F.Cu): B.Cu trace batch skips depthTest so it is visible through the opaque substrate behind F.Cu
+    assert.equal(fcuBatch.mat.depthTest, false);
+    assert.equal(bcuBatch.mat.depthTest, false);
+    assert.ok(bcuBatch.mesh.renderOrder < fcuBatch.mesh.renderOrder);
+    assert.equal(fcuBatch.mat.uniforms.uOpacity.value, 1.0);
+    assert.ok(bcuBatch.mat.uniforms.uOpacity.value < 1.0);
+
+    // Opposite-side hit-testing stays blocked while Substrate is visible; hiding Substrate enables picking B.Cu from Top
+    assert.equal(renderer.hitTest(18, -4, "F.Cu"), null);
+    assert.equal(renderer.hitTest(22, -4, "F.Cu"), null);
+    renderer.setLayerVisibility("Substrate", false);
+    const backTraceHit = renderer.hitTest(18, -4, "F.Cu");
+    assert.equal(backTraceHit?.kind, "trace");
+    assert.equal(backTraceHit?.layer, "B.Cu");
+    assert.equal(backTraceHit?.net, "SWDIO");
+    renderer.setLayerVisibility("Substrate", true);
+
+    // Flipping to Bottom (B.Cu) promotes B.Cu traces to full opacity on top of F.Cu traces
+    renderer.syncActiveSide("B.Cu");
+    assert.ok(fcuBatch.mesh.renderOrder < bcuBatch.mesh.renderOrder);
+    assert.equal(bcuBatch.mat.uniforms.uOpacity.value, 1.0);
+    assert.ok(fcuBatch.mat.uniforms.uOpacity.value < 1.0);
+
+    // Soloing B.Cu from Top (F.Cu hidden, Substrate visible) displays B.Cu at full opacity
+    renderer.syncActiveSide("F.Cu");
+    renderer.setLayerVisibility("F.Cu", false);
+    assert.equal(bcuBatch.mat.uniforms.uOpacity.value, 1.0);
+  });
 });

@@ -67,6 +67,13 @@ const Z_COPPER_OFFSET_MM = 0.025;
 const Z_PAD_PROUD_OFFSET_MM = 0.055;
 const Z_VIA_PROUD_OFFSET_MM = 0.085;
 
+// Draw order & translucency so enabled opposite-side outer copper traces remain visible through the substrate
+const OPPOSITE_TRACE_RENDER_ORDER = 2.8;
+const INNER_TRACE_RENDER_ORDER = 3.3;
+const ACTIVE_TRACE_RENDER_ORDER = 3.6;
+const OPPOSITE_SIDE_TRACE_OPACITY = 0.55;
+const HIGHLIGHTED_BATCH_OPACITY = 0.92;
+
 const PAD_SHAPE_ROUNDRECT = 0.0;
 const PAD_SHAPE_CIRCLE = 1.0;
 const PAD_SHAPE_RECT = 2.0;
@@ -140,6 +147,8 @@ export class PcbGpuRenderer {
     this.metadata = null;
     /** @type {Set<string>} */
     this.visibleLayers = new Set(DEFAULT_VISIBLE_LAYER_TYPES);
+    /** @type {"F.Cu"|"B.Cu"} */
+    this._activeSide = "F.Cu";
     /** @type {Map<string, string>} */
     this.layerColors = new Map(Object.entries(KICAD_COPPER_COLORS));
 
@@ -178,6 +187,7 @@ export class PcbGpuRenderer {
     this._padBatches = [];
     this._viaBatches = [];
     this.metadata = null;
+    this._activeSide = "F.Cu";
     this.highlightedNet = "";
     this.hoveredEntity = null;
     this.selectedEntity = null;
@@ -234,7 +244,13 @@ export class PcbGpuRenderer {
         layerName === "B.Cu"
           ? zBot - Z_COPPER_OFFSET_MM
           : zTop + Z_COPPER_OFFSET_MM;
-      this._buildTraceBatch(layerTraces, layerName, hexColor, layerZ, isInner ? 3.5 : 3, !isInner);
+      const renderOrder = isInner
+        ? INNER_TRACE_RENDER_ORDER
+        : layerName === this._activeSide
+          ? ACTIVE_TRACE_RENDER_ORDER
+          : OPPOSITE_TRACE_RENDER_ORDER;
+      // Disable depthTest on all copper trace batches so B.Cu traces remain visible from Top (and F.Cu from Bottom)
+      this._buildTraceBatch(layerTraces, layerName, hexColor, layerZ, renderOrder, false);
     }
 
     // 2. F.Cu & B.Cu SDF Pads + Test Points + Plated Mounting Holes (`1` draw call per side)
@@ -499,11 +515,37 @@ export class PcbGpuRenderer {
   }
 
   /**
-   * Synchronize GPU `InstancedMesh.visible` flags with `visibleLayers`.
+   * Synchronize trace batch draw order and opacity with the active board viewing side (`"F.Cu"` or `"B.Cu"`).
+   *
+   * @param {"F.Cu"|"B.Cu"} activeSide - Side facing the camera.
+   */
+  syncActiveSide(activeSide) {
+    this._activeSide = activeSide === "B.Cu" ? "B.Cu" : "F.Cu";
+    this._syncBatchVisibility();
+  }
+
+  /**
+   * Synchronize GPU `InstancedMesh.visible`, trace painter ordering, and opacity with `visibleLayers` and `_activeSide`.
    */
   _syncBatchVisibility() {
+    const hasNet = this.highlightedNet.length > 0;
+    const substrateOpaque = this.visibleLayers.has("Substrate");
+    const activeOuterVisible = this.visibleLayers.has(this._activeSide);
+
     for (const tb of this._traceBatches) {
       tb.mesh.visible = this.visibleLayers.has(tb.layerName);
+      const isInner = tb.layerName !== "F.Cu" && tb.layerName !== "B.Cu";
+      const isActiveOuter = tb.layerName === this._activeSide;
+      if (isInner) {
+        tb.mesh.renderOrder = INNER_TRACE_RENDER_ORDER;
+      } else if (isActiveOuter) {
+        tb.mesh.renderOrder = ACTIVE_TRACE_RENDER_ORDER;
+      } else {
+        tb.mesh.renderOrder = OPPOSITE_TRACE_RENDER_ORDER;
+      }
+      const isOppositeThroughBoard = !isInner && !isActiveOuter && substrateOpaque && activeOuterVisible;
+      const baseOpacity = isOppositeThroughBoard ? OPPOSITE_SIDE_TRACE_OPACITY : 1.0;
+      tb.mat.uniforms.uOpacity.value = hasNet ? HIGHLIGHTED_BATCH_OPACITY : baseOpacity;
     }
     const padsOn = this.visibleLayers.has("Pads");
     for (const pb of this._padBatches) {
@@ -532,8 +574,8 @@ export class PcbGpuRenderer {
         arr[idx * 2 + 1] = hasNet && tb.traces[idx].net === cleanNet ? 1.0 : 0.0;
       }
       tb.styleAttr.needsUpdate = true;
-      tb.mat.uniforms.uOpacity.value = hasNet ? 0.92 : 1.0;
     }
+    this._syncBatchVisibility();
 
     for (const pb of this._padBatches) {
       const arr = pb.paramsAttr.array;
