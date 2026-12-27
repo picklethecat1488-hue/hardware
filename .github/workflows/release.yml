@@ -8,6 +8,16 @@ on:
 jobs:
   build-and-release:
     name: Build & Publish Release
+    needs:
+      [
+        test-fast-pcb-advanced,
+        test-fast-pcb,
+        test-fast-cad-sim,
+        test-fast-core-ui,
+        test-slow-pcb,
+        test-slow-other,
+        smoke,
+      ]
     runs-on: ubuntu-latest
     timeout-minutes: 45
     permissions:
@@ -69,7 +79,6 @@ jobs:
     name: Fast Tests (PCB Advanced)
     runs-on: ubuntu-latest
     timeout-minutes: 25
-    continue-on-error: true
     steps:
       - name: Checkout code
         uses: actions/checkout@v4
@@ -103,7 +112,6 @@ jobs:
     name: Fast Tests (PCB & Footprints)
     runs-on: ubuntu-latest
     timeout-minutes: 25
-    continue-on-error: true
     steps:
       - name: Checkout code
         uses: actions/checkout@v4
@@ -148,7 +156,6 @@ jobs:
     name: Fast Tests (CAD, Sim & Scope)
     runs-on: ubuntu-latest
     timeout-minutes: 25
-    continue-on-error: true
     steps:
       - name: Checkout code
         uses: actions/checkout@v4
@@ -194,7 +201,6 @@ jobs:
     name: Fast Tests (Core, Tools & UI)
     runs-on: ubuntu-latest
     timeout-minutes: 25
-    continue-on-error: true
     steps:
       - name: Checkout code
         uses: actions/checkout@v4
@@ -251,7 +257,6 @@ jobs:
     name: Slow Tests (PCB)
     runs-on: ubuntu-latest
     timeout-minutes: 45
-    continue-on-error: true
     steps:
       - name: Checkout code
         uses: actions/checkout@v4
@@ -290,7 +295,6 @@ jobs:
     name: Slow Tests (CAD, Sim & Core)
     runs-on: ubuntu-latest
     timeout-minutes: 45
-    continue-on-error: true
     steps:
       - name: Checkout code
         uses: actions/checkout@v4
@@ -330,7 +334,6 @@ jobs:
     name: Full Smoke Tests
     runs-on: ubuntu-latest
     timeout-minutes: 45
-    continue-on-error: true
     steps:
       - name: Checkout code
         uses: actions/checkout@v4

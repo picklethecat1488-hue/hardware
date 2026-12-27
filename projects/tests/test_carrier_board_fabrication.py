@@ -6,6 +6,7 @@ from build123d import Location
 from projects.carrier_board.provider import CarrierBoardProvider
 from model.wiring import Wiring
 from provider import Mode
+from provider.pcb.capacitive import CapacitiveSensingGenerator
 
 
 def test_regression_bug_271_split_supplier_submissions_carrier_board() -> None:
@@ -848,9 +849,24 @@ def test_regression_bug_translucent_cricket_767_flex_tail_footprint_scoping() ->
     assert comps is not None
     assert len(comps.children) == 1, f"Flex tail should only have J4 FPC connector, got {len(comps.children)}"
 
-    # Flex tail has 39 pads (32 for J4 FPC + 7 capacitive sensor pads), not the 500+ carrier board pads
+    # Flex tail has 32 J4 FPC pads plus expanded capacitive comb/loop electrode segments (zero carrier board pads)
     assert pads is not None
-    assert len(pads.children) == 39, f"Expected 39 pads on flex tail (J4 + 7 cap pads), got {len(pads.children)}"
+    expected_cap_segments = sum(
+        1
+        for cap in tail_cfg.capacitive_sensors
+        for seg in CapacitiveSensingGenerator(cap, center=cap.center_mm or (0.0, 0.0)).expand_copper_segments(
+            layer=getattr(cap, "layer", "F.Cu")
+        )
+        if not seg.is_hatch
+    )
+    labeled_pads = [child.label for child in pads.children if child.label]
+    assert len(labeled_pads) == 32 and all(lbl.startswith("pad_J4_") for lbl in labeled_pads), (
+        f"Expected strictly 32 pad_J4_* connector pads on flex tail, got {labeled_pads}"
+    )
+    assert len(pads.children) == 32 + expected_cap_segments, (
+        f"Expected {32 + expected_cap_segments} pads on flex tail (32 J4 + {expected_cap_segments} cap segments), "
+        f"got {len(pads.children)}"
+    )
 
     # Ensure get_display_items contains flex tail layers
     display_items = assembler.get_display_items(prefix="flex_tail")
@@ -1216,12 +1232,12 @@ def test_regression_pcbway_eq_footprints_and_wiring(tmp_path: Path) -> None:
     assert ("U1", "T1") in nets["BLE_CTS"]
     assert ("U1", "U1") in nets["BLE_RTS"]
 
-    # U4 QFN-16-AMP (BUG-LEAPING-MOTH-9)
+    # U4 QFN-16-AMP (BUG-LEAPING-MOTH-9; migrated to KiCad 10 TQFN-16-1EP_3x3mm_P0.5mm_EP1.23x1.23mm in da7a0fc2)
     u4 = fps["U4"]
     assert u4.dimensions == (3.0, 3.0, 0.75)
     assert len(u4.pins) == 17
     u4_pins = {p.name: p for p in u4.pins}
-    assert u4_pins["EP"].pad_size_mm == (1.1, 1.1)
+    assert u4_pins["EP"].pad_size_mm == (1.23, 1.23)
     assert ("U4", "VDD_8") in nets["3V3"]
     assert {("U4", "GND_11"), ("U4", "GND_15"), ("U4", "EP")}.issubset(nets["GND"])
 

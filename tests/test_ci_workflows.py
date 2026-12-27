@@ -158,6 +158,36 @@ def test_ci_gate_workflow_concurrency_and_triggers() -> None:
         "test_bot_review_rules_slow.py must pass '-n 0' or '-n 1' to prevent multi-worker Llama OpenMP oversubscription"
     )
 
+    nightly_jobs = nightly_data.get("jobs", {})
+    nightly_required_shards = (
+        "lint",
+        "test-fast-pcb-advanced",
+        "test-fast-pcb",
+        "test-fast-cad-sim",
+        "test-fast-core-ui",
+        "test-slow-pcb",
+        "test-slow-other",
+        "smoke",
+    )
+    for shard_name in nightly_required_shards:
+        assert not nightly_jobs[shard_name].get("continue-on-error"), (
+            f"nightly.yml {shard_name} must not suppress failures with continue-on-error"
+        )
+
+    nightly_agg = nightly_jobs.get("test", {})
+    assert nightly_agg.get("if") == "always()", "nightly.yml test aggregator must run with if: always()"
+    assert set(nightly_required_shards).issubset(set(nightly_agg.get("needs", []))), (
+        "nightly.yml test aggregator must depend on lint and all test/smoke shards"
+    )
+    agg_run = "\n".join(s.get("run", "") for s in nightly_agg.get("steps", []))
+    for shard_name in nightly_required_shards:
+        assert f"needs.{shard_name}.result" in agg_run, (
+            f"nightly.yml test aggregator must check needs.{shard_name}.result"
+        )
+    assert '!= "success"' in agg_run and "exit 1" in agg_run, (
+        "nightly.yml test aggregator must fail when any shard result is not success"
+    )
+
 
 def test_smoke_test_runs_with_typical_user_setup() -> None:
     """Verify smoke tests preserve typical user setup and do not inject --no-daemon into CLI commands."""
@@ -328,6 +358,22 @@ def test_regression_bug_swift_blowfly_201_ci_gate_fast_smoke_excludes_slow_sph_t
         ):
             assert req_job in wf_jobs, f"{wf_name} must define sharded job '{req_job}'"
             assert wf_jobs[req_job].get("timeout-minutes", 0) > 0, f"{wf_name} {req_job} must define timeout-minutes"
+            assert not wf_jobs[req_job].get("continue-on-error"), (
+                f"{wf_name} {req_job} must not suppress failures with continue-on-error"
+            )
+
+        if wf_name == "release.yml":
+            assert {
+                "test-fast-pcb-advanced",
+                "test-fast-pcb",
+                "test-fast-cad-sim",
+                "test-fast-core-ui",
+                "test-slow-pcb",
+                "test-slow-other",
+                "smoke",
+            }.issubset(set(wf_jobs["build-and-release"].get("needs", []))), (
+                "release.yml build-and-release must wait on all test and smoke shards"
+            )
 
         fast_explicit: list[str] = []
         for s_job in ("test-fast-pcb-advanced", "test-fast-pcb", "test-fast-cad-sim"):
