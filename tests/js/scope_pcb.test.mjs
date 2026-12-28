@@ -225,4 +225,79 @@ describe("scope/pcb_spatial_index & pcb_renderer", () => {
     renderer.setLayerVisibility("F.Cu", false);
     assert.equal(bcuBatch.mat.uniforms.uOpacity.value, 1.0);
   });
+
+  it("places silkscreen and copper labels at exact sub-pixel coordinates with linear scale transforms", () => {
+    const scene = new Scene();
+    const renderer = new PcbGpuRenderer({ scene });
+    renderer.loadMetadata(SAMPLE_PCB_METADATA);
+
+    const translates = [];
+    const scales = [];
+    const drawnTexts = [];
+    const fonts = [];
+    const mockCtx = {
+      textAlign: "",
+      textBaseline: "",
+      strokeStyle: "",
+      fillStyle: "",
+      lineWidth: 0,
+      lineJoin: "",
+      lineCap: "",
+      set font(val) {
+        fonts.push(val);
+      },
+      save() {},
+      restore() {},
+      translate(x, y) {
+        translates.push([x, y]);
+      },
+      rotate() {},
+      scale(sx, sy) {
+        scales.push([sx, sy]);
+      },
+      beginPath() {},
+      closePath() {},
+      moveTo() {},
+      lineTo() {},
+      stroke() {},
+      strokeRect() {},
+      fillRect() {},
+      fill() {},
+      setLineDash() {},
+      roundRect() {},
+      measureText(txt) {
+        return { width: txt.length * 6 };
+      },
+      strokeText(txt) {
+        drawnTexts.push(txt);
+      },
+      fillText() {},
+    };
+
+    const mmPerPx = 0.05;
+    const mockCam = {
+      activeBoardSide: "F.Cu",
+      getMillimetersPerCssPixel: () => mmPerPx,
+      getVisibleWorldBounds2D: () => ({ minX: -50, minY: -50, maxX: 50, maxY: 50 }),
+      worldToCss: (wx, wy) => ({ x: 100.37 + wx / mmPerPx, y: 200.83 - wy / mmPerPx, visible: true }),
+    };
+
+    renderer.drawRetinaOverlay(mockCtx, { width: 800, height: 600 }, mockCam);
+    const u1Idx = drawnTexts.indexOf("U1");
+    assert.ok(u1Idx >= 0, "Expected silkscreen label U1 to render");
+    const expectedX = 100.37 + 10 / mmPerPx;
+    const expectedY = 200.83 - 14 / mmPerPx;
+    assert.ok(
+      Math.abs(translates[u1Idx][0] - expectedX) < 1e-6 && Math.abs(translates[u1Idx][1] - expectedY) < 1e-6,
+      `Expected exact sub-pixel silkscreen anchor (${expectedX}, ${expectedY}), got (${translates[u1Idx][0]}, ${translates[u1Idx][1]})`,
+    );
+    assert.ok(
+      scales.every(([sx, sy]) => Math.abs(sx - sy) < 1e-9 && sx > 0),
+      "All PCB text labels must scale uniformly via transform matrix instead of font-size snapping",
+    );
+    assert.ok(
+      new Set(fonts).size === 1,
+      `Expected a single fixed raster font size across all scaled PCB labels, got: ${fonts.join(", ")}`,
+    );
+  });
 });
