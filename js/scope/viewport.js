@@ -245,8 +245,8 @@ export class ScopeViewport {
       rectH = rectH || vp.height;
     }
 
-    this.cssWidth = Math.max(MIN_CANVAS_CSS_PX, Math.round(rectW));
-    this.cssHeight = Math.max(MIN_CANVAS_CSS_PX, Math.round(rectH));
+    this.cssWidth = Math.max(MIN_CANVAS_CSS_PX, rectW);
+    this.cssHeight = Math.max(MIN_CANVAS_CSS_PX, rectH);
 
     if (this.renderer && typeof this.renderer.setPixelRatio === "function") {
       this.renderer.setPixelRatio(this.dpr);
@@ -263,11 +263,12 @@ export class ScopeViewport {
         this.overlayCanvas.height = physH;
       }
       if (this.overlayCanvas.style) {
-        this.overlayCanvas.style.width = `${this.cssWidth}px`;
-        this.overlayCanvas.style.height = `${this.cssHeight}px`;
+        // Match WebGL domElement's 100% container fill so fractional flex widths never drift overlay vs copper
+        this.overlayCanvas.style.width = "100%";
+        this.overlayCanvas.style.height = "100%";
       }
       if (this.overlayCtx) {
-        this.overlayCtx.setTransform(this.dpr, 0, 0, this.dpr, 0, 0);
+        this.overlayCtx.setTransform(physW / this.cssWidth, 0, 0, physH / this.cssHeight, 0, 0);
       }
     }
 
@@ -361,7 +362,9 @@ export class ScopeViewport {
 
     if (forceOverlay && this.overlayCtx) {
       this._overlayDirty = false;
-      this.overlayCtx.setTransform(this.dpr, 0, 0, this.dpr, 0, 0);
+      const scaleX = this.overlayCanvas ? this.overlayCanvas.width / this.cssWidth : this.dpr;
+      const scaleY = this.overlayCanvas ? this.overlayCanvas.height / this.cssHeight : this.dpr;
+      this.overlayCtx.setTransform(scaleX, 0, 0, scaleY, 0, 0);
       this.overlayCtx.clearRect(0, 0, this.cssWidth, this.cssHeight);
       this.overlayCtx.imageSmoothingEnabled = true;
 
