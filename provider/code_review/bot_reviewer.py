@@ -1153,15 +1153,29 @@ def _parse_llm_findings_json(raw_content: str) -> List[RawBotFindingModel]:
     if not isinstance(raw_list, list):
         return []
 
+    analysis_text = str(payload.get("analysis") or "").strip()
     parsed_findings: List[RawBotFindingModel] = []
     for item in raw_list:
         if not isinstance(item, dict):
             continue
         rule_id = re.sub(r"^RULE\s*", "", str(item.get("rule_id", "")).strip().upper()).strip("[] ")
         rule_id = re.sub(r"[\s:]+L\d+(?:\s*[-–]\s*L?\d+)?$", "", rule_id).strip()
+        vc_str = str(item.get("violating_code", "")).strip()
+        orig_lines = str(item.get("original_lines", ""))
+        repl_lines = str(item.get("replacement_lines", ""))
+        has_code_anchor = bool(vc_str or orig_lines.strip() or repl_lines.strip())
         msg = str(item.get("message") or item.get("reason") or item.get("description") or "").strip()
         if not msg:
-            continue
+            # Recover grounded findings whose trailing `message` was truncated/corrupted by the LLM JSON output
+            if not rule_id or not has_code_anchor:
+                continue
+            analysis_upper = analysis_text.upper()
+            if analysis_text and rule_id in analysis_upper and "NO VIOLATION" not in analysis_upper:
+                msg = analysis_text
+            elif vc_str:
+                msg = f"Potential {rule_id} violation at `{vc_str}`."
+            else:
+                continue
         raw_s = item.get("start_line", 1)
         raw_e = item.get("end_line", raw_s)
         if isinstance(raw_s, str):
@@ -1188,10 +1202,10 @@ def _parse_llm_findings_json(raw_content: str) -> List[RawBotFindingModel]:
                 severity=sev,
                 start_line=max(1, min(start_raw, end_raw)),
                 end_line=max(1, max(start_raw, end_raw)),
-                violating_code=str(item.get("violating_code", "")),
+                violating_code=vc_str,
                 message=msg,
-                original_lines=str(item.get("original_lines", "")),
-                replacement_lines=str(item.get("replacement_lines", "")),
+                original_lines=orig_lines,
+                replacement_lines=repl_lines,
             )
         )
     return parsed_findings

@@ -995,6 +995,37 @@ def test_drops_ungrounded_empty_and_generic_placeholder_findings(tmp_path: Path)
     assert parsed[0].rule_id == "AGENTS.CLEAN_CODE"
     assert parsed[0].message == "Avoid silent exception swallowing."
 
+    # Truncated/corrupted trailing message with a grounded violating_code + matching analysis is recovered
+    truncated_grounded = (
+        '{"analysis": "VIOLATION (AGENTS.CLEAN_CODE L12): Uses silent except pass.", '
+        '"findings": [{"rule_id": "AGENTS.CLEAN_CODE", "severity": "MUST_FIX", '
+        '"start_line": 12, "end_line": 12, "violating_code": "except Exception:"}, '
+        '"message\\": " , "original_lines\\": " ]} '
+    )
+    recovered = _parse_llm_findings_json(truncated_grounded)
+    assert len(recovered) == 1
+    assert recovered[0].rule_id == "AGENTS.CLEAN_CODE"
+    assert recovered[0].violating_code == "except Exception:"
+    assert "Uses silent except pass." in recovered[0].message
+
+    # Grounded violating_code without analysis still synthesizes a specific anchored message
+    grounded_no_analysis = json.dumps(
+        {
+            "findings": [
+                {
+                    "rule_id": "AGENTS.CLEAN_CODE",
+                    "severity": "MUST_FIX",
+                    "start_line": 12,
+                    "end_line": 12,
+                    "violating_code": "except Exception:",
+                }
+            ]
+        }
+    )
+    recovered_no_analysis = _parse_llm_findings_json(grounded_no_analysis)
+    assert len(recovered_no_analysis) == 1
+    assert "except Exception:" in recovered_no_analysis[0].message
+
     repo_root = tmp_path / "repo"
     _init_temp_git_repo(repo_root)
 
